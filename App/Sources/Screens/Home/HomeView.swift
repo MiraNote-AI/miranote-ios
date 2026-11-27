@@ -11,7 +11,8 @@ import SwiftUI
 struct HomeView: View {
     var viewModel: HomeViewModel
     var onStart: () -> Void = {}
-    var onQuickCapture: (String) -> Void = { _ in }
+    /// The ask bar: opens the Mira chat.
+    var onAsk: () -> Void = {}
     var onOpenCollection: (MemoryCollection) -> Void = { _ in }
     var onOpenTrash: () -> Void = {}
     var onOpenStarJar: () -> Void = {}
@@ -21,34 +22,32 @@ struct HomeView: View {
     var triggerEntry: TriggerDebugEntry?
     /// A page Save just made a star: it lands in the jar.
     var arrivingStar: Memory?
-    /// Its page ready to fold (#206); nil under Reduce Motion, where the
-    /// jar only glows.
+    /// Its page ready to fold (#206), or under Reduce Motion to fade into
+    /// its star; nil if it could not be drawn: the jar only takes it in.
     var arrivingFold: StarPaper?
-    /// The star is in; `skipped` when a tap or leaving cut the fold short.
-    var onStarLanded: (_ skipped: Bool) -> Void = { _ in }
+    /// The star is in: the fold has played or a tap or leaving cut it short.
+    var onStarLanded: () -> Void = {}
 
     @Environment(\.theme) private var theme
-    @State private var prompt = ""
-    /// The ask bar's keyboard: a tap on the page or a scroll lowers it.
-    @FocusState private var promptFocused: Bool
     @State private var addingCollection = false
     @State private var newCollectionName = ""
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     /// When the fold started; nil when none is playing.
-    @State private var foldStart: Date?
-    @State private var homeScale: CGFloat = 1
-    /// The jar circle swells just before the folded star drops in.
-    @State private var jarSwell = false
-    /// Landings so far: each one bounces (or glows) the jar circle.
-    @State private var jarBeat = 0
+    @State var foldStart: Date?
+    /// The fold is the Reduce Motion fade: kept from its start.
+    @State var foldFades = false
+    /// Landings so far (UI tests count them).
+    @State var jarBeat = 0
+    /// Dresses Home has baked for its jar's stars (`dressTheJar`).
+    @State var dressesBaked = 0
 
     /// The dateline's warm grey (#8F8477), also used for the extras the
     /// design does not draw (New collection, Recently deleted).
     static let dateColor = Color(hex: 0x8F8477)
 
     /// The top of the page, to scroll back to.
-    private static let top = "home.top"
+    static let top = "home.top"
 
     var body: some View {
         ScrollViewReader { scroller in
@@ -67,6 +66,7 @@ struct HomeView: View {
                     startButton
                         .padding(.bottom, 27)
                     promptBar
+                        .anchorPreference(key: JarAnchorKey.self, value: .bounds) { .init(askBar: $0) }
                         .padding(.bottom, 22)
                     grid
 
@@ -100,23 +100,20 @@ struct HomeView: View {
                 // wordmark, not the circle, lines up with the editor's nav row.
                 .padding(.top, -6)
                 .padding(.bottom, 28)
-                // A tap that no button takes lowers the ask bar's keyboard; the
-                // words stay in the bar.
-                .contentShape(Rectangle())
-                .onTapGesture { promptFocused = false }
             }
-            .scrollDismissesKeyboard(.immediately)
             .task(id: arrivingStar?.id) { await landArrivingStar(scroller) }
         }
-        .scaleEffect(homeScale)
+        .task(id: dressRound) { await dressTheJar() }
         // A tap during the fold skips to the landing, and still does what
         // it tapped (the jar opens, a page starts).
         .simultaneousGesture(TapGesture().onEnded { finishFold() })
-        .overlayPreferenceValue(JarAnchorKey.self) { anchor in
+        .overlayPreferenceValue(JarAnchorKey.self) { anchors in
             GeometryReader { proxy in
-                if let foldStart, let arrivingFold, let anchor {
-                    SaveFold(paper: arrivingFold, jar: proxy[anchor], start: foldStart,
-                             editorBackground: Theme(appearance: .system).background)
+                if let foldStart, let arrivingFold, let arrivingStar, let jar = anchors.jar {
+                    SaveFold(paper: arrivingFold, chip: proxy[jar], clear: anchors.askBar.map { proxy[$0].maxY } ?? 0,
+                             pile: jarPile, newStar: arrivingStar.id,
+                             start: foldStart, editorBackground: Theme(appearance: .system).background,
+                             veilColor: theme.background, reduceMotion: foldFades)
                 }
             }
             .ignoresSafeArea()
@@ -157,10 +154,8 @@ struct HomeView: View {
             HStack(spacing: 8) {
                 // Not drawn by the handoff: the star jar, a twin of the
                 // circles beside it.
-                headerCircle("home.starJar", label: "Star jar", action: onOpenStarJar)
-                    .modifier(JarLanding(beat: jarBeat, swell: jarSwell,
-                                         reduceMotion: ReduceMotion.resolved(reduceMotion)))
-                    .anchorPreference(key: JarAnchorKey.self, value: .center) { $0 }
+                headerJar
+                    .anchorPreference(key: JarAnchorKey.self, value: .center) { .init(jar: $0) }
                     #if DEBUG
                     // UI tests count the landings.
                     .accessibilityValue("\(jarBeat)")
@@ -169,70 +164,6 @@ struct HomeView: View {
                 headerCircle("home.profile", label: "Profile", action: onOpenProfile)
             }
         }
-    }
-
-    /// The page folds into its star over Home and lands in the jar
-    /// (`SaveFold`, 1.6 s); under Reduce Motion the editor's cover slides
-    /// away and the jar only glows. Home scrolls to its top at once, under
-    /// the fold or the cover: the jar circle scrolls with the page.
-    private func landArrivingStar(_ scroller: ScrollViewProxy) async {
-        guard arrivingStar != nil else { return }
-        scroller.scrollTo(Self.top, anchor: .top)
-        do {
-            if arrivingFold != nil {
-                let start = Date.now
-                foldStart = start
-                homeScale = 0.96
-                withAnimation(.easeOut(duration: 0.3)) { homeScale = 1 }
-                UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.5)
-                try await sleep(until: StarFold.haptics[1], from: start)
-                UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: 0.7)
-                try await sleep(until: StarFold.land - StarFold.swell, from: start)
-                withAnimation(.easeOut(duration: StarFold.swell / 1000)) { jarSwell = true }
-                try await sleep(until: StarFold.land, from: start)
-                jarSwell = false
-                landed()
-                try await sleep(until: StarFold.end, from: start)
-                foldStart = nil
-            } else {
-                try await Task.sleep(for: .milliseconds(450))
-                landed()
-                // The glow fades before the arrival clears.
-                try await Task.sleep(for: .milliseconds(800))
-            }
-        } catch {
-            // Cut short: by a tap or the app leaving (`finishFold` has
-            // run), or by Home leaving with no tap on it mid-fold (a
-            // VoiceOver activation opens the jar), which cancels this
-            // task. Then the star is in at once, as when the app leaves,
-            // and the fold does not play again when Home is back.
-            finishFold()
-            return
-        }
-        onStarLanded(false)
-    }
-
-    /// The jar circle takes the star in; VoiceOver, which sees none of
-    /// the fold, hears it.
-    private func landed() {
-        jarBeat += 1
-        AccessibilityNotification.Announcement(String(appCopy: "Saved to your star jar")).post()
-    }
-
-    private func sleep(until ms: Double, from start: Date) async throws {
-        let left = ms / 1000 - Date.now.timeIntervalSince(start)
-        if left > 0 { try await Task.sleep(for: .seconds(left)) }
-    }
-
-    /// A tap, or the app leaving the front, during the fold: the star is
-    /// in the jar at once.
-    private func finishFold() {
-        guard let start = foldStart else { return }
-        if Date.now.timeIntervalSince(start) * 1000 < StarFold.land { landed() }
-        foldStart = nil
-        homeScale = 1
-        jarSwell = false
-        onStarLanded(true)
     }
 
     private func headerCircle(_ icon: String, label: LocalizedStringKey, action: @escaping () -> Void) -> some View {
@@ -301,8 +232,9 @@ struct HomeView: View {
     }
 
     /// The 41 pt retrieval bar: the four-point star in a 26 pt #C6B298
-    /// circle, then a Bold 16 field at ink@0.5. It asks about the past and
-    /// opens the Mira chat; it never starts a note.
+    /// circle, then the Bold 16 question at ink@0.5. A tap anywhere on it
+    /// opens the Mira chat with the chat's field focused; it never starts
+    /// a note.
     private var promptBar: some View {
         HStack(spacing: 12) {
             Image("home.spark")
@@ -312,34 +244,12 @@ struct HomeView: View {
                 .foregroundStyle(theme.homeIcon)
                 .frame(width: 26, height: 26)
                 .background(Circle().fill(theme.promptIconFill))
-                .accessibilityHidden(true)
 
-            TextField("", text: $prompt)
+            Text("When was my Paris trip?")
                 .font(theme.promptFont)
-                .foregroundStyle(theme.ink)
-                .tint(theme.promptTint)
-                .submitLabel(.send)
-                .onSubmit(submitPrompt)
-                .focused($promptFocused)
-                .accessibilityIdentifier("quick.field")
-                .overlay(alignment: .leading) {
-                    if prompt.isEmpty {
-                        Text("When was my Paris trip?")
-                            .font(theme.promptFont)
-                            .foregroundStyle(theme.promptPlaceholder)
-                            .allowsHitTesting(false)
-                    }
-                }
-
-            if !prompt.isEmpty {
-                Button(action: submitPrompt) {
-                    Image(systemName: "arrow.up.circle.fill")
-                        .font(.system(size: 24))
-                        .foregroundStyle(theme.ink)
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("quick.send")
-            }
+                .foregroundStyle(theme.promptPlaceholder)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.leading, 8)
         .padding(.trailing, 9)
@@ -349,10 +259,18 @@ struct HomeView: View {
                 .fill(theme.promptFill)
                 .shadow(color: Color(hex: 0x544738).opacity(0.08), radius: 16, y: 16)
         )
-        // A tap anywhere on the bar is for its field, not the page's tap
-        // that lowers the keyboard.
         .contentShape(Capsule())
-        .onTapGesture { promptFocused = true }
+        // A tap, not a Button: an edge swipe across Home ended on the bar
+        // as a Button and opened the chat (SwipeBackUITests).
+        .onTapGesture(perform: onAsk)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Ask Mira")
+        // Voice Control: the words on the bar work too.
+        .accessibilityInputLabels([Text("Ask Mira"), Text("When was my Paris trip?")])
+        .accessibilityHint("Opens the Mira chat")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { onAsk() }
+        .accessibilityIdentifier("home.ask")
     }
 
     private var grid: some View {
@@ -402,96 +320,6 @@ struct HomeView: View {
                               style: StrokeStyle(lineWidth: 1.5, dash: [6, 5]))
         )
         .contentShape(RoundedRectangle(cornerRadius: HomeCollectionCard.corner))
-    }
-
-    private func submitPrompt() {
-        let trimmed = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        onQuickCapture(trimmed)
-        prompt = ""
-    }
-}
-
-/// One collection card in the Home grid (handoff screen 01): 188 pt tall,
-/// r26, the title in Bold 20 at (30, 26) (#D9CDBA, or AA-safe for large
-/// text -- see `Style.cycle`), and a 110 x 60 art block
-/// with its accent layer 18 above the bottom edge. No note count.
-struct HomeCollectionCard: View {
-    static let height: CGFloat = 188
-    static let corner: CGFloat = 26
-
-    /// The handoff's four card colors, cycled by grid position.
-    struct Style {
-        let card: Color
-        let art: Color
-        let accent: Color
-        /// The handoff's #D9CDBA where it reads at 3:1 (forest, 8.4:1).
-        var title = Color(hex: 0xD9CDBA)
-        var border = Color(hex: 0x48433B).opacity(0.12)
-
-        /// Accessibility deviation (decided 2026-10-15, as dev had it): the
-        /// handoff's titles read at 1.5-2.5:1 on the grey, olive and tan
-        /// cards, under the 3:1 that Bold 20 (large text) needs. Grey and
-        /// olive keep the drawn card colors under a paper title (3.5 and
-        /// 3.4:1), the tan card takes an ink title (7:1).
-        static func cycle(_ index: Int) -> Style {
-            let warmAccent = Color(hex: 0x8F7E76).opacity(0.5)
-            let coolAccent = Color(hex: 0xEEF1EB).opacity(0.32)
-            switch index % 4 {
-            case 1: return Style(card: Palette.forest, art: Color(hex: 0xB6C2BA), accent: coolAccent)
-            case 2: return Style(card: Color(hex: 0x878476), art: Palette.forest, accent: warmAccent,
-                                 title: Palette.onInk)
-            case 3: return Style(card: Color(hex: 0xC1A47E), art: Color(hex: 0xC1A47E), accent: coolAccent,
-                                 title: Palette.ink)
-            default: return Style(card: Color(hex: 0x8F7E76), art: Color(hex: 0xD6BFAA), accent: warmAccent,
-                                  title: Palette.onInk)
-            }
-        }
-    }
-
-    let title: String
-    let style: Style
-
-    @Environment(\.theme) private var theme
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            titleText
-                .foregroundStyle(style.title)
-                .frame(width: 118, alignment: .leading)
-            Spacer(minLength: 0)
-            RoundedRectangle(cornerRadius: 18)
-                .fill(style.art)
-                .overlay(RoundedRectangle(cornerRadius: 18).fill(style.accent))
-                .frame(width: 110, height: 60)
-        }
-        .padding(.top, 27)
-        .padding(.leading, 30)
-        .padding(.bottom, 18)
-        .frame(maxWidth: .infinity, minHeight: Self.height, maxHeight: Self.height, alignment: .topLeading)
-        .background(
-            RoundedRectangle(cornerRadius: Self.corner)
-                .fill(style.card)
-                .overlay(
-                    RoundedRectangle(cornerRadius: Self.corner)
-                        .strokeBorder(style.border, lineWidth: 1)
-                )
-                .shadow(color: Color(hex: 0x544738).opacity(0.1), radius: 17, y: 18)
-        )
-    }
-
-    /// Up to two lines, in Josefin or the theme's face.
-    @ViewBuilder private var titleText: some View {
-        if let face = theme.cardTitleFace {
-            ThemedCardTitle(title: title, face: face, width: 118)
-        } else {
-            Text(title)
-                .font(Sans.font(size: 22, weight: 700))
-                .lineSpacing(3)
-                .lineLimit(2)
-                .minimumScaleFactor(0.8)
-                .multilineTextAlignment(.leading)
-        }
     }
 }
 

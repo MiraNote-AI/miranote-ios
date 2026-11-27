@@ -64,15 +64,15 @@ struct CanvasScene: View {
     @State var miraPrompt = ""
     /// The Mira canvas chat (screen 06) is up over the canvas.
     @State var miraChatOpen = false
-    /// The Mira strip's take is live: its recorder is up and not yet let go
+    /// The Mira chat mic's take is live: its recorder is up and not yet let go
     /// of. Takes let go of and still written down are `miraTakesOut`.
     @State var miraListening = false
     @State var miraTakesOut = 0
-    /// The last Mira strip take let go of: the next one lands after it.
+    /// The last Mira chat take let go of: the next one lands after it.
     @State var lastMiraTake: Task<Void, Never>?
-    /// Why the last Mira strip take brought no words, while the strip rests.
+    /// Why the last Mira chat take brought no words, over the question box.
     @State var miraNotice: String?
-    /// The Mira strip's press in progress (hold to talk, or a tap toggle).
+    /// The Mira chat mic's press in progress (hold to talk, or a tap toggle).
     @State var miraPress: (start: Date, wasLive: Bool)?
     /// A hold ended before the mic came up: finish as soon as it is live.
     @State var miraFinishWhenLive = false
@@ -107,6 +107,9 @@ struct CanvasScene: View {
     /// Picks made while another import loads (the system picker during a
     /// grid import): they follow it, never dropped.
     @State private var queuedImports: [QueuedImport] = []
+    /// The Editing pick, landed with system picker picks still queued
+    /// behind it: the photo editor opens on it once they have landed.
+    @State private var editAfterImports: CanvasItem.ID?
     /// A Recents photo being carried onto the page (#167), and where the
     /// page card and the Recents sheet stand, to know where it lands.
     @State private var photoDrag = PhotoDragTracker()
@@ -231,6 +234,9 @@ struct CanvasScene: View {
             Task { await lookAtUnseenPhotos() }
             consumePendingTool()
             placeArrivingSticker()
+            #if DEBUG
+            EscapeProbe.listen()
+            #endif
         }
     }
 
@@ -548,13 +554,10 @@ struct CanvasScene: View {
         ) { note in
             // A call, Siri or an alarm takes the audio: the recorder stops
             // capturing, so a live take ends as if let go (#218). The mic
-            // stays off when the interruption ends. A late notice of the
-            // suspension the trip away already handled would end a new take.
-            let info = note.userInfo
-            let type = info?[AVAudioSessionInterruptionTypeKey] as? UInt
-            let reason = info?[AVAudioSessionInterruptionReasonKey] as? UInt
-            guard type == AVAudioSession.InterruptionType.began.rawValue,
-                  reason != AVAudioSession.InterruptionReason.appWasSuspended.rawValue else { return }
+            // stays off when the interruption ends. (iOS 16 and later never
+            // send the old `appWasSuspended` reason, so none is filtered.)
+            let type = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+            guard type == AVAudioSession.InterruptionType.began.rawValue else { return }
             stopDictationForBackground()
             stopMiraDictationForBackground()
         }
@@ -705,12 +708,19 @@ struct CanvasScene: View {
             // which the keyboard would cover (F4A).
             if focused { keepPaintReceipt() }
         }
-        .onChange(of: textFocus) { _, focus in
+        .onChange(of: textFocus) { left, focus in
             // Interactive keyboard dismissal clears focus without going
             // through the Done button; keep the editing state in sync. The
             // color sheet lowers the keyboard on purpose and keeps writing,
             // and the caret moving to the chat box is still writing (F6B).
-            if focus == nil, !writingAskFocus, editor.editingTextItemID != nil, colorRequest == nil {
+            guard focus == nil, !writingAskFocus, let writing = editor.editingTextItemID, colorRequest == nil
+            else { return }
+            if let left, left != writing {
+                // "Edit text" on another block: the caret left the block the
+                // writing moved on from, and goes on to the one now written,
+                // as from the chat box (#236: the writing used to end).
+                textFocus = writing
+            } else {
                 endTextEditing()
             }
         }
@@ -826,7 +836,7 @@ struct CanvasScene: View {
                     editor: editor,
                     prompt: $miraPrompt,
                     placeholder: "Ask Mira to refine...",
-                    onOpenChat: {}
+                    onTap: {}
                 )
                 .allowsHitTesting(false)
                 .contentShape(Rectangle())
@@ -841,7 +851,7 @@ struct CanvasScene: View {
                 editor: editor,
                 prompt: $miraPrompt,
                 placeholder: "Ask Mira to refine...",
-                onOpenChat: openMiraChat
+                onTap: openMiraChat
             )
         } else {
             if let gestureHint {
@@ -918,7 +928,8 @@ struct CanvasScene: View {
                     editor: editor,
                     prompt: $miraPrompt,
                     placeholder: composerPlaceholder,
-                    onOpenChat: openMiraChat
+                    refinesInPlace: blockToRefineInPlace != nil,
+                    onTap: tapComposer
                 )
             }
         case .armed:
@@ -1174,10 +1185,17 @@ struct CanvasScene: View {
     }
 
     /// An import landed: with system picker picks queued behind it the tool
-    /// stays open (Home and Save greyed) until the last one lands.
+    /// stays open (Home and Save greyed) until the last one lands. An
+    /// Editing pick then lifts into the photo editor (#236).
     private func importLanded(_ ids: [CanvasItem.ID]) {
         guard queuedImports.isEmpty else { return }
-        closeImageTool(selecting: ids)
+        if let edit = editAfterImports {
+            closeImageTool(selecting: [edit])
+            revealItem = edit
+            openPhotoEditor(edit)
+        } else {
+            closeImageTool(selecting: ids)
+        }
     }
 
     static var aiImageWaiting: String { String(appCopy: "Pick an image first, or Cancel to let it go.") }
@@ -1199,6 +1217,7 @@ struct CanvasScene: View {
         importGeneration += 1
         importingPicks = false
         queuedImports = []
+        editAfterImports = nil
     }
 
     @ViewBuilder private var toolSheet: some View {
@@ -1243,9 +1262,7 @@ struct CanvasScene: View {
                     selection: $libraryPicks,
                     importing: importingPicks,
                     onEditing: editPick,
-                    onSystemPicks: { items in
-                        importPicks(load: { await PhotoPlacer.data(for: items) }, then: importLanded)
-                    },
+                    onSystemPicks: { load in importPicks(load: load, then: importLanded) },
                     onDrag: { photoDrag.drag = $0 },
                     onDrop: dropPhoto
                 )
@@ -1306,12 +1323,12 @@ struct CanvasScene: View {
 
     /// Screen 26: one pick, "Editing" -- it lands, the tool closes, and it
     /// lifts straight into the photo editor; Done returns to the page.
+    /// System picker picks made while it loads land first (#236).
     private func editPick() {
         guard !importingPicks else { return }
         importPicks(load: libraryLoad) { ids in
-            closeImageTool(selecting: ids)
-            guard let id = ids.first else { return }
-            openPhotoEditor(id)
+            editAfterImports = ids.first
+            importLanded(ids)
         }
     }
 
@@ -1372,14 +1389,21 @@ struct CanvasScene: View {
                 imageNotice = String(appCopy: "Those photos couldn't be imported. Try different ones?")
                 imagePhase = .choose
             } else {
-                then(ids)
                 // They land under everything else on the page: bring the
                 // first one into view, wherever the page was scrolled (#167).
+                // Before `then`, so an Editing pick that waited on queued
+                // picks takes the view back when the last of them lands.
                 revealItem = ids.first
+                then(ids)
             }
             if !queuedImports.isEmpty {
                 let next = queuedImports.removeFirst()
                 importPicks(load: next.load, then: next.then)
+            } else {
+                // Nothing left queued. If the last pick failed, its notice
+                // stays up and an Editing pick that waited on it stays on
+                // the page unopened, as an Add's picks do.
+                editAfterImports = nil
             }
         }
     }
@@ -1668,6 +1692,7 @@ extension CanvasScene {
             "textOpen": TextOpenTiming.snapshot,
             "textToolsShown": textToolsShown,
             "escapeArmed": WritingEscape.armed,
+            "escape": EscapeProbe.last,
             "board": [boardRow.minY, boardRow.height],
             // Mira painting's glow: breathing, or still under Reduce Motion.
             "paintGlow": applyingBackground ? (ReduceMotion.resolved(reduceMotion) ? "still" : "breathing") : ""
@@ -1730,8 +1755,8 @@ enum TextKeyboard {
     /// How long the tools wait for a keyboard before they show anyway.
     static var toolsWait: Duration {
         #if DEBUG
-        // Tests only: a longer wait, so two opens fall inside one.
-        if ProcessInfo.processInfo.arguments.contains("-LONG_TOOLS_WAIT") { return .seconds(4) }
+        // Tests only: a longer wait, so two opens fall well inside one.
+        if ProcessInfo.processInfo.arguments.contains("-LONG_TOOLS_WAIT") { return .seconds(10) }
         #endif
         return .milliseconds(1500)
     }
@@ -1741,7 +1766,7 @@ enum TextKeyboard {
     /// iPhone 17 Pro sim); a hardware one never says so on iOS 26.
     static var focusWait: Duration {
         #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-LONG_TOOLS_WAIT") { return .seconds(4) }
+        if ProcessInfo.processInfo.arguments.contains("-LONG_TOOLS_WAIT") { return .seconds(10) }
         #endif
         return .milliseconds(300)
     }

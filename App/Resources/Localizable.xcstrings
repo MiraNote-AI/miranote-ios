@@ -2206,6 +2206,18 @@
         }
       }
     },
+    "Discarded the sticker" : {
+      "comment" : "Sticker panel: VoiceOver hears this when Discard lets the made sticker on screen go.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已放弃这张贴纸"
+          }
+        }
+      }
+    },
     "Display Name" : {
       "comment" : "Profile field. Glossary: display name = 昵称; your name = 名字.",
       "extractionState" : "manual",
@@ -2394,6 +2406,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "编辑"
+          }
+        }
+      }
+    },
+    "Edits the selected text in place, with the caret in the chat box." : {
+      "comment" : "VoiceOver hint: the canvas composer with one text block selected. A tap opens that block's writing again, the caret in the writing chat box (Ask Mira to refine...), instead of opening the Mira chat.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在原处编辑所选文字，光标放在输入框里。"
           }
         }
       }
@@ -2960,18 +2984,6 @@
         }
       }
     },
-    "Hold" : {
-      "comment" : "Dictation strip action.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "按住"
-          }
-        }
-      }
-    },
     "Hold to talk" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2991,18 +3003,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "按住说话，或轻点开始。"
-          }
-        }
-      }
-    },
-    "Hold to talk, or tap to start; your words land in the question." : {
-      "comment" : "VoiceOver hint.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "按住说话，或轻点开始；你说的话会填进问题里。"
           }
         }
       }
@@ -3264,18 +3264,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已存为草稿"
-          }
-        }
-      }
-    },
-    "Kept without your name" : {
-      "comment" : "Settings > Delete account (api #95 step 6): heading over what the server keeps but no longer links to the user.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "匿名保留"
           }
         }
       }
@@ -6002,18 +5990,6 @@
         }
       }
     },
-    "Release" : {
-      "comment" : "Dictation strip action while listening.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "松开"
-          }
-        }
-      }
-    },
     "Release outside the canvas" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8476,6 +8452,18 @@
         }
       }
     },
+    "What is kept" : {
+      "comment" : "Settings > Delete account (api #95 step 6): heading of the point about what the server keeps after deletion.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会留存什么"
+          }
+        }
+      }
+    },
     "What is sent" : {
       "comment" : "AI consent sheet (#151): heading.",
       "extractionState" : "manual",
@@ -9074,17 +9062,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "几处内容"
-          }
-        }
-      }
-    },
-    "accurate voice-to-text" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "精准语音转文字"
           }
         }
       }

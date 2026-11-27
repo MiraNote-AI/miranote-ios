@@ -35,9 +35,10 @@ public final class CanvasViewModel {
     /// takes back that step and the words typed since.
     private var typingNeedsStep = false
 
-    /// An undo took the session's starting point back while the session
-    /// goes on: its next change (a word typed, a style) records a new one,
-    /// so that change is undoable and Cancel takes it back.
+    /// The session has no starting point on the history -- a reopened
+    /// block before its first change, or an undo took it back while the
+    /// session goes on: its next change (a word typed, a style) records
+    /// one, so that change is undoable and Cancel takes it back.
     private var sessionNeedsStart = false
 
     /// Undo steps recorded since the open text editing session began, so
@@ -183,10 +184,16 @@ public final class CanvasViewModel {
     public var canRedo: Bool { !future.isEmpty }
 
     public func beginChange() {
+        beginChange(recording: true)
+    }
+
+    /// A change: a waiting receipt and redo move on; `recording` also puts
+    /// the page as it is now on the undo history.
+    private func beginChange(recording: Bool) {
         if pageBeforeEdits == nil { pageBeforeEdits = filedSnapshot }
         changeCount += 1
         future.removeAll()
-        pushHistory(currentSnapshot)
+        if recording { pushHistory(currentSnapshot) }
         if editingTextItemID != nil { typingNeedsStep = true }
     }
 
@@ -218,6 +225,18 @@ public final class CanvasViewModel {
         guard let snapshot = future.popLast() else { return }
         pushHistory(currentSnapshot)
         restore(snapshot)
+    }
+
+    /// Takes the newest step off the history without restoring it: a step
+    /// that turned out to restore the page as it is.
+    private func dropLastStep() {
+        history.removeLast()
+        if let steps = sessionSteps {
+            sessionSteps = steps > 0 ? steps - 1 : nil
+            sessionNeedsStart = steps == 0
+        }
+        // Words typed next are a step of their own, not part of the one below.
+        if editingTextItemID != nil { typingNeedsStep = true }
     }
 
     private func pushHistory(_ snapshot: UndoSnapshot) {
@@ -263,17 +282,28 @@ public final class CanvasViewModel {
     }
 
     /// One undo point per editing session (or none if the caller made
-    /// one); re-entry never burns snapshots.
+    /// one); re-entry never burns snapshots. A reopened block's undo point
+    /// is recorded with the session's first change, the page as it was
+    /// before it: until then the session has no step, so every Undo
+    /// changes something -- a session that only restyles, or changes
+    /// nothing, leaves no step that restores the same page (#236).
     public func startEditingText(_ id: CanvasItem.ID, recordingUndo: Bool = true) {
         guard editingTextItemID != id, case .text = item(id)?.content else { return }
-        if recordingUndo { beginChange() }
+        // Opening moves on as a change does (a waiting receipt, redo).
+        if recordingUndo { beginChange(recording: false) }
         selectedItemID = id
         editingTextItemID = id
-        // The undo point on top of the history (this call's, or the one the
-        // caller made) is the page as it was before the session.
-        sessionSteps = history.isEmpty ? nil : 0
-        sessionOrigin = history.last?.items.first { $0.id == id }
-        sessionNeedsStart = false
+        if recordingUndo {
+            sessionSteps = nil
+            sessionOrigin = item(id)
+            sessionNeedsStart = true
+        } else {
+            // The undo point the caller made, on top of the history, is the
+            // page as it was before the session.
+            sessionSteps = history.isEmpty ? nil : 0
+            sessionOrigin = history.last?.items.first { $0.id == id }
+            sessionNeedsStart = false
+        }
         // The session's start is the typing's undo point.
         typingNeedsStep = false
     }
@@ -452,12 +482,24 @@ extension CanvasViewModel {
     /// meanwhile.
     public func commitPreview(of original: CanvasItem) {
         guard item(original.id) != nil else { return }
-        let previewed = memory.items
-        let before = TextFit.revert(previewed, box: original.id, to: original)
-        guard before != previewed else { return }
-        memory.items = before
-        beginChange()
-        memory.items = previewed
+        let previewed = currentSnapshot
+        let before = previewed.replacingItems(TextFit.revert(previewed.items, box: original.id, to: original))
+        // A push taken back lands a hair off where it was: still the same page.
+        let drift: CGFloat = 0.5
+        // A rewrite shown while writing records a step with its first words
+        // (a reopened block's session start, or words after a size): the
+        // page before the preview, already on top of the history -- also
+        // when a page tap ended the session before this commit.
+        let shownStep = history.last?.sameEdits(as: before, ignoringMovesUnder: drift) == true
+        guard !previewed.sameEdits(as: before, ignoringMovesUnder: drift) else {
+            // Back to Original after a version: that step restores nothing.
+            if shownStep { dropLastStep() }
+            return
+        }
+        memory.items = before.items
+        // A second step of the same page would restore nothing.
+        beginChange(recording: !shownStep)
+        memory.items = previewed.items
     }
 
     /// Drops a live preview: the item as it was and what its growth pushed
@@ -686,12 +728,12 @@ extension CanvasViewModel {
     /// Undo takes them all back (#205 G8). Nothing when fewer were recorded.
     /// A slow import can land while a block is written: the text session
     /// counts the joined steps as one too, so its Cancel still finds where
-    /// it began.
+    /// it began -- also when the first of them started the session.
     public func joinLastSteps(_ count: Int) {
         guard count > 1, history.count >= count else { return }
         history.removeLast(count - 1)
         if let steps = sessionSteps {
-            sessionSteps = steps >= count ? steps - (count - 1) : nil
+            sessionSteps = steps >= count - 1 ? steps - (count - 1) : nil
         }
     }
 

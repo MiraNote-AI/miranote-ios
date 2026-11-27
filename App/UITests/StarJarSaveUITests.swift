@@ -1,7 +1,9 @@
 import XCTest
 
 /// What a Save does to the star jar (#206): an edited page's star shows
-/// its new face at once, and a never-saved draft's first Save flies in.
+/// its new face at once, a never-saved draft's first Save flies in, and
+/// the fold keeps #212's rules (#234): a tap or the app leaving lands the
+/// star at once, and under Reduce Motion it fades in.
 final class StarJarSaveUITests: XCTestCase {
     private var app: XCUIApplication!
 
@@ -44,9 +46,9 @@ final class StarJarSaveUITests: XCTestCase {
         zip(lhs, rhs).map { abs($0 - $1) }.reduce(0, +)
     }
 
-    /// A seeded page's star is baked when the jar first shows it. Held
-    /// open, painted lilac and saved, it is a new star back in that same
-    /// jar -- not only in a jar opened afresh.
+    /// A seeded page's star is baked when a jar first shows it (Home's,
+    /// #243). Held open, painted lilac and saved, it is a new star back in
+    /// that same jar -- not only in a jar opened afresh.
     func testAPageEditedFromTheJarShowsItsNewStarThere() {
         openJar()
         let star = app.buttons["jar.star.Slow morning, good coffee"]
@@ -132,11 +134,7 @@ final class StarJarSaveUITests: XCTestCase {
         let jar = app.buttons["home.starJar"]
         XCTAssertTrue(jar.waitForExistence(timeout: 8))
         XCTAssertEqual(jar.value as? String, "0")
-        let field = app.textFields.firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.tap()
-        field.typeText("draft me a noodle page")
-        app.buttons["quick.send"].tap()
+        app.askFromHome("draft me a noodle page")
         let card = app.buttons["chat.draft.open"]
         XCTAssertTrue(card.waitForExistence(timeout: 5))
         card.tap()
@@ -147,5 +145,105 @@ final class StarJarSaveUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter().wait(for: [landed], timeout: 6), .completed, "the star lands once")
         sleep(2)
         XCTAssertEqual(jar.value as? String, "1", "and only once")
+    }
+
+    // MARK: The fold's rules
+
+    /// Home's flow as its debug probe reports it.
+    private var homeState: [String: Any] {
+        let probes = app.descendants(matching: .any).matching(identifier: "debug.state").allElementsBoundByIndex
+        for probe in probes {
+            guard let data = probe.label.data(using: .utf8),
+                  let state = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  state["scene"] as? String == "home" else { continue }
+            return state
+        }
+        return [:]
+    }
+
+    private func relaunch(_ arguments: [String]) {
+        app.terminate()
+        app.launchArguments = ["-UITEST"] + arguments
+        app.launch()
+    }
+
+    /// A new page of words, saved from the editor.
+    private func saveNewPage() {
+        app.buttons["Start a memory"].tap()
+        XCTAssertTrue(app.buttons["mode.text"].waitForExistence(timeout: 5))
+        app.buttons["mode.text"].tap()
+        let field = app.descendants(matching: .any)["canvas.textEditor"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.typeText("A happy picnic")
+        app.buttons["keyboard.done"].tap()
+        app.buttons["Save"].tap()
+    }
+
+    private func waitUntil(_ timeout: TimeInterval, _ message: @autoclosure () -> String,
+                           _ condition: @escaping () -> Bool) {
+        let met = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in condition() }, object: nil)
+        XCTAssertEqual(XCTWaiter().wait(for: [met], timeout: timeout), .completed, message())
+    }
+
+    /// The fold is playing: its star is on its way, not in the jar yet.
+    private func waitForTheFold(_ jar: XCUIElement) {
+        waitUntil(8, "the fold plays: \(homeState)") { self.homeState["starArriving"] as? Bool == true }
+        sleep(2)
+        XCTAssertEqual(jar.value as? String, "0", "2 s into an 18 s fold, the star is not in yet")
+    }
+
+    /// The star is in the jar, once, and nothing is on its way.
+    private func assertLandedOnce(_ jar: XCUIElement, within timeout: TimeInterval, _ message: String) {
+        waitUntil(timeout, "\(message): \(homeState)") {
+            jar.value as? String == "1" && self.homeState["starArriving"] as? Bool == false
+        }
+        sleep(3)
+        XCTAssertEqual(jar.value as? String, "1", "\(message), once")
+    }
+
+    /// #212's rule, kept by design X: a tap on Home during the fold lands
+    /// the star at once. `-STAR_SLOW 10` makes the fold 18 s long, so the
+    /// tap is surely mid-fold and "at once" is well before its end.
+    func testATapDuringTheFoldLandsTheStarAtOnce() {
+        relaunch(["-STAR_SLOW", "10"])
+        let jar = app.buttons["home.starJar"]
+        XCTAssertTrue(jar.waitForExistence(timeout: 8))
+        saveNewPage()
+        waitForTheFold(jar)
+        // The headline, which no button takes.
+        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.2)).tap()
+        assertLandedOnce(jar, within: 4, "a tap lands it at once")
+    }
+
+    /// #212's rule, kept by design X: the app leaving during the fold
+    /// lands the star; back on Home it is in, and no fold plays again.
+    func testLeavingTheAppDuringTheFoldLandsTheStar() {
+        relaunch(["-STAR_SLOW", "10"])
+        let jar = app.buttons["home.starJar"]
+        XCTAssertTrue(jar.waitForExistence(timeout: 8))
+        saveNewPage()
+        waitForTheFold(jar)
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        app.activate()
+        XCTAssertTrue(jar.waitForExistence(timeout: 5))
+        assertLandedOnce(jar, within: 4, "back from the background, it is in")
+    }
+
+    /// Under Reduce Motion the page cross-fades to its star, which fades
+    /// out where it is as it fades into the header jar (0.5 s): the star
+    /// lands once, and nothing travels across the screen or changes size
+    /// (#243).
+    func testUnderReduceMotionASaveFadesItsStarIn() {
+        relaunch(["-REDUCE_MOTION"])
+        let jar = app.buttons["home.starJar"]
+        XCTAssertTrue(jar.waitForExistence(timeout: 8))
+        XCTAssertEqual(jar.value as? String, "0")
+        saveNewPage()
+        assertLandedOnce(jar, within: 5, "the fade lands it")
+        let state = homeState
+        XCTAssertGreaterThan(state["fadeFrames"] as? Int ?? 0, 1, "the fade drew its star: \(state)")
+        XCTAssertEqual(state["fadeTravel"] as? Double ?? .nan, 0, accuracy: 0.5, "it fades where it is: \(state)")
+        XCTAssertEqual(state["fadeResize"] as? Double ?? .nan, 0, accuracy: 0.5, "at one size: \(state)")
     }
 }
