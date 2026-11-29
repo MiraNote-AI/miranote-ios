@@ -24,6 +24,7 @@ final class PushSchedulerThemeTests: PushSchedulerThemeCase {
     func testTryThemeDoesNotChangeScheduleOrPushedDays() async throws {
         let ids = try seed("t", days: Array(12...20))
         try themeLibrary.save([big(members: ids)])
+        // Life nights only: a repeat night would show this theme's photos and leave the test push too few.
         try noRepeatTurns()
         let scheduler = scheduler()
         await scheduler.appBecameActive()
@@ -168,6 +169,7 @@ final class PushSchedulerThemeTests: PushSchedulerThemeCase {
     func testNotThisThemeBlocksThePushedTheme() async throws {
         let ids = try seed("t", days: Array(10...19))
         try themeLibrary.save([big(members: ids), big("sky", name: "Sky", members: [])])
+        // Life nights only: a repeat night would show this theme's photos and leave the test push too few.
         try noRepeatTurns()
         let scheduler = scheduler()
         await scheduler.appBecameActive()

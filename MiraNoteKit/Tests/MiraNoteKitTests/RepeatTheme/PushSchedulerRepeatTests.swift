@@ -1,60 +1,6 @@
 import XCTest
 @testable import MiraNoteKit
 
-/// The repeat-pass fixtures: nights, rows and stores.
-extension PushSchedulerThemeCase {
-    /// The seven nights planned from now.
-    fileprivate var slots: [Date] { PushSlots.make(now: clock.now, calendar: zone.calendar) }
-
-    /// Is each night's active push a repeat push, night by night.
-    fileprivate var nightModes: [Bool] { active.map(\.isRepeat) }
-
-    fileprivate var activeRepeat: [LedgerEntry] { active.filter(\.isRepeat) }
-
-    fileprivate func row(on slot: Date) -> LedgerEntry? {
-        active.first { zone.calendar.isDate($0.scheduledFor, inSameDayAs: slot) }
-    }
-
-    fileprivate func slotDay(_ slot: Date) -> String { SchedulePlanner.day(slot, calendar: zone.calendar) }
-
-    /// `count` life pushes delivered before the test starts, of days no group has.
-    fileprivate func deliveredLife(_ count: Int) throws {
-        let rows = (0..<count).map { index -> LedgerEntry in
-            let date = start.addingTimeInterval(-Double(count - index) * 86_400)
-            var row = LedgerEntry(pushId: "life-\(index)", belongsTo: "2020-01-0\(index + 1)",
-                                  groupKey: "old-\(index)", photoIds: ["old-\(index)"], bucket: .other, place: nil,
-                                  score: PushLedgerTests.score(), body: "Body", question: "Q?", questionType: "zoom",
-                                  scheduledFor: date)
-            row.deliveredAt = date
-            return row
-        }
-        try ledger.save(ledger.load() + rows)
-    }
-
-    /// A new folder, notifier, compose client and round client, the clock
-    /// back at the start; the theme records and library are carried over.
-    fileprivate func freshStores() throws {
-        let records = Array(themePhotos.loadAll().values)
-        let rows = themeLibrary.load()
-        let old = folder!
-        addTeardownBlock { try? FileManager.default.removeItem(at: old) }
-        folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        notifier = FakeNotifier()
-        client = FakeClient()
-        rounds = FakeRoundClient()
-        clock.now = start
-        try themePhotos.upsert(records, calendar: zone.calendar)
-        if !rows.isEmpty { try themeLibrary.save(rows) }
-    }
-
-    /// Answers "same as Scale" for the themes named in `names`.
-    fileprivate func similar(for names: Set<String>) {
-        rounds.roundTwoReply = { request, _ in
-            FakeRoundClient.roundTwoAnswer(request, similar: names.contains(request.theme.name) ? ["Scale"] : [])
-        }
-    }
-}
-
 /// The repeat pass of every scheduling run (spec J1, J3, J4, I4, I5, K2):
 /// after `n` life pushes the next night is a repeat turn; a passing theme
 /// takes it, else the night stays a life night and the turn stays owed.
@@ -185,6 +131,32 @@ final class PushSchedulerRepeatTests: PushSchedulerThemeCase {
         XCTAssertEqual(log.runs().first?.repeatNights,
                        [ScheduleRun.RepeatNight(slotDay: slotDay(slots[3]), outcome: .kept, themeName: "Dinner",
                                                 tries: [], calls: 0)])
+    }
+
+    /// Old data with a repeat and a life push on one night: one push a night.
+    func testNightWithRepeatAndLifePushKeepsOne() async throws {
+        let scheduler = scheduler()
+        await scheduler.appBecameActive()
+        let nights = slots
+        let second = try XCTUnwrap(row(on: nights[1]))
+        let tonight = try XCTUnwrap(row(on: nights[0]))
+        try ledger.save(ledger.load() + [oldRepeat("R1", at: nights[1])])
+
+        clock.advance(3600)
+        await scheduler.appBecameActive()
+        XCTAssertEqual(ledger.load().first { $0.pushId == second.pushId }?.removedReason, .replaced,
+                       "the life push makes way")
+        XCTAssertTrue(notifier.removedPending.contains(second.identifier))
+        XCTAssertEqual(active.filter { zone.calendar.isDate($0.scheduledFor, inSameDayAs: nights[1]) }.map(\.pushId),
+                       ["R1"])
+
+        try ledger.save(ledger.load() + [oldRepeat("R0", at: nights[0])])
+        clock.now = nights[0].addingTimeInterval(-45 * 60)
+        await scheduler.appBecameActive()
+        XCTAssertEqual(ledger.load().first { $0.pushId == "R0" }?.removedReason, .replaced,
+                       "tonight's life push fires within the hour: the repeat push makes way")
+        XCTAssertEqual(active.filter { zone.calendar.isDate($0.scheduledFor, inSameDayAs: nights[0]) }.map(\.pushId),
+                       [tonight.pushId])
     }
 
     // MARK: - Photos of standing repeat pushes (J4)
@@ -332,6 +304,7 @@ final class PushSchedulerRepeatTurnTests: PushSchedulerThemeCase {
         XCTAssertEqual(rounds.roundTwoRequests.map(\.theme.name), ["A", "B", "C", "D"], "the cooled three wait")
     }
 
+    /// Call A drops photos below five days (decision 8): the theme rests.
     func testComposeRejectedCoolsThemeAndNightIsLife() async throws {
         let first = try seed("f", days: Array(10...21))
         let second = try seed("s", days: Array(10...17))
@@ -356,5 +329,24 @@ final class PushSchedulerRepeatTurnTests: PushSchedulerThemeCase {
         XCTAssertEqual(nightModes, Array(repeating: false, count: 7))
         XCTAssertTrue(themeTries.load().isEmpty)
         XCTAssertEqual(log.runs().first?.repeatNights?.map(\.outcome), [.unavailable])
+    }
+
+    /// Too few photos could be read (not downloaded): a passing failure,
+    /// like a backend that cannot be reached.
+    func testComposePhotosUnreadableIsUnavailableWithoutCooldown() async throws {
+        let first = try seed("f", days: Array(10...21))
+        let second = try seed("s", days: Array(10...17))
+        try themeLibrary.save([big("first", name: "First", members: first),
+                               big("second", name: "Second", members: second)])
+        library.unreadable = Set(first + second)
+        await scheduler().appBecameActive()
+        XCTAssertEqual(nightModes, Array(repeating: false, count: 7))
+        XCTAssertTrue(client.repeatMetas.isEmpty, "nothing could be sent")
+        XCTAssertEqual(rounds.roundTwoRequests.map(\.theme.name), ["First"], "the later turns make no call")
+        XCTAssertTrue(themeTries.load().isEmpty, "no theme rests")
+        let night = try XCTUnwrap(log.runs().first?.repeatNights?.first)
+        XCTAssertEqual(night.outcome, .unavailable)
+        XCTAssertEqual(night.tries.last, "First: \(ComposeSession.unreadableMessage)")
+        XCTAssertEqual(log.runs().first?.repeatNights?.count, 1)
     }
 }

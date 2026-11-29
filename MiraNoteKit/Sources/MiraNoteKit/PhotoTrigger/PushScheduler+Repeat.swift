@@ -31,8 +31,7 @@ extension PushScheduler {
         var exhausted = false
         for slot in slots {
             guard stillRunning(mine) else { return result }
-            let night = deps.ledger.load().filter { $0.isActive && calendar.isDate($0.scheduledFor, inSameDayAs: slot) }
-            if let held = night.first(where: \.isRepeat) {
+            if let held = await heldRepeat(on: slot, calendar: calendar) {
                 result.repeatSlots.insert(slot)
                 result.log.append(ScheduleRun.RepeatNight(slotDay: SchedulePlanner.day(slot, calendar: calendar),
                                                           outcome: .kept, themeName: held.themeName))
@@ -57,6 +56,22 @@ extension PushScheduler {
             rotation.record(pushed ? .repeatTheme : .life)
         }
         return result
+    }
+
+    /// The repeat push the night of `slot` holds, if any. One push a
+    /// night: with a life push on the same night too (old data), the life
+    /// push is taken back -- unless it fires within the hour, then the
+    /// repeat push is (and nil is returned).
+    private func heldRepeat(on slot: Date, calendar: Calendar) async -> LedgerEntry? {
+        let night = deps.ledger.load().filter { $0.isActive && calendar.isDate($0.scheduledFor, inSameDayAs: slot) }
+        guard let held = night.first(where: \.isRepeat) else { return nil }
+        guard night.contains(where: { !$0.isRepeat }) else { return held }
+        if lifeLocked(on: slot, calendar: calendar) {
+            await removeActive(.replaced) { $0.pushId == held.pushId }
+            return nil
+        }
+        await removeActive(.replaced) { !$0.isRepeat && calendar.isDate($0.scheduledFor, inSameDayAs: slot) }
+        return held
     }
 
     /// One repeat turn at `slot`: the cooldowns of that night (decision 9),
