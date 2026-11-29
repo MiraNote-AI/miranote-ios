@@ -31,6 +31,8 @@ public struct SchedulerDependencies: Sendable {
     public var themeEngine: ThemeEngine?
     /// The repeat-theme numbers, read at each run.
     public var tuning: RepeatTuningStore
+    /// When each theme last failed its checks.
+    public var tries: ThemeTryStore
 
     public init(
         library: PhotoLibraryReading, analyzer: PhotoAnalyzing, places: PlaceNaming, client: ComposeClient,
@@ -49,7 +51,8 @@ public struct SchedulerDependencies: Sendable {
         fakeAI: @escaping @Sendable () -> Bool, zh: @escaping @Sendable (String) -> String,
         groupingReport: (@Sendable (Data) -> Void)? = nil, themes: ThemePhotoStore? = nil,
         themeEngine: ThemeEngine? = nil,
-        tuning: RepeatTuningStore = RepeatTuningStore(file: RepeatTuningStore.defaultFile)
+        tuning: RepeatTuningStore = RepeatTuningStore(file: RepeatTuningStore.defaultFile),
+        tries: ThemeTryStore = ThemeTryStore(file: ThemeTryStore.defaultFile)
     ) {
         self.library = library
         self.analyzer = analyzer
@@ -73,6 +76,7 @@ public struct SchedulerDependencies: Sendable {
         self.themes = themes
         self.themeEngine = themeEngine
         self.tuning = tuning
+        self.tries = tries
     }
 }
 
