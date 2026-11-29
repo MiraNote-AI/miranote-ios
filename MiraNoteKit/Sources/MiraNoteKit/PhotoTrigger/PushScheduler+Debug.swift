@@ -152,13 +152,7 @@ extension PushScheduler {
             pushId: pushId, isDebug: true, belongsTo: belongsTo, groupKey: groupKey, photoIds: groupPhotos,
             bucket: bucket, place: place, score: score, body: memory.push.body, question: memory.ending.question,
             questionType: memory.ending.questionType, scheduledFor: now.addingTimeInterval(Self.debugDelay))
-        if let theme {
-            entry.mode = RepeatComposeMeta.mode
-            entry.themeId = theme.themeId
-            entry.themeName = theme.themeName
-            entry.roundUsages = theme.roundUsages
-            entry.roundTwoTries = theme.roundTwoTries
-        }
+        if let theme { entry.mark(theme) }
         try? deps.ledger.append(entry)
         return .pushed
     }

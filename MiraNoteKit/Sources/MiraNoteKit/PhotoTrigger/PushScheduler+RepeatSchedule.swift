@@ -1,0 +1,100 @@
+import Foundation
+
+/// What became of a night's repeat push.
+enum RepeatPushResult: Sendable, Equatable {
+    case scheduled
+    /// The compose turned it down, with the backend's message (decision 8).
+    case rejected(String)
+    /// The compose could not be reached (decision 7), and why.
+    case unavailable(String)
+    /// Not saved, not taken by the system, the night's life push now fires
+    /// within the hour, or a fake-AI memory with the switch off.
+    case notScheduled
+    /// Cleared or turned off meanwhile: nothing of it is left.
+    case cancelled
+}
+
+/// Scheduling a repeat theme's push for a night (spec 6.13, K2).
+extension PushScheduler {
+    /// The notification relevance of a repeat push.
+    static let repeatRelevance = 0.5
+
+    /// Composes `passed` and schedules it at `slot` as `schedule(...)` does
+    /// a life night: the record, the notification, the ledger row, then
+    /// the night's life push taken back (`.replaced`). The question keeps
+    /// off the types asked on the nights around `slot`.
+    func scheduleRepeat(_ passed: PassedTheme, slot: Date, context: ThemePushContext,
+                        generation mine: Int) async -> RepeatPushResult {
+        let calendar = context.calendar
+        let built = repeatMeta(passed, context: context,
+                               nearby: QuestionPicker.nearbyTypes(deps.ledger.load(), around: slot, calendar: calendar))
+        let composed: ComposeSession.Composed
+        switch await composeRepeat(built, context: context) {
+        case .success(let value): composed = value
+        case .failure(let box):
+            guard stillRunning(mine) else { return .cancelled }
+            switch box.attempt {
+            case .rejected(let message): return .rejected(message)
+            case .stop: return .unavailable(Self.describe(box.attempt))
+            case .pushed: return .notScheduled
+            }
+        }
+        guard stillRunning(mine) else { return .cancelled }
+        // The compose may have run into the hour before the night's life push fires: it stays.
+        guard fakeAIAllows(composed.memory), !lifeLocked(on: slot, calendar: calendar) else { return .notScheduled }
+        return await scheduleComposed(composed, of: passed.info, groupKey: built.meta.groupKey, slot: slot,
+                                      context: context, generation: mine)
+    }
+
+    // swiftlint:disable function_parameter_count
+    /// The record, the notification at `slot`, the ledger row, then the
+    /// night's life push taken back.
+    private func scheduleComposed(_ composed: ComposeSession.Composed, of theme: RepeatPushInfo, groupKey: String,
+                                  slot: Date, context: ThemePushContext,
+                                  generation mine: Int) async -> RepeatPushResult {
+        let calendar = context.calendar
+        let nearby = QuestionPicker.nearbyTypes(deps.ledger.load(), around: slot, calendar: calendar)
+        let (memory, clashed) = QuestionPicker.picking(composed.memory, nearby: nearby)
+        let shown = Self.shown(composed.photoIds)
+        let belongsTo = shown.last.flatMap { context.days[$0] } ?? ""
+        let pushId = UUID().uuidString
+        let record = PushRecord(
+            pushId: pushId, memory: memory, photoIds: composed.photoIds, createdAt: deps.now(), rank: 1,
+            score: Self.themeScore.total,
+            bucket: memory.bucket.isEmpty ? deps.zh(PushBucket.other.catalogKey) : memory.bucket, bucketId: .other,
+            belongsTo: belongsTo, isDebug: false, mode: RepeatComposeMeta.mode, themeId: theme.themeId,
+            themeName: theme.themeName, roundUsages: theme.roundUsages, roundTwoTries: theme.roundTwoTries,
+            themeScore: theme.themeScore)
+        guard (try? deps.records.save(record)) != nil else { return .notScheduled }
+        let identifier = PushIdentifier.make(pushId)
+        adding.insert(identifier)
+        defer { adding.remove(identifier) }
+        let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: slot)
+        guard await deps.notifications.schedule(record, identifier: identifier, at: parts,
+                                                relevance: Self.repeatRelevance)
+        else {
+            try? deps.records.remove(pushId)
+            return .notScheduled
+        }
+        guard stillRunning(mine), fakeAIAllows(composed.memory) else {
+            // Cleared, turned off, or the fake AI switched off while it was being scheduled: take it back.
+            await deps.notifications.removePending([identifier])
+            try? deps.records.remove(pushId)
+            return stillRunning(mine) ? .notScheduled : .cancelled
+        }
+        var entry = LedgerEntry(
+            pushId: pushId, belongsTo: belongsTo, groupKey: groupKey, photoIds: shown, bucket: .other,
+            place: nil, score: Self.themeScore, body: memory.push.body, question: memory.ending.question,
+            questionType: memory.ending.questionType, scheduledFor: slot)
+        entry.mark(theme)
+        try? deps.ledger.append(entry)
+        if clashed {
+            work.questionClashes.append(ScheduleRun.QuestionClash(
+                slotDay: SchedulePlanner.day(slot, calendar: calendar),
+                types: composed.memory.ending.questions.map(\.type), nearby: nearby))
+        }
+        await removeActive(.replaced) { !$0.isRepeat && calendar.isDate($0.scheduledFor, inSameDayAs: slot) }
+        return .scheduled
+    }
+    // swiftlint:enable function_parameter_count
+}

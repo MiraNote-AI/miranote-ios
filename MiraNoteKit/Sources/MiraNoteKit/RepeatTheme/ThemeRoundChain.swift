@@ -39,6 +39,24 @@ struct ThemePushContext: Sendable {
     }
 }
 
+extension ThemePushContext {
+    /// The days, and the photos of standing pushes, read from `records` and `ledger`.
+    init(rows: [ThemeRow], records: [String: ThemePhoto], library: [String: LibraryAsset], ledger: [LedgerEntry],
+         now: Date, calendar: Calendar) {
+        let standing = ledger.filter { !$0.isDebug && $0.removedAt == nil && $0.removedReason == nil }
+        self.init(rows: rows, records: records, library: library, ledger: ledger, now: now, calendar: calendar,
+                  days: records.mapValues { PushPhotoPicker.day($0.takenAt, calendar: calendar) },
+                  repeatPushed: Set(standing.filter(\.isRepeat).flatMap(\.photoIds)),
+                  lifeFragment: Set(standing.filter { !$0.isRepeat }.flatMap(\.photoIds)))
+    }
+
+    /// The same photos with the ledger as it is now (a night scheduled
+    /// meanwhile).
+    func reading(_ ledger: [LedgerEntry]) -> ThemePushContext {
+        ThemePushContext(rows: rows, records: records, library: library, ledger: ledger, now: now, calendar: calendar)
+    }
+}
+
 /// How a round-2 chain ended. `failed` is always the theme ids to cool
 /// down: the candidates skipped under 5 days of candidates, found like a
 /// listed name, or left under 5 days by round 2 -- never one whose call

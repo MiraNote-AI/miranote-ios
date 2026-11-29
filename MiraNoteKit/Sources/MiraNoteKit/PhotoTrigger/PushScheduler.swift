@@ -261,7 +261,12 @@ public actor PushScheduler {
         guard mine == generation else { return }
         lastRanking = ranking
         await dropDisallowed()
-        let context = plan(ranking, slots: slots, calendar: calendar, generation: mine)
+        // No repeat themes in this build (nil): the life plan has every night, as before.
+        let repeats = await repeatPass(slots: slots, calendar: calendar, generation: mine)
+        guard repeats == nil || mine == generation else { return }
+        run.repeatNights = repeats?.log
+        let context = plan(ranking, slots: slots.filter { repeats?.repeatSlots.contains($0) != true },
+                           calendar: calendar, generation: mine)
         run.fragments = ranking.fragments.count
         run.candidates = context.candidateCount
         await walk(context)
@@ -269,16 +274,23 @@ public actor PushScheduler {
         run.groups = work.outcomes
         run.aiSent = work.aiSent
         run.questionClashes = work.questionClashes
+        tally(&run, slots: slots, repeatSlots: repeats?.repeatSlots ?? [], calendar: calendar)
+        let unfilled = run.emptyDays.values.contains { $0 == "aiError" || $0 == "leftBeforeResult" }
+        saveReport(context, emptyDays: run.emptyDays, calendar: calendar)
+        finish(run, generation: mine, calendar: calendar, unfilled: unfilled)
+    }
+
+    /// Each night's outcome, in night order; a night a repeat push holds is scheduled.
+    private func tally(_ run: inout ScheduleRun, slots: [Date], repeatSlots: Set<Date>, calendar: Calendar) {
+        var scheduled = Set(repeatSlots.map { SchedulePlanner.day($0, calendar: calendar) })
         for day in work.days {
             switch day.state {
-            case .scheduled, .kept: run.scheduledDays.append(day.plan.slotDay)
+            case .scheduled, .kept: scheduled.insert(day.plan.slotDay)
             case .empty(let reason): run.emptyDays[day.plan.slotDay] = reason
             default: run.emptyDays[day.plan.slotDay] = "aiError"
             }
         }
-        let unfilled = run.emptyDays.values.contains { $0 == "aiError" || $0 == "leftBeforeResult" }
-        saveReport(context, emptyDays: run.emptyDays, calendar: calendar)
-        finish(run, generation: mine, calendar: calendar, unfilled: unfilled)
+        run.scheduledDays = slots.map { SchedulePlanner.day($0, calendar: calendar) }.filter(scheduled.contains)
     }
 
     private func finish(_ run: ScheduleRun, generation mine: Int, calendar: Calendar, unfilled: Bool) {

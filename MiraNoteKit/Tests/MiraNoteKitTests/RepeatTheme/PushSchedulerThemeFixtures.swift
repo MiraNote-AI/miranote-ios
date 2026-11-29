@@ -39,6 +39,13 @@ extension PushSchedulerThemeCase {
 
     func scheduler() -> PushScheduler { makeScheduler(themeEngine: engine()) }
 
+    /// No night of the next seven is a repeat turn: a run plans life nights only.
+    func noRepeatTurns() throws {
+        var tuning = RepeatTuning.standard
+        tuning.rotationN = 100
+        try repeatTuning.save(tuning)
+    }
+
     /// 19:00 in Chicago, `days` before the test's start.
     func evening(_ days: Int) -> Date { start.addingTimeInterval(-Double(days) * 86_400 + 8 * 3600) }
 

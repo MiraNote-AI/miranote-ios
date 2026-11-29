@@ -115,9 +115,12 @@ final class FakeNotifier: PushNotificationCenter, @unchecked Sendable {
     private var removedPendingList: [String] = []
     private var removedDeliveredList: [String] = []
     private var atList: [DateComponents?] = []
+    private var relevanceList: [Double] = []
     var scheduled: [PushRecord] { lock.withLock { recordsList } }
     /// The `at` of each `schedule` call, in order (nil: 10 s out).
     var scheduledAt: [DateComponents?] { lock.withLock { atList } }
+    /// The `relevance` of each `schedule` call, in order.
+    var scheduledRelevance: [Double] { lock.withLock { relevanceList } }
     /// The identifier of each `schedule` call, in order.
     var scheduledIdentifiers: [String] { lock.withLock { identifiersList } }
     var removedPending: [String] { lock.withLock { removedPendingList } }
@@ -144,6 +147,7 @@ final class FakeNotifier: PushNotificationCenter, @unchecked Sendable {
             recordsList.append(record)
             identifiersList.append(identifier)
             atList.append(at)
+            relevanceList.append(relevance)
             pendingSet.insert(identifier)
         }
         await onSchedule?()

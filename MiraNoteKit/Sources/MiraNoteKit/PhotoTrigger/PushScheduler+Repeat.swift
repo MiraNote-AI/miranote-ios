@@ -1,0 +1,188 @@
+import Foundation
+
+/// What the repeat pass decided for one run.
+struct RepeatPassResult: Sendable {
+    /// The nights a repeat push holds (kept, or scheduled now): the life plan leaves them out.
+    var repeatSlots: Set<Date> = []
+    /// One entry per repeat-held night and per turn that ran round 2, in night order.
+    var log: [ScheduleRun.RepeatNight] = []
+
+    /// Round 2 or the compose could not be reached: nothing more is tried this run.
+    var isUnavailable: Bool { log.contains { $0.outcome == .unavailable } }
+}
+
+/// The repeat pass of every run (spec J1, J3, I4, I5): it runs before the
+/// life plan, assuming every other night gets a life push (decision 6).
+extension PushScheduler {
+    /// Walks `slots` in order with the rotation recounted from the ledger:
+    /// - a night that holds a repeat push keeps it;
+    /// - a repeat turn whose life push (if any) is over an hour away runs
+    ///   round 2; a pass is pushed there and the life push taken back;
+    /// - every other night counts as a life night.
+    /// A turn that finds nothing, or cannot reach round 2 or the compose,
+    /// leaves the later turns of the run to life (decision 5); the turn
+    /// stays owed for the next run. Nil when this build has no repeat themes.
+    func repeatPass(slots: [Date], calendar: Calendar, generation mine: Int) async -> RepeatPassResult? {
+        guard let engine = deps.themeEngine else { return nil }
+        var result = RepeatPassResult()
+        let tuning = deps.tuning.load()
+        var rotation = RepeatRotation(ledger: deps.ledger.load(), n: tuning.rotationN)
+        var context: ThemePushContext?
+        var exhausted = false
+        for slot in slots {
+            guard stillRunning(mine) else { return result }
+            let night = deps.ledger.load().filter { $0.isActive && calendar.isDate($0.scheduledFor, inSameDayAs: slot) }
+            if let held = night.first(where: \.isRepeat) {
+                result.repeatSlots.insert(slot)
+                result.log.append(ScheduleRun.RepeatNight(slotDay: SchedulePlanner.day(slot, calendar: calendar),
+                                                          outcome: .kept, themeName: held.themeName))
+                rotation.record(.repeatTheme)
+                continue
+            }
+            guard rotation.isRepeatTurn, !exhausted, !lifeLocked(on: slot, calendar: calendar) else {
+                rotation.record(.life)
+                continue
+            }
+            let loaded = await repeatContext(&context, engine: engine)
+            let turn = await repeatTurn(at: slot, context: loaded, engine: engine, tuning: tuning, generation: mine)
+            guard stillRunning(mine) else { return result }
+            guard let turn else {
+                rotation.record(.life)
+                continue
+            }
+            result.log.append(turn)
+            let pushed = turn.outcome == .scheduled
+            if pushed { result.repeatSlots.insert(slot) }
+            exhausted = !pushed
+            rotation.record(pushed ? .repeatTheme : .life)
+        }
+        return result
+    }
+
+    /// One repeat turn at `slot`: the cooldowns of that night (decision 9),
+    /// the ranked candidates (minus `excluding`), round 2, and on a pass the
+    /// push. The themes that failed rest (`deps.tries`); a call or compose
+    /// that could not be reached cools nothing (decision 7). Nil when no
+    /// theme can be pushed that night (round 2 is not asked), or when the
+    /// run was cleared or turned off meanwhile.
+    func repeatTurn(at slot: Date, context base: ThemePushContext, engine: ThemeEngine, tuning: RepeatTuning,
+                    generation mine: Int, excluding: Set<String> = []) async -> ScheduleRun.RepeatNight? {
+        let context = base.reading(deps.ledger.load())
+        let ranked = candidates(at: slot, context: context, tuning: tuning, excluding: excluding)
+        guard !ranked.isEmpty else { return nil }
+        let calls = CallCount()
+        let outcome = await ThemeRoundChain.run(ranked, context: context, engine: engine) {
+            guard await self.stillRunning(mine) else { return false }
+            calls.add()
+            return true
+        }
+        let day = SchedulePlanner.day(slot, calendar: context.calendar)
+        switch outcome {
+        case .cancelled: return nil
+        case .none(_, let tries, let failed):
+            guard rest(failed, generation: mine) else { return nil }
+            return ScheduleRun.RepeatNight(slotDay: day, outcome: .owed, tries: tries, calls: calls.value)
+        case .unavailable(_, let tries, let failed):
+            guard rest(failed, generation: mine) else { return nil }
+            return ScheduleRun.RepeatNight(slotDay: day, outcome: .unavailable, tries: tries, calls: calls.value)
+        case .passed(let candidate, let photos, let usages, let tries, let failed):
+            guard rest(failed, generation: mine) else { return nil }
+            let passed = PassedTheme(row: candidate.row, photos: photos, usages: usages, tries: tries,
+                                     score: candidate.score, calls: calls.value)
+            return await pushNight(passed, slot: slot, context: context, generation: mine)
+        }
+    }
+
+    /// The themes that can be pushed in `slot`, best first. The pushes that
+    /// stand, those scheduled earlier in the run included, hold their
+    /// photos and rest their themes and siblings.
+    private func candidates(at slot: Date, context: ThemePushContext, tuning: RepeatTuning,
+                            excluding: Set<String>) -> [ThemeCandidate] {
+        let standing = context.ledger.filter {
+            $0.isRepeat && !$0.isDebug && $0.removedAt == nil && $0.removedReason == nil
+                && $0.notDeliveredReason == nil
+        }
+        let blocked = ThemeCooldown.blocked(rows: context.rows, ledger: context.ledger, records: context.records,
+                                            tries: deps.tries.load(), tuning: tuning, at: slot,
+                                            calendar: context.calendar)
+        return ThemeCandidates.ranked(
+            rows: context.rows, records: context.records, library: context.library,
+            occupied: Set(standing.flatMap(\.photoIds)), excluded: Set(blocked.keys).union(excluding),
+            everPushed: Set(standing.compactMap(\.themeId)), at: slot, calendar: context.calendar)
+    }
+
+    /// `passed` pushed at `slot`, as the night's log says it; nil when
+    /// cleared or turned off meanwhile.
+    private func pushNight(_ passed: PassedTheme, slot: Date, context: ThemePushContext,
+                           generation mine: Int) async -> ScheduleRun.RepeatNight? {
+        let name = passed.row.name
+        var night = ScheduleRun.RepeatNight(slotDay: SchedulePlanner.day(slot, calendar: context.calendar),
+                                            outcome: .owed, themeName: name, tries: passed.tries,
+                                            calls: passed.calls ?? 0)
+        switch await scheduleRepeat(passed, slot: slot, context: context, generation: mine) {
+        case .scheduled: night.outcome = .scheduled
+        case .rejected(let message):
+            // Decision 8: turned down by the compose, the theme rests.
+            guard rest([passed.row.id], generation: mine) else { return nil }
+            night.tries.append("\(name): not written: \(message)")
+        case .unavailable(let reason):
+            night.outcome = .unavailable
+            night.tries.append("\(name): \(reason)")
+        case .notScheduled: break
+        case .cancelled: return nil
+        }
+        return night
+    }
+
+    /// `context`, loaded the first time a turn needs it: the library rows,
+    /// with the records and assets of every row that can be pushed (a
+    /// candidate whose members are not loaded would drop out unseen).
+    private func repeatContext(_ context: inout ThemePushContext?, engine: ThemeEngine) async -> ThemePushContext {
+        if let context { return context }
+        let rows = engine.deps.themes.load()
+        let loading = rows.filter {
+            switch $0.status {
+            case .blocked, .sensitive, .retired: return false
+            case .active, .frozen: return true
+            }
+        }
+        let loaded = await themePushContext(loading: loading, rows: rows, engine: engine)
+        context = loaded
+        return loaded
+    }
+
+    /// Notes a failed try of each of `ids` (ruling R7). False, writing
+    /// nothing, when the run was cleared or turned off.
+    private func rest(_ ids: [String], generation mine: Int) -> Bool {
+        guard stillRunning(mine) else { return false }
+        let now = deps.now()
+        for id in ids { try? deps.tries.record(id, at: now) }
+        return true
+    }
+
+    /// The run of generation `mine` may still write.
+    func stillRunning(_ mine: Int) -> Bool {
+        mine == generation && !isOff
+    }
+
+    /// The night of `slot` has a life push firing within the hour: it stays.
+    func lifeLocked(on slot: Date, calendar: Calendar) -> Bool {
+        let now = deps.now()
+        return deps.ledger.load().contains {
+            $0.isActive && !$0.isRepeat && calendar.isDate($0.scheduledFor, inSameDayAs: slot)
+                && $0.scheduledFor.timeIntervalSince(now) <= SchedulePlanner.lockWindow
+        }
+    }
+}
+
+/// Counts the round-2 calls one chain makes (`isCurrent` is asked before each).
+private final class CallCount: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+
+    var value: Int { lock.withLock { count } }
+
+    func add() {
+        lock.withLock { count += 1 }
+    }
+}

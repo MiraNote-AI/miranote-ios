@@ -38,12 +38,29 @@ public enum ThemePushStop: Equatable, Sendable {
     }
 }
 
-/// What a repeat theme's debug push adds to its record and ledger row.
+/// What a repeat theme's push adds to its record and ledger row.
 struct RepeatPushInfo: Sendable {
     let themeId: String
     let themeName: String
     let roundUsages: [RoundUsage]
     let roundTwoTries: [String]
+    /// How the theme scored when picked; nil for a test push.
+    var themeScore: ThemeScore?
+    /// Round-2 calls the pick used; nil for a test push.
+    var roundTwoCalls: Int?
+}
+
+extension LedgerEntry {
+    /// Marks the row a repeat theme's push.
+    mutating func mark(_ theme: RepeatPushInfo) {
+        mode = RepeatComposeMeta.mode
+        themeId = theme.themeId
+        themeName = theme.themeName
+        roundUsages = theme.roundUsages
+        roundTwoTries = theme.roundTwoTries
+        themeScore = theme.themeScore
+        roundTwoCalls = theme.roundTwoCalls
+    }
 }
 
 /// "Test-push this theme" (spec 6.10, F2, 6.13): round 2 on the theme's
@@ -117,26 +134,29 @@ extension PushScheduler {
         let since = records.values.map(\.takenAt).min() ?? now
         let known = deps.analyses.loadAll().compactMapValues(\.originalFilename)
         let assets = await deps.library.assets(since: since, knownFilenames: known).filter { wanted.contains($0.id) }
-        let ledger = deps.ledger.load()
-        let standing = ledger.filter { !$0.isDebug && $0.removedAt == nil && $0.removedReason == nil }
         return ThemePushContext(
             rows: rows, records: records,
             library: Dictionary(assets.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }),
-            ledger: ledger, now: now, calendar: calendar,
-            days: records.mapValues { PushPhotoPicker.day($0.takenAt, calendar: calendar) },
-            repeatPushed: Set(standing.filter { $0.mode == RepeatComposeMeta.mode }.flatMap(\.photoIds)),
-            lifeFragment: Set(standing.filter { $0.mode != RepeatComposeMeta.mode }.flatMap(\.photoIds)))
+            ledger: deps.ledger.load(), now: now, calendar: calendar)
     }
 
     // MARK: Round 2
 
     struct PassedTheme {
-        /// The theme pressed.
+        /// The theme pressed, or picked for the night.
         let row: ThemeRow
         let photos: [String]
         let usages: [RoundUsage]
         /// Why the tries before failed.
         let tries: [String]
+        /// A night's pick only: how it scored and the round-2 calls it used.
+        var score: ThemeScore?
+        var calls: Int?
+
+        var info: RepeatPushInfo {
+            RepeatPushInfo(themeId: row.id, themeName: row.name, roundUsages: usages, roundTwoTries: tries,
+                           themeScore: score, roundTwoCalls: calls)
+        }
     }
 
     enum ThemeCheck {
@@ -185,48 +205,59 @@ extension PushScheduler {
     private func composeTheme(_ passed: PassedTheme, context: ThemePushContext, generation mine: Int,
                               out: AsyncStream<TriggerProgress>.Continuation) async {
         let row = passed.row
-        let picked = PushPhotoPicker.pick(passed.photos, vectors: context.records.mapValues(\.vector),
-                                          takenAt: context.records.mapValues(\.takenAt),
-                                          center: context.center(of: row))
         let nearby = QuestionPicker.nearbyTypes(context.ledger, around: context.now, calendar: context.calendar)
-        let built = RepeatComposeMeta.build(theme: row, photoIds: picked, photos: context.records,
-                                            library: context.library, recentQuestionTypes: nearby,
-                                            calendar: context.calendar)
+        let built = repeatMeta(passed, context: context, nearby: nearby)
         out.yield(.composingTheme(theme: row.name, photos: built.meta.photos.count))
-        let memory: TriggerMemory
-        let photoIds: [String: String]
-        if deps.fakeAI() {
-            let aesthetics = built.photoIds.compactMapValues { context.records[$0]?.aesthetics }
-            memory = FakeRepeatMemory.build(meta: built.meta, aesthetics: aesthetics, calendar: context.calendar,
-                                            zh: deps.zh)
-            photoIds = built.photoIds
-        } else {
-            let session = ComposeSession(library: deps.library, client: deps.client, sleep: deps.sleep)
-            switch await session.run(built.meta, photoIds: built.photoIds) {
-            case .success(let composed):
-                (memory, photoIds) = (composed.memory, composed.photoIds)
-            case .failure(let box):
-                switch box.attempt {
-                case .rejected(let message): return out.step(.themeStopped(.composeRejected(message)))
-                case .stop(let failure): return out.step(.failed(failure))
-                case .pushed: return
-                }
+        let composed: ComposeSession.Composed
+        switch await composeRepeat(built, context: context) {
+        case .success(let value): composed = value
+        case .failure(let box):
+            switch box.attempt {
+            case .rejected(let message): return out.step(.themeStopped(.composeRejected(message)))
+            case .stop(let failure): return out.step(.failed(failure))
+            case .pushed: return
             }
         }
         guard mine == generation, !isOff else { return }
-        // The photos sent, P1... (by date); the push belongs to the last one's day.
-        let shown = (0..<photoIds.count).compactMap { photoIds["P\($0 + 1)"] }
-        let theme = RepeatPushInfo(themeId: row.id, themeName: row.name, roundUsages: passed.usages,
-                                   roundTwoTries: passed.tries)
-        switch await pushDebug(memory: QuestionPicker.picking(memory, nearby: nearby).memory, photoIds: photoIds,
-                               rank: 1, score: Self.themeScore, bucket: .other,
+        let shown = Self.shown(composed.photoIds)
+        switch await pushDebug(memory: QuestionPicker.picking(composed.memory, nearby: nearby).memory,
+                               photoIds: composed.photoIds, rank: 1, score: Self.themeScore, bucket: .other,
                                belongsTo: shown.last.flatMap { context.days[$0] } ?? "",
                                groupKey: built.meta.groupKey, groupPhotos: shown, place: nil, generation: mine,
-                               theme: theme) {
+                               theme: passed.info) {
         case .pushed: out.yield(.scheduled(rank: 1, score: 0))
         case .refused: out.yield(.failed(.notificationsOff))
         case .cleared: return
         }
+    }
+
+    /// The photos picked for `passed` (decision 13) and their repeat meta.
+    func repeatMeta(_ passed: PassedTheme, context: ThemePushContext,
+                    nearby: [String]) -> (meta: RepeatComposeMeta, photoIds: [String: String]) {
+        let picked = PushPhotoPicker.pick(passed.photos, vectors: context.records.mapValues(\.vector),
+                                          takenAt: context.records.mapValues(\.takenAt),
+                                          center: context.center(of: passed.row))
+        return RepeatComposeMeta.build(theme: passed.row, photoIds: picked, photos: context.records,
+                                       library: context.library, recentQuestionTypes: nearby,
+                                       calendar: context.calendar)
+    }
+
+    /// The repeat compose of `built`, or with the fake AI the memory made on the phone.
+    func composeRepeat(_ built: (meta: RepeatComposeMeta, photoIds: [String: String]),
+                       context: ThemePushContext) async -> Result<ComposeSession.Composed, TriggerAttemptBox> {
+        guard !deps.fakeAI() else {
+            let aesthetics = built.photoIds.compactMapValues { context.records[$0]?.aesthetics }
+            let memory = FakeRepeatMemory.build(meta: built.meta, aesthetics: aesthetics, calendar: context.calendar,
+                                                zh: deps.zh)
+            return .success(ComposeSession.Composed(memory: memory, photoIds: built.photoIds))
+        }
+        let session = ComposeSession(library: deps.library, client: deps.client, sleep: deps.sleep)
+        return await session.run(built.meta, photoIds: built.photoIds)
+    }
+
+    /// The photos sent, P1... (by date): a repeat push belongs to the last one's day.
+    static func shown(_ photoIds: [String: String]) -> [String] {
+        (0..<photoIds.count).compactMap { photoIds["P\($0 + 1)"] }
     }
 
     /// A theme push has no life-fragment score: every part 0, bucket other.
