@@ -7,6 +7,8 @@ public enum MenuAction: String, Codable, Sendable { case notThisDay, fewerLikeTh
 /// Why a scheduled push was taken back.
 public enum RemovalReason: String, Codable, Sendable {
     case replaced, menuDay, menuBucket, replan, timeZone, clearAll, missing
+    /// A repeat push's theme was dropped from the story's "..." menu (K1).
+    case menuTheme
     /// The app now runs as an App Store install (decision 8).
     case appStore
     /// A TestFlight tester turned the Settings switch off (or never on).
@@ -59,6 +61,10 @@ public struct LedgerEntry: Codable, Equatable, Sendable {
     public var roundUsages: [RoundUsage]?
     /// Repeat pushes only: why round 2 tries failed.
     public var roundTwoTries: [String]?
+    /// Repeat pushes only: how the theme scored when picked.
+    public var themeScore: ThemeScore?
+    /// Repeat pushes only: how many round-2 calls the pick used.
+    public var roundTwoCalls: Int?
 
     public init(pushId: String, isDebug: Bool = false, belongsTo: String, groupKey: String, photoIds: [String],
                 bucket: PushBucket, place: String?, score: FragmentScore, body: String, question: String,
@@ -111,6 +117,8 @@ public struct LedgerEntry: Codable, Equatable, Sendable {
         themeName = try box.decodeIfPresent(String.self, forKey: .themeName)
         roundUsages = try box.decodeIfPresent([RoundUsage].self, forKey: .roundUsages)
         roundTwoTries = try box.decodeIfPresent([String].self, forKey: .roundTwoTries)
+        themeScore = try box.decodeIfPresent(ThemeScore.self, forKey: .themeScore)
+        roundTwoCalls = try box.decodeIfPresent(Int.self, forKey: .roundTwoCalls)
     }
 
     /// Scheduled and still waiting: not removed, not delivered, not dropped

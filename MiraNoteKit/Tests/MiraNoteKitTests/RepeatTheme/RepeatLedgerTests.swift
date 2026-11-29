@@ -72,6 +72,34 @@ final class RepeatLedgerTests: XCTestCase {
         XCTAssertEqual(back.mode, "repeat")
     }
 
+    func testLedgerRowWithoutThemeScoreDecodes() throws {
+        let entry = try TriggerMemory.decoder.decode(LedgerEntry.self, from: Data(oldRow.utf8))
+        XCTAssertNil(entry.themeScore)
+        XCTAssertNil(entry.roundTwoCalls)
+    }
+
+    func testLedgerRowWithThemeScoreRoundTrips() throws {
+        var entry = repeatEntry()
+        entry.themeScore = ThemeScore(days: 0.5, span: 0.4, recency: 0.3, user: 0.2, aesthetics: 0.1,
+                                      total: 0.345, frozen: true)
+        entry.roundTwoCalls = 2
+        entry.removedReason = .menuTheme
+        let back = try TriggerMemory.decoder.decode(LedgerEntry.self, from: TriggerMemory.encoder.encode(entry))
+        XCTAssertEqual(back, entry)
+        XCTAssertEqual(back.themeScore?.frozen, true)
+        XCTAssertEqual(back.roundTwoCalls, 2)
+        XCTAssertEqual(back.removedReason, .menuTheme)
+    }
+
+    func testPushRecordThemeScoreRoundTrips() throws {
+        let memory = TriggerMemoryTests.memory(ids: ["P1", "P2", "P3"], peak: "P1")
+        let score = ThemeScore(days: 1, span: 1, recency: 1, user: 1, aesthetics: 1, total: 1, frozen: false)
+        let record = PushRecord(pushId: "R", memory: memory, photoIds: ["P1": "L1"], createdAt: at, rank: 1,
+                                score: 0.5, bucket: "b", mode: "repeat", themeScore: score)
+        let back = try TriggerMemory.decoder.decode(PushRecord.self, from: TriggerMemory.encoder.encode(record))
+        XCTAssertEqual(back, record)
+    }
+
     func testCopiedLedgerHasThemeAndNoCoordinates() {
         let text = LedgerText.copy(entries: [repeatEntry(), PushLedgerTests.entry("B", at: at)], runs: [],
                                    counters: ScheduleCounters())

@@ -29,6 +29,8 @@ public struct SchedulerDependencies: Sendable {
     public var themes: ThemePhotoStore?
     /// The repeat-theme finder, for "test-push this theme"; nil: no themes.
     public var themeEngine: ThemeEngine?
+    /// The repeat-theme numbers, read at each run.
+    public var tuning: RepeatTuningStore
 
     public init(
         library: PhotoLibraryReading, analyzer: PhotoAnalyzing, places: PlaceNaming, client: ComposeClient,
@@ -46,7 +48,8 @@ public struct SchedulerDependencies: Sendable {
         sleep: @escaping @Sendable (TimeInterval) async throws -> Void = { try await Task.sleep(for: .seconds($0)) },
         fakeAI: @escaping @Sendable () -> Bool, zh: @escaping @Sendable (String) -> String,
         groupingReport: (@Sendable (Data) -> Void)? = nil, themes: ThemePhotoStore? = nil,
-        themeEngine: ThemeEngine? = nil
+        themeEngine: ThemeEngine? = nil,
+        tuning: RepeatTuningStore = RepeatTuningStore(file: RepeatTuningStore.defaultFile)
     ) {
         self.library = library
         self.analyzer = analyzer
@@ -69,6 +72,7 @@ public struct SchedulerDependencies: Sendable {
         self.groupingReport = groupingReport
         self.themes = themes
         self.themeEngine = themeEngine
+        self.tuning = tuning
     }
 }
 

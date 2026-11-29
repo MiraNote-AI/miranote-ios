@@ -29,11 +29,14 @@ public struct PushRecord: Codable, Equatable, Sendable {
     public let roundUsages: [RoundUsage]?
     /// Repeat pushes only: why round 2 tries failed.
     public let roundTwoTries: [String]?
+    /// Repeat pushes only: how the theme scored when picked.
+    public let themeScore: ThemeScore?
 
     public init(pushId: String, memory: TriggerMemory, photoIds: [String: String], createdAt: Date, rank: Int,
                 score: Double, bucket: String, bucketId: PushBucket? = nil, belongsTo: String? = nil,
                 isDebug: Bool? = nil, mode: String? = nil, themeId: String? = nil, themeName: String? = nil,
-                roundUsages: [RoundUsage]? = nil, roundTwoTries: [String]? = nil) {
+                roundUsages: [RoundUsage]? = nil, roundTwoTries: [String]? = nil,
+                themeScore: ThemeScore? = nil) {
         self.pushId = pushId
         self.memory = memory
         self.photoIds = photoIds
@@ -49,6 +52,7 @@ public struct PushRecord: Codable, Equatable, Sendable {
         self.themeName = themeName
         self.roundUsages = roundUsages
         self.roundTwoTries = roundTwoTries
+        self.themeScore = themeScore
     }
 }
 
