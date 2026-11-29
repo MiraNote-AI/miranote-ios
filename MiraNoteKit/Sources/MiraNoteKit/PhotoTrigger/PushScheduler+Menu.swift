@@ -182,12 +182,15 @@ extension PushScheduler {
 
     /// iOS is about to suspend the app: every night whose job is still out
     /// counts as "left before the result" (decision 7) and the next return
-    /// to the front runs again. The run is not cancelled: if the process
+    /// to the front runs again -- as it does when the repeat or fill pass
+    /// is under way. The run is not cancelled: if the process
     /// lives, polling resumes on return, and a night scheduled after all
     /// stops counting when the run ends.
     public func backgroundTimeExpired() async {
         // A run cleared while suspended writes nothing into the cleared stores.
         guard isRunning, runGeneration == generation else { return }
+        // Ended in the repeat pass, the next return runs again, as for a night still out.
+        if repeatInFlight { try? deps.state.update { $0.lastRunLeftDaysUnfilled = true } }
         let out = work.days.indices.filter { work.days[$0].isWaiting && !work.leftDays.contains($0) }
         guard !out.isEmpty else { return }
         for index in out {

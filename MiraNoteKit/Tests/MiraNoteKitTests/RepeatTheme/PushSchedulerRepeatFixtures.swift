@@ -31,9 +31,17 @@ extension PushSchedulerThemeCase {
         try ledger.save(ledger.load() + rows)
     }
 
-    /// An active repeat row of an old build at `date`.
+    /// An active repeat row of an old build at `date`. Its five photos are
+    /// in the library (400 days old, no theme record), so the run keeps it.
     func oldRepeat(_ id: String, at date: Date) -> LedgerEntry {
-        var row = LedgerEntry(pushId: id, belongsTo: "2020-02-01", groupKey: "repeat_\(id)", photoIds: ["old-\(id)"],
+        let photos = (0..<5).map { "old-\(id)-\($0)" }
+        for (index, photo) in photos.enumerated() {
+            library.assetsList.append(LibraryAsset(
+                id: photo, takenAt: start.addingTimeInterval(-400 * 86_400 + Double(index) * 86_400), location: nil,
+                isFavorite: false, isEdited: false, isScreenshot: false, isHidden: false, isVideo: false,
+                originalFilename: "IMG_\(photo).HEIC", burstId: nil))
+        }
+        var row = LedgerEntry(pushId: id, belongsTo: "2020-02-01", groupKey: "repeat_\(id)", photoIds: photos,
                               bucket: .other, place: nil, score: PushScheduler.themeScore, body: "Body", question: "Q?",
                               questionType: "zoom", scheduledFor: date)
         row.mode = RepeatComposeMeta.mode

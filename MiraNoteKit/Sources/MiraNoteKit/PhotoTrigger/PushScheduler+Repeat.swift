@@ -24,7 +24,15 @@ extension PushScheduler {
     /// stays owed for the next run. Nil when this build has no repeat themes.
     func repeatPass(slots: [Date], calendar: Calendar, generation mine: Int) async -> RepeatPassResult? {
         guard let engine = deps.themeEngine else { return nil }
+        repeatInFlight = true
+        defer { repeatInFlight = false }
         var result = RepeatPassResult()
+        let standing = deps.ledger.load().filter { $0.isActive && $0.isRepeat }
+        if !standing.isEmpty {
+            let assets = await libraryIds(of: standing, engine: engine)
+            guard stillRunning(mine) else { return result }
+            await dropBrokenRepeats(assets: assets)
+        }
         let tuning = deps.tuning.load()
         var rotation = RepeatRotation(ledger: deps.ledger.load(), n: tuning.rotationN)
         var context: ThemePushContext?
@@ -68,6 +76,8 @@ extension PushScheduler {
     /// Returns the log row of each night tried, in night order.
     func fillPass(context: RunContext, exhausted: Bool) async -> [ScheduleRun.RepeatNight] {
         guard !exhausted, let engine = deps.themeEngine else { return [] }
+        repeatInFlight = true
+        defer { repeatInFlight = false }
         let mine = context.generation
         let tuning = deps.tuning.load()
         let calendar = context.calendar
@@ -101,6 +111,44 @@ extension PushScheduler {
         return repeats.repeatSlots.union(slots.filter {
             filled.contains(SchedulePlanner.day($0, calendar: context.calendar))
         })
+    }
+
+    /// Fewest photos of a scheduled repeat push still in the library for it to stay.
+    static let repeatKeptPhotos = 5
+
+    /// Takes back each scheduled repeat push that can no longer go out as
+    /// planned, before its night is looked at (3b block 4): its theme, or
+    /// its big theme, is now blocked or sensitive (`.menuTheme`), or fewer
+    /// than five of its photos are among `assets`, the library photos this
+    /// run can read (`.missing`). Under limited access a photo not allowed
+    /// counts as missing for the push only: no theme is changed. A push
+    /// taken back frees its night, which the pass plans again.
+    func dropBrokenRepeats(assets: Set<String>) async {
+        guard let engine = deps.themeEngine else { return }
+        let rows = engine.deps.themes.load()
+        let refused = Set(rows.filter { $0.status == .blocked || $0.status == .sensitive }.map(\.id))
+        let parents = Dictionary(rows.compactMap { row in row.parentId.map { (row.id, $0) } },
+                                 uniquingKeysWith: { first, _ in first })
+        await removeActive(.menuTheme) { entry in
+            guard entry.isRepeat, let id = entry.themeId else { return false }
+            return refused.contains(id) || parents[id].map(refused.contains) == true
+        }
+        await removeActive(.missing) {
+            $0.isRepeat && $0.photoIds.filter(assets.contains).count < Self.repeatKeptPhotos
+        }
+    }
+
+    /// Which photos of `entries` the library still lists. The fetch starts
+    /// at the oldest of them by their theme records; with a photo that has
+    /// no record, at the start of the library.
+    private func libraryIds(of entries: [LedgerEntry], engine: ThemeEngine) async -> Set<String> {
+        let wanted = Set(entries.flatMap(\.photoIds))
+        let records = engine.deps.photos.loadAll()
+        let dates = wanted.map { records[$0]?.takenAt }
+        let since = dates.contains(nil) ? .distantPast : dates.compactMap { $0 }.min() ?? deps.now()
+        let known = deps.analyses.loadAll().compactMapValues(\.originalFilename)
+        let assets = await deps.library.assets(since: since, knownFilenames: known)
+        return Set(assets.map(\.id)).intersection(wanted)
     }
 
     /// The repeat push the night of `slot` holds, if any. One push a

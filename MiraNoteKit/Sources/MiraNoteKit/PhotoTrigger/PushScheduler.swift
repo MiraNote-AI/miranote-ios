@@ -130,9 +130,10 @@ public actor PushScheduler {
     var themePress: Task<Void, Never>?
     var lastReport: LastRunReport?
     var lastRanking: TriggerRanking?
-    /// Notifications being added whose ledger row is not written yet: not
-    /// orphans to `reconcile`.
+    /// Notifications being added whose ledger row is not written yet: not orphans to `reconcile`.
     var adding: Set<String> = []
+    /// The repeat or fill pass runs: ended there, nights may be left unplanned.
+    var repeatInFlight = false
 
     public init(_ dependencies: SchedulerDependencies) {
         deps = dependencies
