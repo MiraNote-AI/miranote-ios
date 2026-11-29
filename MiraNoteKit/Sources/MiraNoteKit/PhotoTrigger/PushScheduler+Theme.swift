@@ -11,7 +11,8 @@ public enum ThemePushStop: Equatable, Sendable {
     case blocked
     /// The theme has no name to send.
     case unnamed
-    /// Too few days of photos, and no big theme to fall back to.
+    /// Too few days of photos, of candidates or left after round 2. A
+    /// small theme is never swapped for its big theme (11-29).
     case notEnoughDays(String)
     /// Round 2 found it the same as, or much like, these listed themes.
     case similar([RoundTwoAnswer.Similar])
@@ -29,7 +30,7 @@ public enum ThemePushStop: Equatable, Sendable {
         case .unnamed: return "The theme has no name"
         case .notEnoughDays(let reason): return reason
         case .similar(let names):
-            return "Too like " + names.map { "\($0.name) (\($0.level))" }.joined(separator: ", ")
+            return "Too like " + ThemeRoundChain.alike(names)
         case .triesUsedUp(let reasons):
             return "\(reasons.count) round 2 tries did not pass: " + reasons.joined(separator: "; ")
         case .composeRejected(let message): return "Not written: \(message)"
@@ -85,7 +86,7 @@ extension PushScheduler {
             return out.step(.themeStopped(.unknownTheme))
         }
         if let refusal = Self.refusal(row) { return out.step(.themeStopped(refusal)) }
-        let context = await themeContext(row, rows: rows, engine: engine)
+        let context = await themePushContext(loading: [row], rows: rows, engine: engine)
         switch await checkRoundTwo(row, context: context, engine: engine, generation: mine, out: out) {
         case .stopped(let stop): out.yield(.themeStopped(stop))
         case .cancelled: return
@@ -103,51 +104,22 @@ extension PushScheduler {
         return row.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? .unnamed : nil
     }
 
-    // MARK: What the press reads
+    // MARK: What a push reads
 
-    /// The phone's view for one press: the library rows, the theme records
-    /// and library assets of the theme and its big theme, the ledger.
-    struct ThemeContext {
-        let rows: [ThemeRow]
-        let records: [String: ThemePhoto]
-        let library: [String: LibraryAsset]
-        let ledger: [LedgerEntry]
-        let now: Date
-        let calendar: Calendar
-        /// Photo id -> local `yyyy-MM-dd`.
-        let days: [String: String]
-        /// Photos of repeat pushes that stand (not debug, not taken back):
-        /// never shown again (S10 step 1).
-        let repeatPushed: Set<String>
-        /// Photos of life-fragment pushes that stand: their days go last.
-        let lifeFragment: Set<String>
-
-        func parent(of row: ThemeRow) -> ThemeRow? {
-            row.parentId.flatMap { id in rows.first { $0.id == id } }
-        }
-
-        /// The theme's center; a small theme's is its big theme's. A stored
-        /// empty center counts as none.
-        func center(of row: ThemeRow) -> [Float] {
-            if let own = row.center, !own.isEmpty { return own }
-            return parent(of: row)?.center ?? []
-        }
-
-        var aesthetics: [String: Double] { records.compactMapValues(\.aesthetics) }
-    }
-
-    private func themeContext(_ row: ThemeRow, rows: [ThemeRow], engine: ThemeEngine) async -> ThemeContext {
+    /// The phone's view for repeat pushes of the rows in `loading`: their
+    /// theme records and library assets, every row of `rows` (the library)
+    /// for parents and the blocked names, the ledger.
+    func themePushContext(loading: [ThemeRow], rows: [ThemeRow], engine: ThemeEngine) async -> ThemePushContext {
         let now = deps.now()
         let calendar = deps.calendar()
-        let parent = row.parentId.flatMap { id in rows.first { $0.id == id } }
-        let wanted = Set(row.members + (parent?.members ?? []))
+        let wanted = Set(loading.flatMap(\.members))
         let records = engine.deps.photos.loadAll().filter { wanted.contains($0.key) }
         let since = records.values.map(\.takenAt).min() ?? now
         let known = deps.analyses.loadAll().compactMapValues(\.originalFilename)
         let assets = await deps.library.assets(since: since, knownFilenames: known).filter { wanted.contains($0.id) }
         let ledger = deps.ledger.load()
         let standing = ledger.filter { !$0.isDebug && $0.removedAt == nil && $0.removedReason == nil }
-        return ThemeContext(
+        return ThemePushContext(
             rows: rows, records: records,
             library: Dictionary(assets.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }),
             ledger: ledger, now: now, calendar: calendar,
@@ -156,30 +128,10 @@ extension PushScheduler {
             lifeFragment: Set(standing.filter { $0.mode != RepeatComposeMeta.mode }.flatMap(\.photoIds)))
     }
 
-    /// Decision 12 on the theme's photos still in the library, minus those
-    /// a repeat push showed.
-    private func candidates(_ row: ThemeRow, context: ThemeContext) -> [String] {
-        let ids = row.members.filter {
-            context.records[$0] != nil && context.library[$0] != nil && !context.repeatPushed.contains($0)
-        }
-        var evidence: [String: Float] = [:]
-        if case .content(let wanted) = row.rule {
-            for id in ids {
-                let scores = (context.records[id]?.labels ?? []).filter { wanted.contains($0.id) }.map(\.confidence)
-                if let top = scores.max() { evidence[id] = top }
-            }
-        }
-        return PushPhotoPicker.candidates(ids, takenAt: context.records.mapValues(\.takenAt), days: context.days,
-                                          aesthetics: context.aesthetics,
-                                          vectors: context.records.mapValues(\.vector),
-                                          center: context.center(of: row), lifeFragmentPhotos: context.lifeFragment,
-                                          evidence: evidence)
-    }
-
     // MARK: Round 2
 
     struct PassedTheme {
-        /// The theme pushed: the one pressed, or its big theme.
+        /// The theme pressed.
         let row: ThemeRow
         let photos: [String]
         let usages: [RoundUsage]
@@ -194,104 +146,43 @@ extension PushScheduler {
         case cancelled
     }
 
-    /// What one round-2 try gave.
-    private enum ThemeTry {
-        case passed(photos: [String])
-        case similar([RoundTwoAnswer.Similar])
-        /// `short`: too few days (of candidates, or left after the answer).
-        case failed(reason: String, short: Bool)
-    }
-
-    /// Up to three round-2 tries (F2). Under 5 days of candidates, or of
-    /// photos left after the answer, a small theme falls back to its big
-    /// theme (a try either way) and a big theme stops; a failed call or an
-    /// answer that is not JSON is tried again; a listed name it is like
-    /// stops at once.
-    private func checkRoundTwo(_ pressed: ThemeRow, context: ThemeContext, engine: ThemeEngine, generation mine: Int,
+    /// Up to three round-2 tries of the pressed theme only (F2): a failed
+    /// call or an answer that is not JSON is tried again; under 5 days of
+    /// candidates (no call) or of photos left after the answer, or a listed
+    /// name it is like, stops at once. It never switches to the big theme
+    /// (11-29): it says why the pressed one failed.
+    private func checkRoundTwo(_ row: ThemeRow, context: ThemePushContext, engine: ThemeEngine, generation mine: Int,
                                out: AsyncStream<TriggerProgress>.Continuation) async -> ThemeCheck {
-        var row = pressed
+        let candidates = ThemeRoundChain.candidates(row, photos: context.available(row), context: context)
+        if let reason = ThemeRoundChain.tooFew(row, candidates: candidates) {
+            return .stopped(.notEnoughDays(reason))
+        }
         var tries: [String] = []
         var usages: [RoundUsage] = []
         for attempt in 1...Self.maxThemeTries {
             guard mine == generation, !isOff, !Task.isCancelled else { return .cancelled }
-            let (reason, short): (String, Bool)
-            let (outcome, usage) = await themeTry(row, attempt: attempt, context: context, engine: engine, out: out)
+            out.yield(.checkingTheme(attempt: attempt, theme: row.name, candidates: candidates.count))
+            let (outcome, usage) = await ThemeRoundChain.themeTry(row, candidates: candidates, context: context,
+                                                                  engine: engine)
             if let usage { usages.append(usage) }
             switch outcome {
             case .passed(let photos):
                 return .passed(PassedTheme(row: row, photos: photos, usages: usages, tries: tries))
             case .similar(let names): return .stopped(.similar(names))
-            case .failed(let why, let isShort): (reason, short) = (why, isShort)
+            case .short(let reason): return .stopped(.notEnoughDays(reason))
+            case .unavailable(let reason):
+                tries.append(reason)
+                if attempt < Self.maxThemeTries { out.yield(.themeTryFailed(attempt: attempt, reason: reason)) }
             }
-            tries.append(reason)
-            guard attempt < Self.maxThemeTries else { break }
-            if short {
-                guard row.kind == .small, let parent = context.parent(of: row) else {
-                    return .stopped(.notEnoughDays(reason))
-                }
-                if let refusal = Self.refusal(parent) { return .stopped(refusal) }
-                row = parent
-            }
-            out.yield(.themeTryFailed(attempt: attempt, reason: reason))
         }
         return .stopped(.triesUsedUp(tries))
-    }
-
-    /// Round 2's facts for an occasion row's candidates; big and content rows send none.
-    static func photoFacts(_ row: ThemeRow, candidates: [String],
-                           context: ThemeContext) -> [String: RoundTwoRequest.PhotoFacts] {
-        guard case .occasion(let keys) = row.rule else { return [:] }
-        var facts: [String: RoundTwoRequest.PhotoFacts] = [:]
-        for id in candidates {
-            guard let record = context.records[id] else { continue }
-            let hour = context.calendar.component(.hour, from: record.takenAt)
-            let atPlace: Bool?
-            if let location = record.location {
-                atPlace = keys.contains { key in key.place.map { $0.km(to: location) <= PileSplits.placeKm } ?? false }
-            } else {
-                atPlace = keys.allSatisfy { $0.place == nil } ? true : nil
-            }
-            facts[id] = RoundTwoRequest.PhotoFacts(daypart: Daypart(hour: hour).rawValue, hour: hour,
-                                                   atPlace: atPlace)
-        }
-        return facts
-    }
-
-    /// One try: the candidates (no call under 5 days of them), round 2,
-    /// what is left of them; and what the call cost.
-    private func themeTry(_ row: ThemeRow, attempt: Int, context: ThemeContext, engine: ThemeEngine,
-                          out: AsyncStream<TriggerProgress>.Continuation) async -> (ThemeTry, RoundUsage?) {
-        let candidates = candidates(row, context: context)
-        guard candidates.count >= RoundTwo.minDays else {
-            return (.failed(reason: "\(row.name): \(candidates.count) days of photos", short: true), nil)
-        }
-        out.yield(.checkingTheme(attempt: attempt, theme: row.name, candidates: candidates.count))
-        let lists = RoundTwo.comparisonLists(ledger: context.ledger, rows: context.rows, themeId: row.id,
-                                             now: context.now, calendar: context.calendar)
-        let call = await engine.roundTwo(
-            theme: RoundTwoRequest.Theme(name: row.name, noun: row.noun, samePart: row.samePart),
-            candidates: candidates, pushed: lists.pushed, blocked: lists.blocked, themeId: row.id,
-            facts: Self.photoFacts(row, candidates: candidates, context: context))
-        switch call.result {
-        case .failure(let failure):
-            return (.failed(reason: "\(row.name): \(failure.text)", short: false), call.usage)
-        case .success(let answer):
-            guard answer.similarTo.isEmpty else { return (.similar(answer.similarTo), call.usage) }
-            let left = RoundTwo.survivors(answer, candidates: call.numbering, aesthetics: context.aesthetics,
-                                          days: context.days)
-            guard left.days >= RoundTwo.minDays else {
-                let reason = "\(row.name): \(left.days) days left after round 2"
-                return (.failed(reason: reason, short: true), call.usage)
-            }
-            return (.passed(photos: left.photos), call.usage)
-        }
     }
 
     // MARK: Compose and push
 
     /// The photos picked (decision 13), the repeat compose (or, with the
     /// fake AI, the memory made on the phone), the debug push.
-    private func composeTheme(_ passed: PassedTheme, context: ThemeContext, generation mine: Int,
+    private func composeTheme(_ passed: PassedTheme, context: ThemePushContext, generation mine: Int,
                               out: AsyncStream<TriggerProgress>.Continuation) async {
         let row = passed.row
         let picked = PushPhotoPicker.pick(passed.photos, vectors: context.records.mapValues(\.vector),

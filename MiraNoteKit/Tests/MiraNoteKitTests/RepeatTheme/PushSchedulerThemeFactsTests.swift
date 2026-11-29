@@ -70,9 +70,8 @@ final class PushSchedulerThemeFactsTests: PushSchedulerThemeCase {
         let parent = big(members: [])
         var child = small("night", name: "Soup", members: [])
         child.center = []
-        let context = PushScheduler.ThemeContext(rows: [parent, child], records: [:], library: [:], ledger: [],
-                                                 now: start, calendar: zone.calendar, days: [:],
-                                                 repeatPushed: [], lifeFragment: [])
+        let context = ThemePushContext(rows: [parent, child], records: [:], library: [:], ledger: [], now: start,
+                                       calendar: zone.calendar, days: [:], repeatPushed: [], lifeFragment: [])
         XCTAssertEqual(context.center(of: child), Self.center)
         child.center = [0, 1]
         XCTAssertEqual(context.center(of: child), [0, 1])

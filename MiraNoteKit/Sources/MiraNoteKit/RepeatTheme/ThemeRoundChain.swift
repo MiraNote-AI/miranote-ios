@@ -1,0 +1,182 @@
+import Foundation
+
+/// The phone's view for round 2 and the repeat compose: the library rows,
+/// the theme records and library assets of the themes being tried, the
+/// ledger. Built by `PushScheduler.themePushContext(loading:rows:engine:)`.
+struct ThemePushContext: Sendable {
+    /// Every library row (for parents, centers and the blocked names).
+    let rows: [ThemeRow]
+    let records: [String: ThemePhoto]
+    let library: [String: LibraryAsset]
+    let ledger: [LedgerEntry]
+    let now: Date
+    let calendar: Calendar
+    /// Photo id -> local `yyyy-MM-dd`.
+    let days: [String: String]
+    /// Photos of repeat pushes that stand (not debug, not taken back):
+    /// never shown again (S10 step 1).
+    let repeatPushed: Set<String>
+    /// Photos of life-fragment pushes that stand: their days go last.
+    let lifeFragment: Set<String>
+
+    func parent(of row: ThemeRow) -> ThemeRow? {
+        row.parentId.flatMap { id in rows.first { $0.id == id } }
+    }
+
+    /// The theme's center; a small theme's is its big theme's. A stored
+    /// empty center counts as none.
+    func center(of row: ThemeRow) -> [Float] {
+        if let own = row.center, !own.isEmpty { return own }
+        return parent(of: row)?.center ?? []
+    }
+
+    var aesthetics: [String: Double] { records.compactMapValues(\.aesthetics) }
+
+    /// `row`'s members with a record and still in the library, minus the
+    /// photos a repeat push showed.
+    func available(_ row: ThemeRow) -> [String] {
+        row.members.filter { records[$0] != nil && library[$0] != nil && !repeatPushed.contains($0) }
+    }
+}
+
+/// How a round-2 chain ended.
+enum ChainOutcome: Sendable {
+    /// `photos`: those left after round 2. `tries`: why the candidates before failed.
+    case passed(ThemeCandidate, photos: [String], usages: [RoundUsage], tries: [String])
+    /// Every candidate tried or ruled out (a turn left owed).
+    case none(usages: [RoundUsage], tries: [String], failed: [String])   // failed: theme ids to cool down
+    /// A call failed for transport or gave no JSON: stop for this run, cool nothing.
+    case unavailable(usages: [RoundUsage], tries: [String])
+    case cancelled
+}
+
+/// Round 2 over ranked candidates (spec I1-I5), shared by night planning
+/// and, one step at a time, by "test-push this theme". A candidate that
+/// fails makes way for the next-ranked one, never for its big theme (11-29).
+enum ThemeRoundChain {
+    /// What one round-2 call gave.
+    enum Try: Sendable {
+        case passed(photos: [String])
+        case similar([RoundTwoAnswer.Similar])
+        /// Fewer than 5 days left after the answer.
+        case short(String)
+        /// The call failed (unreachable, timeout, an HTTP error, no image
+        /// read) or its answer was not JSON.
+        case unavailable(String)
+    }
+
+    /// Walks `ranked` in order. A candidate under 5 days of round-2
+    /// candidates is skipped with no call; one round 2 finds like a listed
+    /// name, or leaves under 5 days, makes way for the next. Those three go
+    /// into `failed`, each with its reason in `tries`. At most `maxCalls`
+    /// calls are made; `isCurrent` is asked before each.
+    static func run(_ ranked: [ThemeCandidate], context: ThemePushContext, engine: ThemeEngine,
+                    maxCalls: Int = 3, isCurrent: @Sendable () async -> Bool) async -> ChainOutcome {
+        var usages: [RoundUsage] = []
+        var tries: [String] = []
+        var failed: [String] = []
+        var calls = 0
+        for candidate in ranked {
+            guard calls < maxCalls else { break }
+            let row = candidate.row
+            let sent = candidates(row, photos: candidate.photos, context: context)
+            if let reason = tooFew(row, candidates: sent) {
+                tries.append(reason)
+                failed.append(row.id)
+                continue
+            }
+            guard await isCurrent() else { return .cancelled }
+            calls += 1
+            let (outcome, usage) = await themeTry(row, candidates: sent, context: context, engine: engine)
+            if let usage { usages.append(usage) }
+            switch outcome {
+            case .passed(let photos):
+                return .passed(candidate, photos: photos, usages: usages, tries: tries)
+            case .unavailable(let reason):
+                tries.append(reason)
+                return .unavailable(usages: usages, tries: tries)
+            case .similar(let names):
+                tries.append("\(row.name): too like \(alike(names))")
+                failed.append(row.id)
+            case .short(let reason):
+                tries.append(reason)
+                failed.append(row.id)
+            }
+        }
+        return .none(usages: usages, tries: tries, failed: failed)
+    }
+
+    /// Why round 2 is not asked about `row` with these candidates (one a
+    /// day, so under 5 days of photos), or nil.
+    static func tooFew(_ row: ThemeRow, candidates: [String]) -> String? {
+        candidates.count >= RoundTwo.minDays ? nil : "\(row.name): \(candidates.count) days of photos"
+    }
+
+    /// "Scale (same), Sky (much like)": the names round 2 found the theme like.
+    static func alike(_ names: [RoundTwoAnswer.Similar]) -> String {
+        names.map { "\($0.name) (\($0.level))" }.joined(separator: ", ")
+    }
+
+    /// Decision 12 on `photos` (a theme's photos still in the library,
+    /// minus those a repeat push showed): one a day, a content theme's by
+    /// its evidence, life-fragment days last, at most 15.
+    static func candidates(_ row: ThemeRow, photos: [String], context: ThemePushContext) -> [String] {
+        var evidence: [String: Float] = [:]
+        if case .content(let wanted) = row.rule {
+            for id in photos {
+                let scores = (context.records[id]?.labels ?? []).filter { wanted.contains($0.id) }.map(\.confidence)
+                if let top = scores.max() { evidence[id] = top }
+            }
+        }
+        return PushPhotoPicker.candidates(photos, takenAt: context.records.mapValues(\.takenAt), days: context.days,
+                                          aesthetics: context.aesthetics,
+                                          vectors: context.records.mapValues(\.vector),
+                                          center: context.center(of: row), lifeFragmentPhotos: context.lifeFragment,
+                                          evidence: evidence)
+    }
+
+    /// Round 2's facts for an occasion row's candidates; big and content rows send none.
+    static func photoFacts(_ row: ThemeRow, candidates: [String],
+                           context: ThemePushContext) -> [String: RoundTwoRequest.PhotoFacts] {
+        guard case .occasion(let keys) = row.rule else { return [:] }
+        var facts: [String: RoundTwoRequest.PhotoFacts] = [:]
+        for id in candidates {
+            guard let record = context.records[id] else { continue }
+            let hour = context.calendar.component(.hour, from: record.takenAt)
+            let atPlace: Bool?
+            if let location = record.location {
+                atPlace = keys.contains { key in key.place.map { $0.km(to: location) <= PileSplits.placeKm } ?? false }
+            } else {
+                atPlace = keys.allSatisfy { $0.place == nil } ? true : nil
+            }
+            facts[id] = RoundTwoRequest.PhotoFacts(daypart: Daypart(hour: hour).rawValue, hour: hour,
+                                                   atPlace: atPlace)
+        }
+        return facts
+    }
+
+    /// One round-2 call on `candidates` (5 days or more of them), compared
+    /// with the names `RoundTwo.comparisonLists` gives; what is left of
+    /// them; and what the call cost.
+    static func themeTry(_ row: ThemeRow, candidates: [String], context: ThemePushContext,
+                         engine: ThemeEngine) async -> (Try, RoundUsage?) {
+        let lists = RoundTwo.comparisonLists(ledger: context.ledger, rows: context.rows, themeId: row.id,
+                                             now: context.now, calendar: context.calendar)
+        let call = await engine.roundTwo(
+            theme: RoundTwoRequest.Theme(name: row.name, noun: row.noun, samePart: row.samePart),
+            candidates: candidates, pushed: lists.pushed, blocked: lists.blocked, themeId: row.id,
+            facts: photoFacts(row, candidates: candidates, context: context))
+        switch call.result {
+        case .failure(let failure):
+            return (.unavailable("\(row.name): \(failure.text)"), call.usage)
+        case .success(let answer):
+            guard answer.similarTo.isEmpty else { return (.similar(answer.similarTo), call.usage) }
+            let left = RoundTwo.survivors(answer, candidates: call.numbering, aesthetics: context.aesthetics,
+                                          days: context.days)
+            guard left.days >= RoundTwo.minDays else {
+                return (.short("\(row.name): \(left.days) days left after round 2"), call.usage)
+            }
+            return (.passed(photos: left.photos), call.usage)
+        }
+    }
+}

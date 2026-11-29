@@ -75,37 +75,30 @@ final class PushSchedulerThemeTests: PushSchedulerThemeCase {
         XCTAssertEqual(Set(try XCTUnwrap(ledger.load().first).photoIds), Set(strong), "the strongest evidence wins")
     }
 
-    func testSmallThemeUnderFiveDaysFallsBackToBig() async throws {
+    /// The 11-29 rule: a small theme with too few days is reported, never
+    /// swapped for its big theme.
+    func testTestPushReportsShortWithoutSwitching() async throws {
         let ids = try seed("t", days: Array(10...19))
         let soup = Array(ids.prefix(6))
         try themeLibrary.save([big(members: ids), small("soup", name: "Soup", members: soup),
                                small("tiny", name: "Tiny", members: Array(ids.prefix(3)))])
         // Round 2 takes two of the soup's six days away.
-        rounds.roundTwoReply = { request, number in
-            FakeRoundClient.roundTwoAnswer(request, notBelonging: number == 1 ? [1, 2] : [])
-        }
+        rounds.roundTwoReply = { request, _ in FakeRoundClient.roundTwoAnswer(request, notBelonging: [1, 2]) }
         let scheduler = scheduler()
         let steps = await press(scheduler, "soup")
-        XCTAssertEqual(rounds.roundTwoRequests.map(\.theme.name), ["Soup", "Dinner"])
-        XCTAssertEqual(rounds.roundTwoRequests.map(\.photos.count), [6, 10])
-        XCTAssertEqual(Array(steps.prefix(4)), [
+        XCTAssertEqual(rounds.roundTwoRequests.map(\.theme.name), ["Soup"], "the big theme is not asked")
+        XCTAssertEqual(steps, [
             .preparing, .checkingTheme(attempt: 1, theme: "Soup", candidates: 6),
-            .themeTryFailed(attempt: 1, reason: "Soup: 4 days left after round 2"),
-            .checkingTheme(attempt: 2, theme: "Dinner", candidates: 10)
+            .themeStopped(.notEnoughDays("Soup: 4 days left after round 2"))
         ])
-        guard case .scheduled = steps.last else { return XCTFail("\(steps)") }
-        let entry = try XCTUnwrap(ledger.load().first)
-        XCTAssertEqual(entry.themeId, "big", "the big theme is pushed")
-        XCTAssertEqual(entry.themeName, "Dinner")
-        XCTAssertEqual(entry.roundTwoTries, ["Soup: 4 days left after round 2"])
-        XCTAssertEqual(entry.roundUsages?.count, 2)
-        XCTAssertEqual((try repeatMeta()["theme"] as? [String: Any])?["id"] as? String, "big")
 
-        // Under five days before round 2: falls back without asking.
+        // Under five days before round 2: reported without asking.
         let second = await press(scheduler, "tiny")
-        XCTAssertEqual(rounds.roundTwoRequests.map(\.theme.name), ["Soup", "Dinner", "Dinner"])
-        XCTAssertEqual(second[1], .themeTryFailed(attempt: 1, reason: "Tiny: 3 days of photos"))
-        XCTAssertEqual(ledger.load().last?.roundTwoTries, ["Tiny: 3 days of photos"])
+        XCTAssertEqual(rounds.roundTwoRequests.map(\.theme.name), ["Soup"])
+        XCTAssertEqual(second, [.preparing, .themeStopped(.notEnoughDays("Tiny: 3 days of photos"))])
+        XCTAssertTrue(client.submitted.isEmpty)
+        XCTAssertTrue(notifier.scheduled.isEmpty)
+        XCTAssertTrue(ledger.load().isEmpty)
     }
 
     func testAtMostThreeRoundTwoTries() async throws {
