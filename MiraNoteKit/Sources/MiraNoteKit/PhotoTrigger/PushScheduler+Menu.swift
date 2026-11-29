@@ -51,7 +51,11 @@ extension PushScheduler {
         }
         switch action {
         case .notThisDay:
-            await removeActive(.menuDay) { $0.belongsTo == day || !Set($0.photoIds).isDisjoint(with: photos) }
+            // A repeat push belongs to no day: only a shared photo takes it back.
+            await removeActive(.menuDay) {
+                let shares = !Set($0.photoIds).isDisjoint(with: photos)
+                return $0.isRepeat ? shares : $0.belongsTo == day || shares
+            }
         case .fewerLikeThis: await removeActive(.menuBucket) { $0.bucket == bucket }
         case .notThisTheme: return
         }
@@ -61,8 +65,10 @@ extension PushScheduler {
 
     /// "Not this theme": the theme the push carries (its ledger row, or its
     /// record) is blocked for good (`ThemeEngine.block`), then the row
-    /// records the choice. Phase 1 schedules no repeat push, so none is
-    /// taken back and the nights are left as they are.
+    /// records the choice. Every scheduled push of that theme, and of its
+    /// small themes when it is a big one (decision 4), is taken back
+    /// (`.menuTheme`), matched by theme id so a renamed theme is still
+    /// caught, and the nights are planned again.
     ///
     /// Returns at once the block under way, or nil when there is nothing to
     /// block -- no theme on the push, or no theme engine in this build: then
@@ -86,6 +92,11 @@ extension PushScheduler {
                 $0.menuAction = .notThisTheme
                 $0.menuActionAt = now
             }
+            let children = Set(engine.deps.themes.load().filter { $0.parentId == themeId }.map(\.id))
+            await removeActive(.menuTheme) {
+                $0.themeId.map { $0 == themeId || children.contains($0) } ?? false
+            }
+            await request(.replan)
         }
     }
 

@@ -112,4 +112,29 @@ final class RepeatLedgerTests: XCTestCase {
         XCTAssertFalse(text.contains("g-R"))
         XCTAssertFalse(text.lowercased().contains("latitude"))
     }
+
+    /// K3: the copied ledger JSON carries the repeat fields and no coordinates, image data or key.
+    func testLedgerExportHasRepeatFieldsNoCoordinatesNoPhotosNoKey() throws {
+        var entry = repeatEntry()
+        entry.themeScore = ThemeScore(days: 1, span: 1, recency: 1, user: 1, aesthetics: 1, total: 1, frozen: false)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent("ledger.json")
+        let store = PushLedgerStore(file: file)
+        try store.save([entry])
+        let data = try store.exportJSON()
+        let rows = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [[String: Any]])
+        let keys = Set(try XCTUnwrap(rows.first).keys)
+        for key in ["themeId", "themeName", "themeScore", "roundUsages", "roundTwoTries"] {
+            XCTAssertTrue(keys.contains(key), key)
+        }
+        XCTAssertTrue(keys.isDisjoint(with: ["lat", "lon", "latitude", "longitude", "location", "image", "imageData"]))
+        // The usage counts are named "prompt_tokens" and "completion_tokens"; nothing else may say "token".
+        let text = try XCTUnwrap(String(data: data, encoding: .utf8))
+            .replacingOccurrences(of: "prompt_tokens", with: "")
+            .replacingOccurrences(of: "completion_tokens", with: "")
+        XCTAssertFalse(text.lowercased().contains("token"))
+        XCTAssertNil(text.range(of: "sk-[A-Za-z0-9]", options: .regularExpression))
+        XCTAssertFalse(text.contains("base64"))
+    }
 }

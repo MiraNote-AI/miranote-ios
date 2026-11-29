@@ -1,0 +1,105 @@
+import XCTest
+@testable import MiraNoteKit
+
+/// The story's "..." menu on repeat pushes (spec K1; rulings R5, R11): a
+/// blocked theme's scheduled pushes are taken back, a life "not this day"
+/// reaches a repeat push only through a shared photo, and the photos of a
+/// blocked push are never shown by a repeat push.
+final class PushSchedulerRepeatMenuTests: PushSchedulerThemeCase {
+    private func lifeRow(on slot: Date) throws -> LedgerEntry {
+        try XCTUnwrap(active.first { !$0.isRepeat && zone.calendar.isDate($0.scheduledFor, inSameDayAs: slot) })
+    }
+
+    /// Tonight a repeat push of "big", the nights after it life pushes.
+    private func scheduleTonight() async throws -> PushScheduler {
+        let ids = try seed("t", days: Array(10...19))
+        try themeLibrary.save([big(members: ids)])
+        try deliveredLife(3)
+        let scheduler = scheduler()
+        await scheduler.appBecameActive()
+        XCTAssertEqual(nightModes, [true, false, false, false, false, false, false])
+        return scheduler
+    }
+
+    func testNotThisThemeTakesBackItsScheduledPushesAndReplans() async throws {
+        let scheduler = try await scheduleTonight()
+        let pushed = try XCTUnwrap(activeRepeat.first)
+        let ids = pushed.photoIds
+        // The theme was renamed since; a small theme of it and another theme's push are scheduled too.
+        try themeLibrary.save([big(name: "Renamed", members: ids), small("kid", name: "Soup", members: ids),
+                               big("other", name: "Other", members: [])])
+        var kid = oldRepeat("kid-push", at: slots[2])
+        kid.themeId = "kid"
+        var other = oldRepeat("other-push", at: slots[3])
+        other.themeId = "other"
+        try ledger.save(ledger.load() + [kid, other])
+
+        let blocking = await scheduler.notThisTheme(pushed.pushId)
+        await blocking?.value
+
+        XCTAssertEqual(themeLibrary.load().first { $0.id == "big" }?.status, .blocked)
+        let rows = ledger.load()
+        for pushId in [pushed.pushId, "kid-push"] {
+            let row = try XCTUnwrap(rows.first { $0.pushId == pushId })
+            XCTAssertEqual(row.removedReason, .menuTheme, pushId)
+            XCTAssertNotNil(row.removedAt)
+            XCTAssertTrue(notifier.removedPending.contains(row.identifier), pushId)
+        }
+        XCTAssertEqual(rows.first { $0.pushId == pushed.pushId }?.menuAction, .notThisTheme)
+        XCTAssertNil(rows.first { $0.pushId == "other-push" }?.removedReason, "another theme's push stays")
+        // The replan filled tonight again, with a life push: the blocked theme is not a candidate.
+        XCTAssertNotNil(try? lifeRow(on: slots[0]))
+        XCTAssertFalse(active.contains { $0.themeId == "big" || $0.themeId == "kid" })
+    }
+
+    func testNotThisDayKeepsRepeatPushWithoutSharedPhoto() async throws {
+        let scheduler = try await scheduleTonight()
+        let repeatRow = try XCTUnwrap(activeRepeat.first)
+        let life = try lifeRow(on: slots[1])
+        try ledger.update(repeatRow.pushId) { $0.belongsTo = life.belongsTo }
+        XCTAssertTrue(Set(repeatRow.photoIds).isDisjoint(with: life.photoIds))
+
+        await scheduler.menu(.notThisDay, pushId: life.pushId, replan: false)
+
+        XCTAssertEqual(ledger.load().first { $0.pushId == life.pushId }?.removedReason, .menuDay)
+        let kept = try XCTUnwrap(ledger.load().first { $0.pushId == repeatRow.pushId })
+        XCTAssertNil(kept.removedReason, "its belongs-to day alone does not take a repeat push back")
+        XCTAssertTrue(kept.isActive)
+
+        // The next run's sweep (dropDisallowed) keeps it too.
+        clock.advance(3600)
+        await scheduler.appBecameActive()
+        XCTAssertEqual(activeRepeat.map(\.pushId), [repeatRow.pushId])
+    }
+
+    func testNotThisDayTakesBackRepeatPushSharingAPhoto() async throws {
+        let scheduler = try await scheduleTonight()
+        let repeatRow = try XCTUnwrap(activeRepeat.first)
+        let life = try lifeRow(on: slots[1])
+        let shared = try XCTUnwrap(repeatRow.photoIds.first)
+        try ledger.update(life.pushId) { $0.photoIds.append(shared) }
+
+        await scheduler.menu(.notThisDay, pushId: life.pushId, replan: false)
+
+        XCTAssertEqual(ledger.load().first { $0.pushId == repeatRow.pushId }?.removedReason, .menuDay)
+        XCTAssertTrue(notifier.removedPending.contains(repeatRow.identifier))
+    }
+
+    func testBlockedPhotoIsNotUsedByARepeatPush() async throws {
+        let ids = try seed("t", days: Array(10...19))
+        try themeLibrary.save([big(members: ids)])
+        try deliveredLife(3)
+        // Six of the ten days are in a blocked push: four days are left, under the five a push needs.
+        try preferences.update { $0.blockedPhotos["2020-01-01"] = Array(ids.prefix(6)) }
+        let scheduler = scheduler()
+        await scheduler.appBecameActive()
+        XCTAssertTrue(activeRepeat.isEmpty, "the night stays a life night")
+        XCTAssertTrue(rounds.roundTwoRequests.isEmpty)
+
+        // Run again: still no repeat push with the blocked photos (no ping-pong).
+        clock.advance(3600)
+        await scheduler.appBecameActive()
+        XCTAssertTrue(activeRepeat.isEmpty)
+        XCTAssertTrue(rounds.roundTwoRequests.isEmpty)
+    }
+}

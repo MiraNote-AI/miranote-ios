@@ -33,7 +33,11 @@ extension PushScheduler {
     /// was turned off may have left some).
     func dropDisallowed() async {
         let preferences = deps.preferences.load()
-        await removeActive(.menuDay) { preferences.isBlocked($0.belongsTo, photoIds: $0.photoIds) }
+        // A repeat push has no day of its own: only a shared photo takes it back.
+        await removeActive(.menuDay) {
+            $0.isRepeat ? preferences.isPhotoBlocked($0.photoIds)
+                : preferences.isBlocked($0.belongsTo, photoIds: $0.photoIds)
+        }
         await removeActive(.menuBucket) { preferences.multiplier(for: $0.bucket, at: $0.scheduledFor) == nil }
         if !deps.fakeAI() { _ = await takeBackFakeCopy() }
     }
