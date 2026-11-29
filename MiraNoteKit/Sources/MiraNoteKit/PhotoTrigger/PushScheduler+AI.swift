@@ -21,7 +21,7 @@ extension PushScheduler {
     /// still hold their group and day.
     private func orphanClaims() -> [(group: String, day: String)] {
         let planned = Set(work.days.compactMap(\.plan.existing?.pushId))
-        return deps.ledger.load().filter { $0.isActive && !planned.contains($0.pushId) }
+        return deps.ledger.load().filter { $0.isActive && !$0.isRepeat && !planned.contains($0.pushId) }
             .map { ($0.groupKey, $0.belongsTo) }
     }
 

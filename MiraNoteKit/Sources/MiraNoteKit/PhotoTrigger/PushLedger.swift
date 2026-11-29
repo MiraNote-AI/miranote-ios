@@ -127,6 +127,9 @@ public struct LedgerEntry: Codable, Equatable, Sendable {
     public var isActive: Bool {
         removedAt == nil && removedReason == nil && deliveredAt == nil && notDeliveredReason == nil && !isDebug
     }
+
+    /// A repeat-theme push. Life-fragment planning ignores these rows.
+    public var isRepeat: Bool { mode == RepeatComposeMeta.mode }
 }
 
 /// The ledger as one JSON file (an array of entries) under Application
@@ -226,14 +229,15 @@ public enum LedgerReconciler {
         return (settled, clear)
     }
 
-    /// Belongs-to days of delivered, non-debug pushes: a day is pushed once.
+    /// Belongs-to days of delivered, non-debug life pushes: a day is pushed once.
+    /// A repeat push does not mark its photos' day.
     public static func pushedDays(_ entries: [LedgerEntry]) -> Set<String> {
-        Set(entries.filter { $0.deliveredAt != nil && !$0.isDebug }.map(\.belongsTo))
+        Set(entries.filter { $0.deliveredAt != nil && !$0.isDebug && !$0.isRepeat }.map(\.belongsTo))
     }
 
     /// The photos of delivered, non-debug pushes: a group holding one was
     /// pushed, whatever day a time-zone change now puts it on.
     public static func pushedPhotos(_ entries: [LedgerEntry]) -> Set<String> {
-        Set(entries.filter { $0.deliveredAt != nil && !$0.isDebug }.flatMap(\.photoIds))
+        Set(entries.filter { $0.deliveredAt != nil && !$0.isDebug && !$0.isRepeat }.flatMap(\.photoIds))
     }
 }

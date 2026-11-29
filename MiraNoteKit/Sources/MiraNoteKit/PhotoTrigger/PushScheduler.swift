@@ -334,11 +334,11 @@ public actor PushScheduler {
                 pastLocations: ranking.pastLocations, pushedDays: pushed, pushedPhotos: pushedPhotos,
                 preferences: preferences, cache: { verdicts[$0] })
         }
-        let lastBucket = entries.filter { $0.deliveredAt != nil && !$0.isDebug }
+        let lastBucket = entries.filter { $0.deliveredAt != nil && !$0.isDebug && !$0.isRepeat }
             .max { ($0.deliveredAt ?? .distantPast) < ($1.deliveredAt ?? .distantPast) }?.bucket
         let plans = SchedulePlanner.plan(slots: slots, rankedFor: { bySlot[$0] ?? [] },
-                                         active: entries.filter(\.isActive), lastDeliveredBucket: lastBucket,
-                                         now: now, calendar: calendar)
+                                         active: entries.filter { $0.isActive && !$0.isRepeat },
+                                         lastDeliveredBucket: lastBucket, now: now, calendar: calendar)
         work.verdicts = verdicts
         work.days = plans.map(DayWork.init)
         let candidates = Set(bySlot.values.flatMap { $0.map(\.groupKey) }).count
