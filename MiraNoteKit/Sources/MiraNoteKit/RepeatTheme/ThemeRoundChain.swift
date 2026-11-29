@@ -39,14 +39,20 @@ struct ThemePushContext: Sendable {
     }
 }
 
-/// How a round-2 chain ended.
+/// How a round-2 chain ended. `failed` is always the theme ids to cool
+/// down: the candidates skipped under 5 days of candidates, found like a
+/// listed name, or left under 5 days by round 2 -- never one whose call
+/// failed, and never one left untried. `tries` holds one reason each.
 enum ChainOutcome: Sendable {
-    /// `photos`: those left after round 2. `tries`: why the candidates before failed.
-    case passed(ThemeCandidate, photos: [String], usages: [RoundUsage], tries: [String])
+    /// `photos`: those left after round 2. `tries` and `failed`: the
+    /// candidates before it that failed.
+    case passed(ThemeCandidate, photos: [String], usages: [RoundUsage], tries: [String], failed: [String])
     /// Every candidate tried or ruled out (a turn left owed).
-    case none(usages: [RoundUsage], tries: [String], failed: [String])   // failed: theme ids to cool down
-    /// A call failed for transport or gave no JSON: stop for this run, cool nothing.
-    case unavailable(usages: [RoundUsage], tries: [String])
+    case none(usages: [RoundUsage], tries: [String], failed: [String])
+    /// A call failed for transport or gave no JSON: stop for this run. That
+    /// candidate is not cooled down (its reason ends `tries`); `failed`
+    /// holds those that failed before it.
+    case unavailable(usages: [RoundUsage], tries: [String], failed: [String])
     case cancelled
 }
 
@@ -68,8 +74,9 @@ enum ThemeRoundChain {
     /// Walks `ranked` in order. A candidate under 5 days of round-2
     /// candidates is skipped with no call; one round 2 finds like a listed
     /// name, or leaves under 5 days, makes way for the next. Those three go
-    /// into `failed`, each with its reason in `tries`. At most `maxCalls`
-    /// calls are made; `isCurrent` is asked before each.
+    /// into `failed`, each with its reason in `tries`, however the chain
+    /// ends. At most `maxCalls` calls are made; `isCurrent` is asked before
+    /// each.
     static func run(_ ranked: [ThemeCandidate], context: ThemePushContext, engine: ThemeEngine,
                     maxCalls: Int = 3, isCurrent: @Sendable () async -> Bool) async -> ChainOutcome {
         var usages: [RoundUsage] = []
@@ -91,10 +98,10 @@ enum ThemeRoundChain {
             if let usage { usages.append(usage) }
             switch outcome {
             case .passed(let photos):
-                return .passed(candidate, photos: photos, usages: usages, tries: tries)
+                return .passed(candidate, photos: photos, usages: usages, tries: tries, failed: failed)
             case .unavailable(let reason):
                 tries.append(reason)
-                return .unavailable(usages: usages, tries: tries)
+                return .unavailable(usages: usages, tries: tries, failed: failed)
             case .similar(let names):
                 tries.append("\(row.name): too like \(alike(names))")
                 failed.append(row.id)

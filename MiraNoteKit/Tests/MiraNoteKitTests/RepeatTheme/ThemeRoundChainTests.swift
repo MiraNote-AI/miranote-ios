@@ -99,7 +99,7 @@ final class ThemeRoundChainTests: XCTestCase {
         answer(short: ["Soup"])
 
         let outcome = await run([soupRow, riceRow], rows: [big, soupRow, riceRow])
-        guard case .passed(let passed, let kept, let usages, let tries) = outcome else {
+        guard case .passed(let passed, let kept, let usages, let tries, let skipped) = outcome else {
             return XCTFail("\(outcome)")
         }
         XCTAssertEqual(asked, ["Soup", "Rice"], "the next-ranked candidate, not the big theme")
@@ -107,6 +107,7 @@ final class ThemeRoundChainTests: XCTestCase {
         XCTAssertEqual(Set(kept), Set(rice))
         XCTAssertEqual(usages, [FakeRoundClient.usage, FakeRoundClient.usage])
         XCTAssertEqual(tries, ["Soup: 4 days left after round 2"])
+        XCTAssertEqual(skipped, ["soup"], "the failed small theme is cooled down")
 
         // Alone, the small theme fails and its big theme is never asked.
         let alone = await run([soupRow], rows: [big, soupRow, riceRow])
@@ -123,7 +124,7 @@ final class ThemeRoundChainTests: XCTestCase {
         answer(similar: ["A"])
 
         let outcome = await run([first, second], rows: [first, second])
-        guard case .passed(let passed, _, let usages, let tries) = outcome else { return XCTFail("\(outcome)") }
+        guard case .passed(let passed, _, let usages, let tries, _) = outcome else { return XCTFail("\(outcome)") }
         XCTAssertEqual(asked, ["A", "B"])
         XCTAssertEqual(passed.row.id, "b")
         XCTAssertEqual(usages.count, 2)
@@ -141,7 +142,7 @@ final class ThemeRoundChainTests: XCTestCase {
         let second = row("b", name: "B", members: photos("b", days: Array(20...25)))
 
         let outcome = await run([tiny, first], rows: [tiny, first])
-        guard case .passed(let passed, _, let usages, let tries) = outcome else { return XCTFail("\(outcome)") }
+        guard case .passed(let passed, _, let usages, let tries, _) = outcome else { return XCTFail("\(outcome)") }
         XCTAssertEqual(asked, ["A"], "no call for three days of photos")
         XCTAssertEqual(passed.row.id, "a")
         XCTAssertEqual(usages, [FakeRoundClient.usage])
@@ -177,7 +178,7 @@ final class ThemeRoundChainTests: XCTestCase {
         harness.client.roundTwoErrors = [ThemeRoundError.unreachable]
 
         let outcome = await run([tiny, first, second], rows: [tiny, first, second])
-        guard case .unavailable(let usages, let tries) = outcome else { return XCTFail("\(outcome)") }
+        guard case .unavailable(let usages, let tries, _) = outcome else { return XCTFail("\(outcome)") }
         XCTAssertEqual(asked, ["A"], "no more calls this run")
         XCTAssertEqual(usages, [])
         XCTAssertEqual(tries, ["Tiny: 3 days of photos", "A: round 2 call failed (unreachable)"])
@@ -185,10 +186,37 @@ final class ThemeRoundChainTests: XCTestCase {
         // An answer that is not JSON stops it the same way.
         harness.client.roundTwoReply = { _, _ in "not json" }
         let notJSON = await run([first, second], rows: [first, second])
-        guard case .unavailable(let spent, let reasons) = notJSON else { return XCTFail("\(notJSON)") }
+        guard case .unavailable(let spent, let reasons, let failed) = notJSON else { return XCTFail("\(notJSON)") }
         XCTAssertEqual(asked, ["A", "A"])
         XCTAssertEqual(spent, [FakeRoundClient.usage])
         XCTAssertEqual(reasons, ["A: round 2 answer not used (notJSON)"])
+        XCTAssertEqual(failed, [], "the failed call cools nothing")
+    }
+
+    /// The candidates that failed before the one that passed are cooled down.
+    func testPassAfterASimilarReportsItFailed() async {
+        let first = row("a", name: "A", members: photos("a", days: Array(10...15)))
+        let second = row("b", name: "B", members: photos("b", days: Array(20...25)))
+        answer(similar: ["A"])
+
+        let outcome = await run([first, second], rows: [first, second])
+        guard case .passed(let passed, _, _, _, let failed) = outcome else { return XCTFail("\(outcome)") }
+        XCTAssertEqual(passed.row.id, "b")
+        XCTAssertEqual(failed, ["a"])
+    }
+
+    /// A failed call cools nothing itself, but the candidates that failed
+    /// before it still are.
+    func testUnavailableAfterAShortSkipReportsItFailed() async {
+        let tiny = row("tiny", name: "Tiny", members: photos("t", days: [1, 2, 3]))
+        let first = row("a", name: "A", members: photos("a", days: Array(10...15)))
+        let second = row("b", name: "B", members: photos("b", days: Array(20...25)))
+        harness.client.roundTwoErrors = [ThemeRoundError.unreachable]
+
+        let outcome = await run([tiny, first, second], rows: [tiny, first, second])
+        guard case .unavailable(_, _, let failed) = outcome else { return XCTFail("\(outcome)") }
+        XCTAssertEqual(asked, ["A"])
+        XCTAssertEqual(failed, ["tiny"], "not A, whose call failed, nor B, never tried")
     }
 
     func testNotCurrentIsCancelledBeforeACall() async {
