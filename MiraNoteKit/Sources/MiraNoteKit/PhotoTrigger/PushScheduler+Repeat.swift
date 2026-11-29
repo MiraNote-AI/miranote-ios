@@ -58,6 +58,51 @@ extension PushScheduler {
         return result
     }
 
+    /// After the life walk: the nights left with no life fragment
+    /// (`noCandidate`, and no push of any kind that day) get a repeat theme
+    /// (spec J2, I4). Each night runs one turn with that night's cooldowns,
+    /// never a theme already scheduled (back-to-back is fine, the same theme
+    /// is not). A fill that finds nothing or fails leaves the night empty and
+    /// the next night tries on; one that cannot reach the backend ends the
+    /// pass. Nothing runs when `exhausted` (the repeat pass was unavailable).
+    /// Returns the log row of each night tried, in night order.
+    func fillPass(context: RunContext, exhausted: Bool) async -> [ScheduleRun.RepeatNight] {
+        guard !exhausted, let engine = deps.themeEngine else { return [] }
+        let mine = context.generation
+        let tuning = deps.tuning.load()
+        let calendar = context.calendar
+        var loaded: ThemePushContext?
+        var nights: [ScheduleRun.RepeatNight] = []
+        for day in work.days {
+            guard stillRunning(mine) else { return nights }
+            guard case .empty("noCandidate") = day.state else { continue }
+            let slot = day.plan.slot
+            let active = deps.ledger.load().filter(\.isActive)
+            guard !active.contains(where: { calendar.isDate($0.scheduledFor, inSameDayAs: slot) }) else { continue }
+            let scheduled = Set(active.filter(\.isRepeat).compactMap(\.themeId))
+            let base = await repeatContext(&loaded, engine: engine)
+            guard let turn = await repeatTurn(at: slot, context: base, engine: engine, tuning: tuning,
+                                              generation: mine, excluding: scheduled)
+            else { continue }
+            nights.append(turn)
+            if turn.outcome == .unavailable { break }
+        }
+        return nights
+    }
+
+    /// Puts the repeat pass's log and the fill pass's rows into `run`, in
+    /// night order. Returns the nights a repeat push holds, filled ones included.
+    func fillNights(_ run: inout ScheduleRun, repeats: RepeatPassResult?, context: RunContext,
+                    slots: [Date]) async -> Set<Date> {
+        guard let repeats else { return [] }
+        let fills = await fillPass(context: context, exhausted: repeats.isUnavailable)
+        let filled = Set(fills.filter { $0.outcome == .scheduled }.map(\.slotDay))
+        run.repeatNights = (repeats.log + fills).sorted { $0.slotDay < $1.slotDay }
+        return repeats.repeatSlots.union(slots.filter {
+            filled.contains(SchedulePlanner.day($0, calendar: context.calendar))
+        })
+    }
+
     /// The repeat push the night of `slot` holds, if any. One push a
     /// night: with a life push on the same night too (old data), the life
     /// push is taken back -- unless it fires within the hour, then the

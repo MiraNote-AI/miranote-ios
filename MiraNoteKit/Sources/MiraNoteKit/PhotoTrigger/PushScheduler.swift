@@ -264,17 +264,18 @@ public actor PushScheduler {
         // No repeat themes in this build (nil): the life plan has every night, as before.
         let repeats = await repeatPass(slots: slots, calendar: calendar, generation: mine)
         guard repeats == nil || mine == generation else { return }
-        run.repeatNights = repeats?.log
         let context = plan(ranking, slots: slots.filter { repeats?.repeatSlots.contains($0) != true },
                            calendar: calendar, generation: mine)
         run.fragments = ranking.fragments.count
         run.candidates = context.candidateCount
         await walk(context)
         guard mine == generation else { return }
+        let held = await fillNights(&run, repeats: repeats, context: context, slots: slots)
+        guard mine == generation else { return }
         run.groups = work.outcomes
         run.aiSent = work.aiSent
         run.questionClashes = work.questionClashes
-        tally(&run, slots: slots, repeatSlots: repeats?.repeatSlots ?? [], calendar: calendar)
+        tally(&run, slots: slots, repeatSlots: held, calendar: calendar)
         let unfilled = run.emptyDays.values.contains { $0 == "aiError" || $0 == "leftBeforeResult" }
         saveReport(context, emptyDays: run.emptyDays, calendar: calendar)
         finish(run, generation: mine, calendar: calendar, unfilled: unfilled)
@@ -286,7 +287,8 @@ public actor PushScheduler {
         for day in work.days {
             switch day.state {
             case .scheduled, .kept: scheduled.insert(day.plan.slotDay)
-            case .empty(let reason): run.emptyDays[day.plan.slotDay] = reason
+            case .empty(let reason):
+                if !scheduled.contains(day.plan.slotDay) { run.emptyDays[day.plan.slotDay] = reason }
             default: run.emptyDays[day.plan.slotDay] = "aiError"
             }
         }
