@@ -39,11 +39,10 @@ enum ThemeCooldown {
     private static func ownReason(_ row: ThemeRow, pushes: [LedgerEntry], records: [String: ThemePhoto],
                                   tuning: RepeatTuning, at slot: Date, calendar: Calendar) -> String? {
         guard let last = pushes.max(by: { $0.scheduledFor < $1.scheduledFor }) else { return nil }
-        let cutoff = calendar.date(byAdding: .day, value: -yearDays, to: slot) ?? slot
-        let count = max(1, pushes.filter { $0.scheduledFor > cutoff }.count)
+        let count = max(1, pushes.filter { days(from: $0.scheduledFor, to: slot, calendar: calendar) < yearDays }.count)
         let wait = tuning.cooldownDays + tuning.stepDays * (count - 1)
         let left = wait - days(from: last.scheduledFor, to: slot, calendar: calendar)
-        if left > 0 { return "cooldown: \(left) days left" }
+        if left > 0 { return "cooldown: \(left) \(left == 1 ? "day" : "days") left" }
         let fresh = Set(row.members.compactMap { records[$0]?.takenAt }
             .filter { $0 > last.scheduledFor }
             .map { PushPhotoPicker.day($0, calendar: calendar) })
@@ -72,7 +71,7 @@ enum ThemeCooldown {
                                   calendar: Calendar) -> String? {
         guard let tried = tries[id] else { return nil }
         let left = tuning.tryCooldownDays - days(from: tried, to: slot, calendar: calendar)
-        return left > 0 ? "failed try: \(left) days left" : nil
+        return left > 0 ? "failed try: \(left) \(left == 1 ? "day" : "days") left" : nil
     }
 }
 
