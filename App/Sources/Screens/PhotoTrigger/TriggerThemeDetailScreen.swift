@@ -13,12 +13,13 @@ struct TriggerThemeDetailScreen: View {
             VStack(alignment: .leading, spacing: 14) {
                 if let snapshot = model.themes, let row = snapshot.themes.first(where: { $0.id == themeId }) {
                     VStack(alignment: .leading, spacing: 6) {
-                        TriggerThemeFacts(row: row, snapshot: snapshot)
+                        TriggerThemeFacts(row: row, snapshot: snapshot, cooldown: model.cooldown(of: row.id))
                         Text("Same every time: \(row.samePart.isEmpty ? "-" : row.samePart)")
                             .font(.miraCaption).foregroundStyle(Palette.textSecondary)
                         blockButton(row)
                     }
                     .debugCard()
+                    lastTurns(row)
                     rounds(snapshot.entries(of: row))
                 } else {
                     Text("The theme is no longer in the library")
@@ -30,7 +31,28 @@ struct TriggerThemeDetailScreen: View {
         .background(Palette.paper)
         .navigationTitle("Round answers")
         .navigationBarTitleDisplayMode(.inline)
-        .refreshable { await model.refreshThemes() }
+        .refreshable {
+            await model.refresh()
+            await model.refreshThemes()
+        }
+        .task { await model.refresh() }
+    }
+
+    /// The last run's repeat nights that pushed or tried this theme, with
+    /// the tries that failed.
+    @ViewBuilder private func lastTurns(_ row: ThemeRow) -> some View {
+        let nights = (model.snapshot?.runs.first?.repeatNights ?? []).filter {
+            $0.themeName == row.name || $0.tries.contains { $0.hasPrefix("\(row.name):") }
+        }
+        if !nights.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Last run's repeat turns").font(.miraLabel).foregroundStyle(Palette.ink)
+                ForEach(Array(nights.enumerated()), id: \.offset) { _, night in
+                    TriggerRepeatNightRow(night: night)
+                }
+            }
+            .debugCard()
+        }
     }
 
     @ViewBuilder private func blockButton(_ row: ThemeRow) -> some View {

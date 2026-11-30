@@ -145,6 +145,54 @@
         }
       }
     },
+    "%@: kept %@" : {
+      "comment" : "Photo trigger debug screen, repeat plan (testers only).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@：保留 %2$@"
+          }
+        }
+      }
+    },
+    "%@: no theme passed, %lld calls" : {
+      "comment" : "Photo trigger debug screen, repeat plan (testers only).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@：没有主题通过，调用 %2$lld 次"
+          }
+        }
+      }
+    },
+    "%@: scheduled %@, %lld calls" : {
+      "comment" : "Photo trigger debug screen, repeat plan (testers only).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@：已安排 %2$@，调用 %3$lld 次"
+          }
+        }
+      }
+    },
+    "%@: the backend could not be reached, %lld calls" : {
+      "comment" : "Photo trigger debug screen, repeat plan (testers only).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@：无法连接后端，调用 %2$lld 次"
+          }
+        }
+      }
+    },
     "%lld days" : {
       "comment" : "Paywall: an offer's length in days.",
       "extractionState" : "manual",
@@ -442,6 +490,18 @@
         }
       }
     },
+    "A failed try waits %lld days" : {
+      "comment" : "Photo trigger debug screen, repeat plan (testers only).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "失败的尝试等待 %lld 天"
+          }
+        }
+      }
+    },
     "A long gap between photos starts a new group after %@ min" : {
       "comment" : "Photo trigger debug screen (testers only).",
       "extractionState" : "manual",
@@ -466,6 +526,18 @@
         }
       }
     },
+    "A pushed theme rests %lld days" : {
+      "comment" : "Photo trigger debug screen, repeat plan (testers only).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "推送过的主题休息 %lld 天"
+          }
+        }
+      }
+    },
     "A quiet moment" : {
       "comment" : "Page title Mira writes when the title reply comes back empty.",
       "extractionState" : "manual",
@@ -474,6 +546,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "安静的片刻"
+          }
+        }
+      }
+    },
+    "A repeat theme every %lld pushes" : {
+      "comment" : "Photo trigger debug screen, repeat plan (testers only).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每 %lld 条推送一次重复主题"
           }
         }
       }
@@ -1728,6 +1812,18 @@
         }
       }
     },
+    "Cooldown: %@" : {
+      "comment" : "Photo trigger debug screen, repeat plan (testers only).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "冷却：%@"
+          }
+        }
+      }
+    },
     "Cooldown: -" : {
       "comment" : "Photo trigger debug screen, Themes page (testers only). Phase 1 has no cooldown yet.",
       "extractionState" : "manual",
@@ -2317,6 +2413,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "创建副本"
+          }
+        }
+      }
+    },
+    "Each earlier push adds %lld days" : {
+      "comment" : "Photo trigger debug screen, repeat plan (testers only).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每多推送一次增加 %lld 天"
           }
         }
       }
@@ -3291,6 +3399,18 @@
         }
       }
     },
+    "Last run's repeat turns" : {
+      "comment" : "Photo trigger debug screen, repeat plan (testers only).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上次运行的重复主题轮次"
+          }
+        }
+      }
+    },
     "Last runs" : {
       "comment" : "Photo trigger debug screen, Themes page (testers only).",
       "extractionState" : "manual",
@@ -3430,6 +3550,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "页面保持原样。"
+          }
+        }
+      }
+    },
+    "Life push" : {
+      "comment" : "Photo trigger debug screen, repeat plan (testers only).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日常推送"
+          }
+        }
+      }
+    },
+    "Life pushes since the last repeat theme: %lld of %lld" : {
+      "comment" : "Photo trigger debug screen, repeat plan (testers only).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自上次重复主题后的日常推送：%lld / %lld"
           }
         }
       }
@@ -4393,6 +4537,18 @@
         }
       }
     },
+    "Next repeat turn: night %lld" : {
+      "comment" : "Photo trigger debug screen, repeat plan (testers only).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一次重复主题轮次：第 %lld 晚"
+          }
+        }
+      }
+    },
     "Next time" : {
       "comment" : "Photo trigger debug screen (testers only).",
       "extractionState" : "manual",
@@ -4573,6 +4729,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "没有地点"
+          }
+        }
+      }
+    },
+    "No repeat turn in the next seven nights" : {
+      "comment" : "Photo trigger debug screen, repeat plan (testers only).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未来七晚没有重复主题轮次"
           }
         }
       }
@@ -6069,6 +6237,42 @@
         }
       }
     },
+    "Repeat plan numbers" : {
+      "comment" : "Photo trigger debug screen, repeat plan (testers only).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重复计划的数值"
+          }
+        }
+      }
+    },
+    "Repeat theme push" : {
+      "comment" : "Photo trigger debug screen, repeat plan (testers only).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重复主题推送"
+          }
+        }
+      }
+    },
+    "Repeat themes" : {
+      "comment" : "Photo trigger debug screen, repeat plan (testers only).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重复主题"
+          }
+        }
+      }
+    },
     "Repeat themes are not set up in this build" : {
       "comment" : "Photo trigger debug screen, Themes page (testers only).",
       "extractionState" : "manual",
@@ -6101,6 +6305,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重新排"
+          }
+        }
+      }
+    },
+    "Reset" : {
+      "comment" : "Photo trigger debug screen, repeat plan (testers only).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重置"
           }
         }
       }
@@ -6740,6 +6956,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "完整显示"
+          }
+        }
+      }
+    },
+    "Sibling themes rest %lld days" : {
+      "comment" : "Photo trigger debug screen, repeat plan (testers only).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同族主题休息 %lld 天"
           }
         }
       }
@@ -7541,6 +7769,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "照片和你的指令，发送给 Google（Gemini）。抠出你指定的物体时，照片会发送给 Gemini 来找到它；物体名称会留在我们的服务器日志里。"
+          }
+        }
+      }
+    },
+    "The plan runs again when you leave this page." : {
+      "comment" : "Photo trigger debug screen, repeat plan (testers only).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "离开此页后会重新规划。"
           }
         }
       }

@@ -278,7 +278,7 @@ public actor PushScheduler {
         run.questionClashes = work.questionClashes
         tally(&run, slots: slots, repeatSlots: held, calendar: calendar)
         let unfilled = run.emptyDays.values.contains { $0 == "aiError" || $0 == "leftBeforeResult" }
-        saveReport(context, emptyDays: run.emptyDays, calendar: calendar)
+        saveReport(context, emptyDays: run.emptyDays, calendar: calendar, firstSlot: slots.first)
         finish(run, generation: mine, calendar: calendar, unfilled: unfilled)
     }
 
@@ -366,14 +366,14 @@ public actor PushScheduler {
                           pushedPhotos: pushedPhotos, firstSlot: slots.first ?? now)
     }
 
-    /// Keeps the debug page's view of this run, in memory and on disk.
-    func saveReport(_ context: RunContext, emptyDays: [String: String], calendar: Calendar) {
+    /// Keeps the debug page's view of this run, in memory and on disk (scored at `firstSlot`: all nights).
+    func saveReport(_ context: RunContext, emptyDays: [String: String], calendar: Calendar, firstSlot: Date? = nil) {
         let ranking = context.ranking
         let fragments = ranking.fragments.map { fragment -> FragmentReport in
             let key = ComposeMeta.groupKey(fragment)
             let ids = (context.picks[key] ?? []).map(\.id)
             let bucket = FragmentScorer.bucket(of: fragment, analyses: ranking.analyses)
-            let slot = context.firstSlot
+            let slot = firstSlot ?? context.firstSlot
             let verdicts = work.verdicts
             let result = PushCandidates.evaluate(
                 fragment, bucket: bucket, aiPhotoIds: ids, at: slot, analyses: ranking.analyses,

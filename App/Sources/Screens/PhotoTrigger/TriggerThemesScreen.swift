@@ -32,8 +32,16 @@ struct TriggerThemesScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("themes.screen")
         .refreshable { await model.refreshThemes() }
-        .task { await model.refreshThemes() }
-        .onChange(of: controller.isRunning) { _, _ in Task { await model.refreshThemes() } }
+        .task {
+            await model.refresh()
+            await model.refreshThemes()
+        }
+        .onChange(of: controller.isRunning) { _, _ in
+            Task {
+                await model.refresh()
+                await model.refreshThemes()
+            }
+        }
     }
 
     private func note(_ text: LocalizedStringKey) -> some View {
@@ -46,7 +54,7 @@ struct TriggerThemesScreen: View {
             if rows.isEmpty { note("No theme yet") }
             ForEach(rows) { row in
                 VStack(alignment: .leading, spacing: 6) {
-                    TriggerThemeFacts(row: row, snapshot: snapshot)
+                    TriggerThemeFacts(row: row, snapshot: snapshot, cooldown: model.cooldown(of: row.id))
                     HStack(spacing: 8) {
                         Button("Test-push this theme") {
                             pressed = row.id
@@ -110,6 +118,8 @@ struct TriggerThemesScreen: View {
 struct TriggerThemeFacts: View {
     let row: ThemeRow
     let snapshot: ThemeSnapshot
+    /// Why the theme rests tonight (days left, or the rule); nil when it is free.
+    var cooldown: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -123,8 +133,11 @@ struct TriggerThemeFacts: View {
             caption(Text("Status: \(row.status.rawValue)"))
             if row.kind == .big { follow }
             caption(Text("Photos \(row.members.count), days \(snapshot.days[row.id] ?? 0)"))
-            // Phase 1 pushes no theme on its own: no cooldown yet.
-            caption(Text("Cooldown: -"))
+            if let cooldown {
+                caption(Text("Cooldown: \(cooldown)")).accessibilityIdentifier("themes.cooldown")
+            } else {
+                caption(Text("Cooldown: -")).accessibilityIdentifier("themes.cooldown")
+            }
             if row.kind == .small { groupWhere }
         }
     }

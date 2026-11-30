@@ -52,6 +52,8 @@ final class TriggerController {
     @ObservationIgnored let themes: ThemeRunning?
     /// The same finder, as the debug page "Themes" reads and blocks it.
     @ObservationIgnored let themeEngine: ThemeEngine?
+    /// The repeat plan's numbers, as the debug page edits them.
+    @ObservationIgnored let tuning: RepeatTuningStore
     /// Asks iOS for the next background theme run.
     @ObservationIgnored private let themeTask: ThemeBackgroundTask
     @ObservationIgnored private let permissions: TriggerPermissions
@@ -97,6 +99,7 @@ final class TriggerController {
         scheduler = PushScheduler(deps)
         themes = deps.themeEngine
         themeEngine = deps.themeEngine
+        tuning = deps.tuning
         self.themeTask = themeTask
         Task {
             // The zone is read afresh at each run; this drops the system's

@@ -18,10 +18,31 @@ final class TriggerDebugModel {
 
     private let scheduler: PushScheduler
     private let themeEngine: ThemeEngine?
+    private let tuning: RepeatTuningStore?
 
-    init(scheduler: PushScheduler, themeEngine: ThemeEngine? = nil) {
+    init(scheduler: PushScheduler, themeEngine: ThemeEngine? = nil, tuning: RepeatTuningStore? = nil) {
         self.scheduler = scheduler
         self.themeEngine = themeEngine
+        self.tuning = tuning
+    }
+
+    /// The repeat plan's numbers as stored.
+    var currentTuning: RepeatTuning { tuning?.load() ?? .standard }
+
+    /// Writes the numbers; the plan is re-run by `replan` when the page is left.
+    func save(tuning value: RepeatTuning) {
+        try? tuning?.save(value)
+    }
+
+    /// Why a theme cannot be pushed on tonight's first night; nil when it can.
+    func cooldown(of themeId: String) -> String? {
+        snapshot?.repeatPlan?.cooldowns[themeId]
+    }
+
+    /// 1-based position of tonight's first night in the seven; nil when none.
+    func night(of day: String?) -> Int? {
+        guard let day, let index = snapshot?.days.firstIndex(where: { $0.slotDay == day }) else { return nil }
+        return index + 1
     }
 
     /// False in a build that finds no repeat themes.

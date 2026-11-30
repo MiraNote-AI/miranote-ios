@@ -352,7 +352,7 @@ extension PushScheduler {
         return SchedulerSnapshot(
             days: days, runs: deps.log.runs(), counters: deps.log.counters(), preferences: deps.preferences.load(),
             groups: groups, utilityPhotoIds: report?.utility ?? [], categories: report?.categories ?? .empty,
-            threshold: report?.threshold, isRunning: isRunning)
+            threshold: report?.threshold, isRunning: isRunning, repeatPlan: repeatPlan(days: days, active: active))
     }
 }
 

@@ -13,7 +13,8 @@ struct TriggerDebugScreen: View {
     init(controller: TriggerController) {
         self.controller = controller
         _model = State(initialValue: TriggerDebugModel(scheduler: controller.scheduler,
-                                                       themeEngine: controller.themeEngine))
+                                                       themeEngine: controller.themeEngine,
+                                                       tuning: controller.tuning))
     }
 
     var body: some View {
@@ -22,6 +23,7 @@ struct TriggerDebugScreen: View {
                 previewSection
                 tryOutsideSection
                 TriggerScheduledSection(snapshot: model.snapshot)
+                TriggerRepeatSection(model: model)
                 TriggerLogSection(snapshot: model.snapshot)
                 groupingLink
                 themesLink

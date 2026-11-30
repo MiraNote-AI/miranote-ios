@@ -23,13 +23,11 @@ struct TriggerScheduledSection: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(verbatim: TriggerDebugText.slot(day)).font(.miraLabel).foregroundStyle(Palette.ink)
             if let entry = day.entry {
-                let place = entry.place ?? String(appCopy: "No place")
-                Text(verbatim: [TriggerDebugText.bucket(entry.bucket), place,
-                                String(appCopy: "Score \(TriggerDebugText.score(entry.score.total))")]
-                    .joined(separator: TriggerWords.separator))
-                    .font(.miraCaption).foregroundStyle(Palette.textSecondary)
-                Text("From \(TriggerWords.shortDate(entry.belongsTo))")
-                    .font(.miraCaption).foregroundStyle(Palette.textSecondary)
+                Text(verbatim: modeLine(entry)).font(.miraCaption).foregroundStyle(Palette.textSecondary)
+                if !entry.isRepeat {
+                    Text("From \(TriggerWords.shortDate(entry.belongsTo))")
+                        .font(.miraCaption).foregroundStyle(Palette.textSecondary)
+                }
                 if let ending = day.ending { questions(ending) }
             } else {
                 TriggerDebugText.emptyReason(day.emptyReason)
@@ -39,6 +37,21 @@ struct TriggerScheduledSection: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(day.entry == nil ? "debug.empty.\(day.slotDay)" : "debug.push.\(day.slotDay)")
+    }
+
+    /// A life push: its mode, bucket, place and score. A repeat theme's: its
+    /// mode, the theme's name and the theme's score total.
+    private func modeLine(_ entry: LedgerEntry) -> String {
+        if entry.isRepeat {
+            let total = entry.themeScore?.total ?? entry.score.total
+            return [String(appCopy: "Repeat theme push"), entry.themeName ?? "-",
+                    String(appCopy: "Score \(TriggerDebugText.score(total))")]
+                .joined(separator: TriggerWords.separator)
+        }
+        let place = entry.place ?? String(appCopy: "No place")
+        return [String(appCopy: "Life push"), TriggerDebugText.bucket(entry.bucket), place,
+                String(appCopy: "Score \(TriggerDebugText.score(entry.score.total))")]
+            .joined(separator: TriggerWords.separator)
     }
 
     /// The question asked, its type, and the candidates it was picked from.

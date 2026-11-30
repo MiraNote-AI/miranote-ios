@@ -88,7 +88,9 @@ extension TriggerController {
                     lastRun: LastRunStore(file: folder.appendingPathComponent("last-run.json")),
                     calendar: { Calendar.autoupdatingCurrent },
                     fakeAI: { flag.value }, zh: TriggerContent.zh,
-                    themes: themePhotos, themeEngine: engine
+                    themes: themePhotos, themeEngine: engine,
+                    tuning: RepeatTuningStore(file: folder.appendingPathComponent("repeat-tuning.json")),
+                    tries: ThemeTryStore(file: folder.appendingPathComponent("themes/tries.json"))
                 )
                 if let clock { deps.now = clock }
                 return deps
@@ -100,6 +102,9 @@ extension TriggerController {
             optedIn: AppSettings.storeDefaults.bool(forKey: optedInKey)
         )
         if arguments.contains("-TRIGGER-TRY-THEME") { Task { await controller.tryFirstTheme(engine) } }
+        if arguments.contains("-TRIGGER-REPEAT-PLAN") {
+            Task { await findThemesThenReplan(engine, scheduler: controller.scheduler) }
+        }
         if arguments.contains("-TRIGGER-FIND-THEMES") {
             let library = ThemeLibrary(file: folder.appendingPathComponent("themes/library.json"))
             let share = arguments.firstIndex(of: "-TRIGGER-FLAG-THEME").flatMap { index in
@@ -126,6 +131,15 @@ extension TriggerController {
         rows[index].followRatio = share
         rows[index].flagged = ThemeRow.flags(ratio: share)
         try? library.save(rows)
+    }
+
+    /// `-TRIGGER-REPEAT-PLAN` (UI tests of the repeat plan on the debug page):
+    /// the themes are found and claimed, then the nights are planned again,
+    /// so a repeat turn finds themes to push. Nothing else is pushed by hand.
+    private static func findThemesThenReplan(_ engine: ThemeEngine, scheduler: PushScheduler) async {
+        _ = await engine.run(trigger: .foreground, deadline: nil)
+        _ = await engine.run(trigger: .foreground, deadline: nil)
+        await scheduler.replan()
     }
 
     /// `-TRIGGER-TRY-THEME` (UI tests of repeat pushes): the themes are found
