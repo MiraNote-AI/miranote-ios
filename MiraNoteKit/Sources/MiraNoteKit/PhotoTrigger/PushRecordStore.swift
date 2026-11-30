@@ -54,6 +54,33 @@ public struct PushRecord: Codable, Equatable, Sendable {
         self.roundTwoTries = roundTwoTries
         self.themeScore = themeScore
     }
+
+    private enum CodingKeys: String, CodingKey {
+        case pushId, memory, photoIds, createdAt, rank, score, bucket, bucketId, belongsTo, isDebug, mode
+        case themeId, themeName, roundUsages, roundTwoTries, themeScore
+    }
+
+    /// As the synthesized decoder, except that a malformed or newer-shaped
+    /// `themeScore` loses only the score, not the record.
+    public init(from decoder: Decoder) throws {
+        let box = try decoder.container(keyedBy: CodingKeys.self)
+        pushId = try box.decode(String.self, forKey: .pushId)
+        memory = try box.decode(TriggerMemory.self, forKey: .memory)
+        photoIds = try box.decode([String: String].self, forKey: .photoIds)
+        createdAt = try box.decode(Date.self, forKey: .createdAt)
+        rank = try box.decode(Int.self, forKey: .rank)
+        score = try box.decode(Double.self, forKey: .score)
+        bucket = try box.decode(String.self, forKey: .bucket)
+        bucketId = try box.decodeIfPresent(PushBucket.self, forKey: .bucketId)
+        belongsTo = try box.decodeIfPresent(String.self, forKey: .belongsTo)
+        isDebug = try box.decodeIfPresent(Bool.self, forKey: .isDebug)
+        mode = try box.decodeIfPresent(String.self, forKey: .mode)
+        themeId = try box.decodeIfPresent(String.self, forKey: .themeId)
+        themeName = try box.decodeIfPresent(String.self, forKey: .themeName)
+        roundUsages = try box.decodeIfPresent([RoundUsage].self, forKey: .roundUsages)
+        roundTwoTries = try box.decodeIfPresent([String].self, forKey: .roundTwoTries)
+        themeScore = (try? box.decodeIfPresent(ThemeScore.self, forKey: .themeScore)) ?? nil
+    }
 }
 
 /// Where a tapped push finds its memory: by the id the notification

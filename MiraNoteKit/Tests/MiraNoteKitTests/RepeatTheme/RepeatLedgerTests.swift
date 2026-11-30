@@ -91,6 +91,33 @@ final class RepeatLedgerTests: XCTestCase {
         XCTAssertEqual(back.removedReason, .menuTheme)
     }
 
+    /// A malformed or future-shaped score loses only the score, never the row.
+    func testLedgerRowWithBadThemeScoreKeepsTheRow() throws {
+        let bad = oldRow.dropLast() + #","themeScore":{"days":"x"},"roundTwoCalls":"two"}"#
+        let entry = try TriggerMemory.decoder.decode(LedgerEntry.self, from: Data(bad.utf8))
+        XCTAssertNil(entry.themeScore)
+        XCTAssertNil(entry.roundTwoCalls)
+        XCTAssertEqual(entry.pushId, "A")
+        XCTAssertEqual(entry.photoIds.count, 2)
+    }
+
+    func testPushRecordWithBadThemeScoreKeepsTheRecord() throws {
+        let memory = TriggerMemoryTests.memory(ids: ["P1", "P2", "P3"], peak: "P1")
+        let score = ThemeScore(days: 1, span: 1, recency: 1, user: 1, aesthetics: 1, total: 1, frozen: false)
+        let record = PushRecord(pushId: "R", memory: memory, photoIds: ["P1": "L1"], createdAt: at, rank: 1,
+                                score: 0.5, bucket: "b", mode: "repeat", themeId: "t1", themeName: "Name",
+                                themeScore: score)
+        var json = try XCTUnwrap(try JSONSerialization.jsonObject(with: TriggerMemory.encoder.encode(record))
+            as? [String: Any])
+        json["themeScore"] = ["days": "x"]
+        let data = try JSONSerialization.data(withJSONObject: json)
+        let back = try TriggerMemory.decoder.decode(PushRecord.self, from: data)
+        XCTAssertNil(back.themeScore)
+        XCTAssertEqual(back.pushId, "R")
+        XCTAssertEqual(back.themeId, "t1")
+        XCTAssertEqual(back.memory, memory)
+    }
+
     func testPushRecordThemeScoreRoundTrips() throws {
         let memory = TriggerMemoryTests.memory(ids: ["P1", "P2", "P3"], peak: "P1")
         let score = ThemeScore(days: 1, span: 1, recency: 1, user: 1, aesthetics: 1, total: 1, frozen: false)
@@ -117,6 +144,7 @@ final class RepeatLedgerTests: XCTestCase {
     func testLedgerExportHasRepeatFieldsNoCoordinatesNoPhotosNoKey() throws {
         var entry = repeatEntry()
         entry.themeScore = ThemeScore(days: 1, span: 1, recency: 1, user: 1, aesthetics: 1, total: 1, frozen: false)
+        entry.place = "Arboretum"
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
         let file = folder.appendingPathComponent("ledger.json")
@@ -136,5 +164,9 @@ final class RepeatLedgerTests: XCTestCase {
         XCTAssertFalse(text.lowercased().contains("token"))
         XCTAssertNil(text.range(of: "sk-[A-Za-z0-9]", options: .regularExpression))
         XCTAssertFalse(text.contains("base64"))
+        XCTAssertTrue(text.contains("Arboretum"), "the place goes out as its name")
+        XCTAssertNil(text.range(of: #"-?\d{1,3}\.\d{3,}\s*,\s*-?\d{1,3}\.\d{3,}"#, options: .regularExpression),
+                     "no number pair that looks like a coordinate")
+        XCTAssertNil(text.range(of: #""(lat|lon|lng)""#, options: .regularExpression), "no lat/lon key")
     }
 }

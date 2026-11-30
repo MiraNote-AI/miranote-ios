@@ -117,8 +117,9 @@ public struct LedgerEntry: Codable, Equatable, Sendable {
         themeName = try box.decodeIfPresent(String.self, forKey: .themeName)
         roundUsages = try box.decodeIfPresent([RoundUsage].self, forKey: .roundUsages)
         roundTwoTries = try box.decodeIfPresent([String].self, forKey: .roundTwoTries)
-        themeScore = try box.decodeIfPresent(ThemeScore.self, forKey: .themeScore)
-        roundTwoCalls = try box.decodeIfPresent(Int.self, forKey: .roundTwoCalls)
+        // A malformed or newer-shaped score or count loses only itself, not the row.
+        themeScore = (try? box.decodeIfPresent(ThemeScore.self, forKey: .themeScore)) ?? nil
+        roundTwoCalls = (try? box.decodeIfPresent(Int.self, forKey: .roundTwoCalls)) ?? nil
     }
 
     /// Scheduled and still waiting: not removed, not delivered, not dropped
