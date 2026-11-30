@@ -32,7 +32,7 @@ extension PushSchedulerThemeCase {
     }
 
     /// An active repeat row of an old build at `date`. Its five photos are
-    /// in the library (400 days old, no theme record), so the run keeps it.
+    /// in the library (400 days old: no life fragment), so the run keeps it.
     func oldRepeat(_ id: String, at date: Date) -> LedgerEntry {
         let photos = (0..<5).map { "old-\(id)-\($0)" }
         for (index, photo) in photos.enumerated() {

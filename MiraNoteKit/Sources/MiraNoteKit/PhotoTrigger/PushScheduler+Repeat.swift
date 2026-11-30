@@ -29,7 +29,7 @@ extension PushScheduler {
         var result = RepeatPassResult()
         let standing = deps.ledger.load().filter { $0.isActive && $0.isRepeat }
         if !standing.isEmpty {
-            let assets = await libraryIds(of: standing, engine: engine)
+            let assets = await deps.library.existing(Array(Set(standing.flatMap(\.photoIds))).sorted())
             guard stillRunning(mine) else { return result }
             await dropBrokenRepeats(assets: assets)
         }
@@ -119,8 +119,8 @@ extension PushScheduler {
     /// Takes back each scheduled repeat push that can no longer go out as
     /// planned, before its night is looked at (3b block 4): its theme, or
     /// its big theme, is now blocked or sensitive (`.menuTheme`), or fewer
-    /// than five of its photos are among `assets`, the library photos this
-    /// run can read (`.missing`). Under limited access a photo not allowed
+    /// than five of its photos are among `assets`, those the library can
+    /// read now, looked up by id (`.missing`). Under limited access a photo not allowed
     /// counts as missing for the push only: no theme is changed. A push
     /// taken back frees its night, which the pass plans again.
     func dropBrokenRepeats(assets: Set<String>) async {
@@ -136,19 +136,6 @@ extension PushScheduler {
         await removeActive(.missing) {
             $0.isRepeat && $0.photoIds.filter(assets.contains).count < Self.repeatKeptPhotos
         }
-    }
-
-    /// Which photos of `entries` the library still lists. The fetch starts
-    /// at the oldest of them by their theme records; with a photo that has
-    /// no record, at the start of the library.
-    private func libraryIds(of entries: [LedgerEntry], engine: ThemeEngine) async -> Set<String> {
-        let wanted = Set(entries.flatMap(\.photoIds))
-        let records = engine.deps.photos.loadAll()
-        let dates = wanted.map { records[$0]?.takenAt }
-        let since = dates.contains(nil) ? .distantPast : dates.compactMap { $0 }.min() ?? deps.now()
-        let known = deps.analyses.loadAll().compactMapValues(\.originalFilename)
-        let assets = await deps.library.assets(since: since, knownFilenames: known)
-        return Set(assets.map(\.id)).intersection(wanted)
     }
 
     /// The repeat push the night of `slot` holds, if any. One push a

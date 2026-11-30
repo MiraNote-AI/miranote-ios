@@ -34,8 +34,18 @@ final class PushSchedulerRepeatMenuTests: PushSchedulerThemeCase {
         other.themeId = "other"
         try ledger.save(ledger.load() + [kid, other])
 
+        // The ledger as the replan's first step (reconcile) finds it: the
+        // takeback is the menu's own, not the replan's (dropBrokenRepeats).
+        let ledger = self.ledger
+        let seen = LedgerBox()
+        notifier.onPendingOnce = { seen.rows = ledger.load() }
         let blocking = await scheduler.notThisTheme(pushed.pushId)
         await blocking?.value
+        let beforeReplan = try XCTUnwrap(seen.rows, "the replan ran")
+        for pushId in [pushed.pushId, "kid-push"] {
+            XCTAssertEqual(beforeReplan.first { $0.pushId == pushId }?.removedReason, .menuTheme,
+                           "\(pushId) taken back before the replan")
+        }
 
         XCTAssertEqual(themeLibrary.load().first { $0.id == "big" }?.status, .blocked)
         let rows = ledger.load()
@@ -101,5 +111,15 @@ final class PushSchedulerRepeatMenuTests: PushSchedulerThemeCase {
         await scheduler.appBecameActive()
         XCTAssertTrue(activeRepeat.isEmpty)
         XCTAssertTrue(rounds.roundTwoRequests.isEmpty)
+    }
+}
+
+/// Ledger rows read from inside a hook.
+private final class LedgerBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: [LedgerEntry]?
+    var rows: [LedgerEntry]? {
+        get { lock.withLock { stored } }
+        set { lock.withLock { stored = newValue } }
     }
 }

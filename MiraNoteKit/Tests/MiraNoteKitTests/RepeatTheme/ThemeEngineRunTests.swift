@@ -282,4 +282,5 @@ private struct UndatedLibrary: PhotoLibraryReading {
         return await base.assets(since: date, knownFilenames: knownFilenames) + [undated]
     }
     func uploadData(for id: String) async -> Data? { nil }
+    func existing(_ ids: [String]) async -> Set<String> { await base.existing(ids) }
 }

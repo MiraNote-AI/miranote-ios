@@ -16,6 +16,9 @@ public protocol PhotoLibraryReading: Sendable {
     func assets(since date: Date, knownFilenames: [String: String]) async -> [LibraryAsset]
     /// The photo's bytes for upload (any size from about 1000 px), or nil.
     func uploadData(for id: String) async -> Data?
+    /// The ids among `ids` the app can read now (limited access: only the
+    /// allowed ones), looked up by id: no library scan.
+    func existing(_ ids: [String]) async -> Set<String>
 }
 
 /// What the repeat-theme finder reads from a photo beside V1's analysis.

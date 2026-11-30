@@ -90,6 +90,8 @@ struct PhotoLibraryReader: PhotoLibraryReading, TriggerPhotoProviding {
         }
     }
 
+    /// Also `PhotoLibraryReading.existing`: under limited access PhotoKit
+    /// returns only the allowed photos.
     func existing(_ ids: [String]) async -> Set<String> {
         var found: Set<String> = []
         PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil).enumerateObjects { asset, _, _ in

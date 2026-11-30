@@ -67,6 +67,15 @@ final class FakeLibrary: PhotoLibraryReading, @unchecked Sendable {
         await beforeUpload?()
         return unreadable.contains(id) ? nil : ComposeMetaTests.tinyJPEG
     }
+
+    private var existingLog: [[String]] = []
+    /// The ids of each `existing` lookup, in order.
+    var existingLookups: [[String]] { lock.withLock { existingLog } }
+    /// The ids still listed (an unreadable photo is still there, only not downloaded).
+    func existing(_ ids: [String]) async -> Set<String> {
+        lock.withLock { existingLog.append(ids) }
+        return Set(ids).intersection(assetsList.map(\.id))
+    }
 }
 
 final class FakeAnalyzer: PhotoAnalyzing, @unchecked Sendable {

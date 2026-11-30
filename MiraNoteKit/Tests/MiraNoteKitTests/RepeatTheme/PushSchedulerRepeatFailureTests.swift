@@ -93,6 +93,20 @@ final class PushSchedulerRepeatFailureTests: PushSchedulerThemeCase {
         XCTAssertEqual(themeLibrary.load().first { $0.id == "kid" }?.status, .active, "its own status is unchanged")
     }
 
+    /// The held rows' photos are looked up by id, and only when a repeat push is held.
+    func testHeldRowsPhotosAreLookedUpByIdOnlyWhenHeld() async throws {
+        let ids = try seed("t", days: Array(10...19))
+        try themeLibrary.save([big(members: ids)])
+        let scheduler = scheduler()
+        await scheduler.appBecameActive()
+        let held = try XCTUnwrap(activeRepeat.first)
+        XCTAssertTrue(library.existingLookups.isEmpty, "no repeat push held before the run: no lookup")
+
+        clock.advance(3600)
+        await scheduler.appBecameActive()
+        XCTAssertEqual(library.existingLookups, [held.photoIds.sorted()], "exactly the held photos, once")
+    }
+
     // MARK: - The backend fails (I4)
 
     func testTimeoutAndBadAnswerFallBackToLife() async throws {
@@ -150,7 +164,7 @@ final class PushSchedulerRepeatFailureTests: PushSchedulerThemeCase {
 
     // MARK: - Notifications off
 
-    func testNotificationsOffSchedulesNoRepeatAndNoError() async throws {
+    func testNotificationsOffSchedulesNoRepeatAndLogsOnlyTheLifeRefusal() async throws {
         let ids = try seed("t", days: Array(10...19))
         try themeLibrary.save([big(members: ids)])
         try deliveredLife(3)

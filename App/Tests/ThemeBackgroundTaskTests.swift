@@ -230,6 +230,7 @@ private struct DatedLibrary: PhotoLibraryReading {
     }
 
     func uploadData(for id: String) async -> Data? { nil }
+    func existing(_ ids: [String]) async -> Set<String> { Set(ids) }
 }
 
 /// Vision that takes `milliseconds` a photo and always has a theme vision.
