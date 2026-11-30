@@ -55,10 +55,15 @@ final class TriggerDebugModel {
         if read != themes { themes = read }
     }
 
-    /// Waits for a theme run in flight, as the engine does.
+    /// Blocks the theme and takes back its scheduled pushes at once, as
+    /// "Not this theme" does (`PushScheduler.blockTheme`); the page shows
+    /// the block first, then the nights planned again.
     func block(theme id: String) async {
-        await themeEngine?.block(id)
+        guard themeEngine != nil else { return }
+        let replan = await scheduler.blockTheme(id)
         await refreshThemes()
+        await replan?.value
+        await refresh()
     }
 
     func unblock(theme id: String) async {

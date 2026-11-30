@@ -92,11 +92,31 @@ extension PushScheduler {
                 $0.menuAction = .notThisTheme
                 $0.menuActionAt = now
             }
-            let children = Set(engine.deps.themes.load().filter { $0.parentId == themeId }.map(\.id))
-            await removeActive(.menuTheme) {
-                $0.themeId.map { $0 == themeId || children.contains($0) } ?? false
-            }
+            await takeBackTheme(themeId, engine: engine)
             await request(.replan)
+        }
+    }
+
+    /// The debug Themes page's "Block this theme": blocked as "Not this
+    /// theme" blocks it, and its scheduled pushes and its small themes'
+    /// taken back (`.menuTheme`), both before this returns. No push row is
+    /// marked: no menu choice was made. Returns the replan that plans the
+    /// freed nights again, under way; nil when no push was taken back, or
+    /// in a build with no theme engine.
+    public func blockTheme(_ themeId: String) async -> Task<Void, Never>? {
+        guard let engine = deps.themeEngine else { return nil }
+        await engine.block(themeId)
+        guard await takeBackTheme(themeId, engine: engine) else { return nil }
+        return Task { await request(.replan) }
+    }
+
+    /// Takes back every scheduled push of `themeId` and of its small themes
+    /// (decision 4), matched by theme id. True when any was.
+    @discardableResult
+    private func takeBackTheme(_ themeId: String, engine: ThemeEngine) async -> Bool {
+        let children = Set(engine.deps.themes.load().filter { $0.parentId == themeId }.map(\.id))
+        return await removeActive(.menuTheme) {
+            $0.themeId.map { $0 == themeId || children.contains($0) } ?? false
         }
     }
 

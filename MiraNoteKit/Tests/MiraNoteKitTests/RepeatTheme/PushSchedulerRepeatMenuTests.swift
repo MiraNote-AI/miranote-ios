@@ -62,6 +62,41 @@ final class PushSchedulerRepeatMenuTests: PushSchedulerThemeCase {
         XCTAssertFalse(active.contains { $0.themeId == "big" || $0.themeId == "kid" })
     }
 
+    /// Blocking a theme on the debug Themes page takes its pushes back at once, as "Not this theme" does.
+    func testDebugBlockTakesBackTheThemesScheduledPushes() async throws {
+        let scheduler = try await scheduleTonight()
+        let pushed = try XCTUnwrap(activeRepeat.first)
+        let ids = pushed.photoIds
+        try themeLibrary.save([big(members: ids), small("kid", name: "Soup", members: ids),
+                               big("other", name: "Other", members: [])])
+        var kid = oldRepeat("kid-push", at: slots[2])
+        kid.themeId = "kid"
+        var other = oldRepeat("other-push", at: slots[3])
+        other.themeId = "other"
+        try ledger.save(ledger.load() + [kid, other])
+
+        let replan = await scheduler.blockTheme("big")
+        let taken = ledger.load()
+        for pushId in [pushed.pushId, "kid-push"] {
+            XCTAssertEqual(taken.first { $0.pushId == pushId }?.removedReason, .menuTheme,
+                           "\(pushId) taken back at once")
+        }
+        await replan?.value
+        XCTAssertNotNil(replan, "a push was taken back: the nights are planned again")
+
+        XCTAssertEqual(themeLibrary.load().first { $0.id == "big" }?.status, .blocked)
+        let rows = ledger.load()
+        for pushId in [pushed.pushId, "kid-push"] {
+            let row = try XCTUnwrap(rows.first { $0.pushId == pushId })
+            XCTAssertEqual(row.removedReason, .menuTheme, pushId)
+            XCTAssertTrue(notifier.removedPending.contains(row.identifier), pushId)
+        }
+        XCTAssertNil(rows.first { $0.pushId == pushed.pushId }?.menuAction, "no menu choice was made")
+        XCTAssertNil(rows.first { $0.pushId == "other-push" }?.removedReason, "another theme's push stays")
+        XCTAssertNotNil(try? lifeRow(on: slots[0]), "the freed night is planned again")
+        XCTAssertFalse(active.contains { $0.themeId == "big" || $0.themeId == "kid" })
+    }
+
     func testNotThisDayKeepsRepeatPushWithoutSharedPhoto() async throws {
         let scheduler = try await scheduleTonight()
         let repeatRow = try XCTUnwrap(activeRepeat.first)
