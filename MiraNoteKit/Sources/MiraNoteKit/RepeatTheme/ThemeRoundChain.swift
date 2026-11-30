@@ -89,12 +89,12 @@ enum ThemeRoundChain {
         case similar([RoundTwoAnswer.Similar])
         /// Fewer than 5 days left after the answer.
         case short(String)
-        /// The call failed (unreachable, timeout, 401, 429, any other HTTP
-        /// error, no image read) or its answer was not JSON.
+        /// The call failed (unreachable, a timeout -- the model's too --, 401,
+        /// 429, any other HTTP error, no image read) or its answer was not JSON.
         case unavailable(String)
         /// The backend refused the theme's request (400: its images) or the
-        /// model failed on it (502 with a reason, billed or not): the theme's
-        /// own failure, not an outage (R14 a).
+        /// model failed on it for another reason than a timeout (502, billed
+        /// or not): the theme's own failure, not an outage (R14 a).
         case refused(String)
     }
 
@@ -143,6 +143,18 @@ enum ThemeRoundChain {
             }
         }
         return .none(usages: usages, tries: tries, failed: failed)
+    }
+
+    /// A round-2 failure that is the theme's own (R14 a): its images refused
+    /// (400), or the model failing on them other than by timing out.
+    static func isRefusal(_ failure: RoundTwoFailure) -> Bool {
+        switch failure {
+        case .call(.badRequest): return true
+        case .call(.model(let reason, _)):
+            let said = reason.lowercased()
+            return !said.contains("timeout") && !said.contains("timed")
+        default: return false
+        }
     }
 
     /// Why round 2 is not asked about `row` with these candidates (one a
@@ -208,10 +220,7 @@ enum ThemeRoundChain {
         switch call.result {
         case .failure(let failure):
             let reason = "\(row.name): \(failure.text)"
-            switch failure {
-            case .call(.badRequest), .call(.model): return (.refused(reason), call.usage)
-            default: return (.unavailable(reason), call.usage)
-            }
+            return (isRefusal(failure) ? .refused(reason) : .unavailable(reason), call.usage)
         case .success(let answer):
             guard answer.similarTo.isEmpty else { return (.similar(answer.similarTo), call.usage) }
             let left = RoundTwo.survivors(answer, candidates: call.numbering, aesthetics: context.aesthetics,

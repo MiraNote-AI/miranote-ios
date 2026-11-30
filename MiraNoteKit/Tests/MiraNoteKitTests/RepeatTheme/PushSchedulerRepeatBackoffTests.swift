@@ -20,7 +20,7 @@ final class PushSchedulerRepeatBackoffTests: PushSchedulerThemeCase {
     // MARK: - The theme's own failure (R14 a)
 
     func testComposeRefusalRestsTheThemeAndTheNextRunTriesTheNext() async throws {
-        for error in [ComposeError.badRequest("photos refused"), .server(422)] {
+        for error in [ComposeError.badRequest("photos refused"), .server(413), .server(422)] {
             try twoThemes()
             client.pollErrors = [error]
             let scheduler = scheduler()
@@ -41,8 +41,7 @@ final class PushSchedulerRepeatBackoffTests: PushSchedulerThemeCase {
     }
 
     func testRoundTwoRefusalRestsTheThemeAndTheNextRunAsksAnother() async throws {
-        let errors: [ThemeRoundError] = [.badRequest, .model(reason: "model_error", usage: FakeRoundClient.usage),
-                                         .model(reason: "timeout", usage: FakeRoundClient.usage)]
+        let errors: [ThemeRoundError] = [.badRequest, .model(reason: "model_error", usage: FakeRoundClient.usage)]
         for error in errors {
             try twoThemes()
             rounds.roundTwoErrors = [error]
@@ -147,6 +146,33 @@ final class PushSchedulerRepeatBackoffTests: PushSchedulerThemeCase {
         await scheduler.appBecameActive()
         XCTAssertEqual(ledger.load().first { $0.pushId == pushed.pushId }?.removedReason, .missing)
         XCTAssertEqual(rounds.roundTwoRequests.count, 1, "held back: the freed night is not tried again")
+    }
+
+    /// A compose 404 and a model timeout are outages, not the theme's fault.
+    func testCompose404AndModelTimeoutHoldBackWithoutRest() async throws {
+        for step in ["compose 404", "round 2 model timeout"] {
+            try twoThemes()
+            if step == "compose 404" {
+                client.pollErrors = [.server(404)]
+            } else {
+                rounds.roundTwoErrors = [ThemeRoundError.model(reason: "timeout", usage: FakeRoundClient.usage)]
+            }
+            let scheduler = scheduler()
+            await scheduler.appBecameActive()
+            XCTAssertTrue(themeTries.load().isEmpty, "\(step): no theme rests")
+            let since = try XCTUnwrap(state.load().repeatUnavailableAt, step)
+            // Set when the turn failed: the compose's polls took a few seconds.
+            XCTAssertLessThan(since.timeIntervalSince(start), 60, step)
+            let night = try XCTUnwrap(log.runs().first?.repeatNights?.first, step)
+            XCTAssertEqual(night.outcome, .unavailable, step)
+            XCTAssertEqual(night.calls, 1, step)
+            XCTAssertEqual(client.repeatMetas.count, step == "compose 404" ? 1 : 0, step)
+
+            clock.advance(3600)
+            await scheduler.appBecameActive()
+            XCTAssertEqual(rounds.roundTwoRequests.count, 1, "\(step): held back")
+            try freshStores()
+        }
     }
 
     // MARK: - The sign-in ended (R14 c)

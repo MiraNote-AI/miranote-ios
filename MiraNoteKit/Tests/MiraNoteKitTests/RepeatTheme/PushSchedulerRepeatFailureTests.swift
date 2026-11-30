@@ -115,8 +115,7 @@ final class PushSchedulerRepeatFailureTests: PushSchedulerThemeCase {
             try themeLibrary.save([big(members: ids)])
             try deliveredLife(3)
             if failure == "timeout" {
-                // A gateway timeout; the model's own failure rests the theme (R14 a, PushSchedulerRepeatBackoffTests).
-                rounds.roundTwoErrors = [ThemeRoundError.server(504)]
+                rounds.roundTwoErrors = [ThemeRoundError.model(reason: "timeout", usage: FakeRoundClient.usage)]
             } else {
                 rounds.roundTwoReply = { _, _ in "the model said no JSON" }
             }

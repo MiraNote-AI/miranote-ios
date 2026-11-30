@@ -4,12 +4,12 @@ import Foundation
 enum RepeatPushResult: Sendable, Equatable {
     case scheduled
     /// The compose turned it down, with the backend's message (decision 8),
-    /// or refused the request with a 4xx other than 401 and 429 (R14 a).
+    /// or refused the request as malformed or too large (400, 413, 422; R14 a).
     case rejected(String)
-    /// The compose could not be reached, timed out, was rate limited,
-    /// failed on the server (5xx) or gave no JSON (decision 7); the sign-in
-    /// had ended (R14 c); or too few of the photos could be read (not
-    /// downloaded yet): no theme rests.
+    /// The compose could not be reached, timed out, was rate limited, gave
+    /// any other HTTP error (401, 403, 404, 408, 5xx...) or no JSON
+    /// (decision 7); the sign-in had ended (R14 c); or too few of the
+    /// photos could be read (not downloaded yet): no theme rests.
     case unavailable(String)
     /// Not saved, not taken by the system, the night's life push now fires
     /// within the hour, or a fake-AI memory with the switch off.
@@ -54,11 +54,13 @@ extension PushScheduler {
                                       context: context, generation: mine)
     }
 
-    /// A compose stopped with `status` failed for the theme's own request
-    /// (R14 a): a 4xx, except 401 (the sign-in, R14 c) and 429 (busy).
+    /// The statuses with which the compose refuses the theme's own request
+    /// (R14 a): malformed, too large, unprocessable.
+    static let themeRefusalStatuses: Set<Int> = [400, 413, 422]
+
+    /// A compose stopped with `status` failed for the theme's own request.
     static func isThemeRefusal(_ status: Int?) -> Bool {
-        guard let status, (400..<500).contains(status) else { return false }
-        return status != 401 && status != 429
+        status.map(themeRefusalStatuses.contains) ?? false
     }
 
     // swiftlint:disable function_parameter_count
