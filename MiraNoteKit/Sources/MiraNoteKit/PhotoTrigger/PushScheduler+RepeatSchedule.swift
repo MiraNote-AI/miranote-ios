@@ -8,9 +8,11 @@ enum RepeatPushResult: Sendable, Equatable {
     case rejected(String)
     /// The compose could not be reached, timed out, was rate limited, gave
     /// any other HTTP error (401, 403, 404, 408, 5xx...) or no JSON
-    /// (decision 7); the sign-in had ended (R14 c); or too few of the
-    /// photos could be read (not downloaded yet): no theme rests.
+    /// (decision 7), or the sign-in had ended (R14 c): no theme rests.
     case unavailable(String)
+    /// Too few of the photos could be read (not downloaded yet): counted
+    /// toward resting the theme (`PushScheduler.unreadableTriesBeforeRest`).
+    case unreadable(String)
     /// Not saved, not taken by the system, the night's life push now fires
     /// within the hour, or a fake-AI memory with the switch off.
     case notScheduled
@@ -38,9 +40,9 @@ extension PushScheduler {
         case .failure(let box):
             guard stillRunning(mine) else { return .cancelled }
             switch box.attempt {
-            // Photos not read (iCloud) is a passing failure, not the theme's.
+            // Photos not read (iCloud): a passing failure, until it happens too often.
             case .rejected(let message) where message == ComposeSession.unreadableMessage:
-                return .unavailable(message)
+                return .unreadable(message)
             case .rejected(let message): return .rejected(message)
             case .stop where Self.isThemeRefusal(box.status): return .rejected(Self.describe(box.attempt))
             case .stop: return .unavailable(Self.describe(box.attempt))

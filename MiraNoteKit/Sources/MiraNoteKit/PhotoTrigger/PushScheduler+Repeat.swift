@@ -163,6 +163,11 @@ extension PushScheduler {
     /// or the compose (R14 b).
     static let repeatBackoff: TimeInterval = 3 * 3600
 
+    /// How many turns in a row may end with a theme's photos unreadable
+    /// (still in iCloud) before it rests like a theme that failed (user
+    /// decision 11-30). Each one before holds the turns back (R14 b).
+    static let unreadableTriesBeforeRest = 3
+
     /// A repeat or fill turn ended unavailable less than `repeatBackoff` ago.
     func repeatHeldBack() -> Bool {
         guard let since = deps.state.load().repeatUnavailableAt else { return false }
@@ -188,9 +193,10 @@ extension PushScheduler {
     /// the ranked candidates (minus `excluding`), round 2, and on a pass the
     /// push. The themes that failed rest (`deps.tries`), a refused call's
     /// or compose's too (R14 a); a call or compose that could not be
-    /// reached cools nothing (decision 7). Nil when no theme can be pushed
-    /// that night (round 2 is not asked), or when the run was cleared or
-    /// turned off meanwhile.
+    /// reached cools nothing (decision 7), nor one that could not read the
+    /// theme's photos until the third time in a row (11-30). Nil when no
+    /// theme can be pushed that night (round 2 is not asked), or when the
+    /// run was cleared or turned off meanwhile.
     func repeatTurn(at slot: Date, context base: ThemePushContext, engine: ThemeEngine, tuning: RepeatTuning,
                     generation mine: Int, excluding: Set<String> = []) async -> ScheduleRun.RepeatNight? {
         let context = base.reading(deps.ledger.load())
@@ -202,17 +208,19 @@ extension PushScheduler {
             calls.add()
             return true
         }
+        guard let failed = outcome.failed, rest(failed, generation: mine) else { return nil }
         let day = SchedulePlanner.day(slot, calendar: context.calendar)
         switch outcome {
         case .cancelled: return nil
-        case .none(_, let tries, let failed), .refused(_, let tries, let failed):
-            guard rest(failed, generation: mine) else { return nil }
+        case .none(_, let tries, _), .refused(_, let tries, _):
             return ScheduleRun.RepeatNight(slotDay: day, outcome: .owed, tries: tries, calls: calls.value)
-        case .unavailable(_, let tries, let failed):
-            guard rest(failed, generation: mine) else { return nil }
+        case .unavailable(_, let tries, _):
             return ScheduleRun.RepeatNight(slotDay: day, outcome: .unavailable, tries: tries, calls: calls.value)
-        case .passed(let candidate, let photos, let usages, let tries, let failed):
-            guard rest(failed, generation: mine) else { return nil }
+        case .unreadable(let row, _, var tries, _):
+            guard let rested = unreadable(row, tries: &tries, generation: mine) else { return nil }
+            return ScheduleRun.RepeatNight(slotDay: day, outcome: rested ? .owed : .unavailable, tries: tries,
+                                           calls: calls.value)
+        case .passed(let candidate, let photos, let usages, let tries, _):
             let passed = PassedTheme(row: candidate.row, photos: photos, usages: usages, tries: tries,
                                      score: candidate.score, calls: calls.value)
             return await pushNight(passed, slot: slot, context: context, generation: mine)
@@ -248,7 +256,9 @@ extension PushScheduler {
                                             outcome: .owed, themeName: name, tries: passed.tries,
                                             calls: passed.calls ?? 0)
         switch await scheduleRepeat(passed, slot: slot, context: context, generation: mine) {
-        case .scheduled: night.outcome = .scheduled
+        case .scheduled:
+            night.outcome = .scheduled
+            forgetUnreadable([passed.row.id])
         case .rejected(let message):
             // Decision 8: turned down by the compose, the theme rests.
             guard rest([passed.row.id], generation: mine) else { return nil }
@@ -256,6 +266,10 @@ extension PushScheduler {
         case .unavailable(let reason):
             night.outcome = .unavailable
             night.tries.append("\(name): \(reason)")
+        case .unreadable(let message):
+            night.tries.append("\(name): \(message)")
+            guard let rested = unreadable(passed.row, tries: &night.tries, generation: mine) else { return nil }
+            if !rested { night.outcome = .unavailable }
         case .notScheduled: night.outcome = .notScheduled
         case .cancelled: return nil
         }
@@ -279,13 +293,43 @@ extension PushScheduler {
         return loaded
     }
 
-    /// Notes a failed try of each of `ids` (ruling R7). False, writing
-    /// nothing, when the run was cleared or turned off.
+    /// Notes a failed try of each of `ids` (ruling R7); their unreadable
+    /// counts start over. False, writing nothing, when the run was cleared
+    /// or turned off.
     private func rest(_ ids: [String], generation mine: Int) -> Bool {
         guard stillRunning(mine) else { return false }
         let now = deps.now()
         for id in ids { try? deps.tries.record(id, at: now) }
+        forgetUnreadable(ids)
         return true
+    }
+
+    /// Counts a turn that ended with `row`'s photos unreadable (round 2 or
+    /// the compose). The `unreadableTriesBeforeRest`-th in a row rests the
+    /// theme, says why in `tries` and gives true: the turn ends as the
+    /// theme's own failure would. Before that, false: a passing failure.
+    /// Nil, writing nothing, when the run was cleared or turned off.
+    private func unreadable(_ row: ThemeRow, tries: inout [String], generation mine: Int) -> Bool? {
+        guard stillRunning(mine) else { return nil }
+        let count = (deps.state.load().repeatUnreadable?[row.id] ?? 0) + 1
+        guard count >= Self.unreadableTriesBeforeRest else {
+            try? deps.state.update { state in
+                state.repeatUnreadable = (state.repeatUnreadable ?? [:]).merging([row.id: count]) { $1 }
+            }
+            return false
+        }
+        tries.append("\(row.name): photos unreadable \(count) times in a row")
+        return rest([row.id], generation: mine)
+    }
+
+    /// Starts the unreadable count of `ids` over (each rested, or was pushed).
+    private func forgetUnreadable(_ ids: [String]) {
+        guard let counts = deps.state.load().repeatUnreadable, ids.contains(where: { counts[$0] != nil })
+        else { return }
+        try? deps.state.update { state in
+            let left = (state.repeatUnreadable ?? [:]).filter { !ids.contains($0.key) }
+            state.repeatUnreadable = left.isEmpty ? nil : left
+        }
     }
 
     /// The run of generation `mine` may still write.

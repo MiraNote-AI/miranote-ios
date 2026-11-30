@@ -190,7 +190,7 @@ extension PushScheduler {
                 return .passed(PassedTheme(row: row, photos: photos, usages: usages, tries: tries))
             case .similar(let names): return .stopped(.similar(names))
             case .short(let reason): return .stopped(.notEnoughDays(reason))
-            case .unavailable(let reason), .refused(let reason):
+            case .unavailable(let reason), .unreadable(let reason), .refused(let reason):
                 tries.append(reason)
                 if attempt < Self.maxThemeTries { out.yield(.themeTryFailed(attempt: attempt, reason: reason)) }
             }

@@ -219,6 +219,25 @@ final class ThemeRoundChainTests: XCTestCase {
         XCTAssertEqual(failed, ["tiny"], "not A, whose call failed, nor B, never tried")
     }
 
+    /// No candidate image read (still in iCloud): the chain stops, naming
+    /// the theme, with no call sent; the candidates before it still failed.
+    func testUnreadablePhotosStopTheChainNamingTheTheme() async {
+        let tiny = row("tiny", name: "Tiny", members: photos("t", days: [1, 2, 3]))
+        let first = row("a", name: "A", members: photos("a", days: Array(10...15)))
+        let second = row("b", name: "B", members: photos("b", days: Array(20...25)))
+        harness.imageData = { _ in nil }
+
+        let outcome = await run([tiny, first, second], rows: [tiny, first, second])
+        guard case .unreadable(let theme, let usages, let tries, let failed) = outcome else {
+            return XCTFail("\(outcome)")
+        }
+        XCTAssertEqual(theme.id, "a")
+        XCTAssertTrue(asked.isEmpty, "nothing to send")
+        XCTAssertEqual(usages, [])
+        XCTAssertEqual(tries, ["Tiny: 3 days of photos", "A: no photo could be read for round 2"])
+        XCTAssertEqual(failed, ["tiny"], "not A, nor B, never tried")
+    }
+
     func testNotCurrentIsCancelledBeforeACall() async {
         let first = row("a", name: "A", members: photos("a", days: Array(10...15)))
         let outcome = await run([first], rows: [first], isCurrent: { false })

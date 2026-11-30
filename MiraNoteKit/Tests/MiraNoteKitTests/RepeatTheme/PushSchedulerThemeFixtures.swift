@@ -24,7 +24,9 @@ extension PushSchedulerThemeCase {
         return data
     }()
 
-    func engine() -> ThemeEngine {
+    /// `imageData` reads a photo for round 1 and round 2 (nil: not readable).
+    func engine(imageData: @escaping @Sendable (String) async -> Data? = { _ in PushSchedulerThemeCase.bigJPEG })
+        -> ThemeEngine {
         let clock = self.clock!
         let zone = self.zone!
         return ThemeEngine(ThemeDependencies(
@@ -33,7 +35,7 @@ extension PushSchedulerThemeCase {
             themes: themeLibrary, rounds: roundLog,
             window: ThemeWindowStore(file: folder.appendingPathComponent("themes/window.json")),
             runs: ThemeRunLog(file: folder.appendingPathComponent("themes/runs.json")), client: rounds,
-            imageData: { _ in Self.bigJPEG }, now: { clock.now }, calendar: zone.calendar,
+            imageData: imageData, now: { clock.now }, calendar: zone.calendar,
             cooldown: ThemeAskCooldownStore(file: folder.appendingPathComponent("themes/failed-asks.json"))))
     }
 
