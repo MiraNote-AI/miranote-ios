@@ -195,4 +195,15 @@ final class ThemeCandidatesTests: XCTestCase {
         XCTAssertEqual(ranked([strong, weak40], everPushed: ["weak"]).map(\.row.id), ["strong", "weak"])
         XCTAssertEqual(ranked([strong, weak40], everPushed: ["strong"]).map(\.row.id), ["strong", "weak"])
     }
+
+    /// 6 of 20 is exactly 0.3: not over it, so both stay; 7 of 20 is over.
+    func testOverlapAtExactlyThreeTenthsStaysIn() {
+        let shared = photos("s", count: 24)
+        let strong = row("strong", members: shared)
+        let own = (0..<14).map { photo("w\($0)", daysAgo: 30 + $0) }
+        let six = row("weak", members: Array(shared.prefix(6)) + own)
+        XCTAssertEqual(Set(ranked([strong, six]).map(\.row.id)), ["strong", "weak"])
+        let seven = row("weak", members: Array(shared.prefix(7)) + own.dropLast())
+        XCTAssertEqual(ranked([strong, seven]).count, 1, "the lower-ranked one gives way")
+    }
 }

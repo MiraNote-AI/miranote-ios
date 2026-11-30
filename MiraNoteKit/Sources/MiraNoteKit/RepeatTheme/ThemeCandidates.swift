@@ -20,8 +20,9 @@ public struct ThemeCandidate: Equatable, Sendable {
 enum ThemeCandidates {
     /// A people / animal pile older than this (days) is a stale companion.
     static let staleDays = 60
-    /// Photos that share more than this share of the smaller list overlap.
-    static let overlapShare = 0.3
+    /// Photos that share more than 3/10 of the smaller list overlap.
+    static let overlapNumerator = 3
+    static let overlapDenominator = 10
 
     // swiftlint:disable function_parameter_count
     /// - Parameters:
@@ -59,7 +60,8 @@ enum ThemeCandidates {
                 guard !everPushed.contains(candidate.row.id), !everPushed.contains(other.row.id) else { return false }
                 let shared = Set(candidate.photos).intersection(other.photos).count
                 let smaller = min(candidate.photos.count, other.photos.count)
-                return smaller > 0 && Double(shared) / Double(smaller) > overlapShare
+                // shared / smaller > 3/10, in integers.
+                return smaller > 0 && shared * overlapDenominator > smaller * overlapNumerator
             }
             if !clash { kept.append(candidate) }
         }
