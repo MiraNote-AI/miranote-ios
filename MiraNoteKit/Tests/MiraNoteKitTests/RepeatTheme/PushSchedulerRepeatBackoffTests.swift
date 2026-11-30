@@ -212,6 +212,33 @@ final class PushSchedulerRepeatBackoffTests: PushSchedulerThemeCase {
         XCTAssertNil(state.load().repeatUnavailableAt, "not an outage")
     }
 
+    // MARK: - The clock set back
+
+    /// A backoff stamped later than now (the clock was set back after it)
+    /// holds nothing back, and is gone.
+    func testBackoffLaterThanNowHoldsNothingBack() async throws {
+        try twoThemes()
+        try state.update { $0.repeatUnavailableAt = self.start.addingTimeInterval(2 * 86_400) }
+        await scheduler().appBecameActive()
+        XCTAssertEqual(rounds.roundTwoRequests.map(\.theme.name), ["First", "Second"])
+        XCTAssertEqual(row(on: slots[0])?.themeId, "first")
+        XCTAssertNil(state.load().repeatUnavailableAt)
+    }
+
+    /// A failed try stamped later than now rests the theme `tryCooldownDays` from now at most.
+    func testFailedTryLaterThanNowRestsAWeekAtMost() async throws {
+        try twoThemes()
+        try themeTries.record("first", at: start.addingTimeInterval(30 * 86_400))
+        let scheduler = scheduler()
+        await scheduler.appBecameActive()
+        XCTAssertEqual(rounds.roundTwoRequests.map(\.theme.name), ["Second"], "First rests this week")
+        XCTAssertEqual(themeTries.load()["first"], start, "stored again at now")
+
+        clock.advance(Double(RepeatTuning.standard.tryCooldownDays) * 86_400)
+        await scheduler.appBecameActive()
+        XCTAssertEqual(rounds.roundTwoRequests.map(\.theme.name).dropFirst().first, "First", "a week on")
+    }
+
     // MARK: - Stored state
 
     /// F3: clear-all forgets the failed tries and the backoff; the tuning stays.

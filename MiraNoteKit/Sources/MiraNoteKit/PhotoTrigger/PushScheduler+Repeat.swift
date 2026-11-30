@@ -168,10 +168,27 @@ extension PushScheduler {
     /// decision 11-30). Each one before holds the turns back (R14 b).
     static let unreadableTriesBeforeRest = 3
 
-    /// A repeat or fill turn ended unavailable less than `repeatBackoff` ago.
+    /// A repeat or fill turn ended unavailable less than `repeatBackoff`
+    /// ago. One stamped later than now (the clock was set back since) holds
+    /// nothing back and is cleared, so it cannot hold turns back later.
     func repeatHeldBack() -> Bool {
         guard let since = deps.state.load().repeatUnavailableAt else { return false }
-        return deps.now().timeIntervalSince(since) < Self.repeatBackoff
+        let elapsed = deps.now().timeIntervalSince(since)
+        guard elapsed >= 0 else {
+            try? deps.state.update { $0.repeatUnavailableAt = nil }
+            return false
+        }
+        return elapsed < Self.repeatBackoff
+    }
+
+    /// When each theme last failed a try (`deps.tries`). One stamped later
+    /// than now (the clock was set back since) is stored again at now, once:
+    /// the theme rests `tryCooldownDays` from now at most.
+    func repeatTries() -> [String: Date] {
+        let now = deps.now()
+        let tries = deps.tries.load()
+        for (id, tried) in tries where tried > now { try? deps.tries.record(id, at: now) }
+        return tries.mapValues { min($0, now) }
     }
 
     /// After a repeat or fill turn: one that ended unavailable holds the
@@ -237,7 +254,7 @@ extension PushScheduler {
                 && $0.notDeliveredReason == nil
         }
         let blocked = ThemeCooldown.blocked(rows: context.rows, ledger: context.ledger, records: context.records,
-                                            tries: deps.tries.load(), tuning: tuning, at: slot,
+                                            tries: repeatTries(), tuning: tuning, at: slot,
                                             calendar: context.calendar)
         // A photo of a blocked push is never shown again, in a repeat push either (R11).
         let occupied = Set(standing.flatMap(\.photoIds)).union(deps.preferences.load().blockedPhotoIds)
