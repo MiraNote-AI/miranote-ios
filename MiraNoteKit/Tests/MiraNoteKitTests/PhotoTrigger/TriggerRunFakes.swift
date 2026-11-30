@@ -84,6 +84,8 @@ final class FakeAnalyzer: PhotoAnalyzing, @unchecked Sendable {
     var analyzed: [String] { lock.withLock { analyzedIds } }
     /// Group prefix ("g3") -> its label; everything else is food.
     var labels: [String: String] = [:]
+    /// The photos it calls utility shots: never grouped into a fragment.
+    var isUtility: @Sendable (String) -> Bool = { _ in false }
 
     func analyze(_ id: String) async -> PhotoAnalysis? {
         let label = lock.withLock { () -> String in
@@ -91,7 +93,7 @@ final class FakeAnalyzer: PhotoAnalyzing, @unchecked Sendable {
             return labels[String(id.split(separator: "-").first ?? "")] ?? "food"
         }
         return PhotoAnalysis(id: id, labels: [label], broad: BroadCategory.from(labels: [label]), faces: 0,
-                             aesthetics: nil, isUtility: false, featurePrint: nil)
+                             aesthetics: nil, isUtility: isUtility(id), featurePrint: nil)
     }
 
     func distance(_ first: (id: String, print: Data), _ second: (id: String, print: Data)) -> Float? { nil }
