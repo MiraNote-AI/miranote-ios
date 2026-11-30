@@ -14,10 +14,11 @@ extension PushScheduler {
     }
 
     /// Back to the first launch: this feature's pending and delivered
-    /// notifications, the ledger, preferences, AI cache, log, state, push
-    /// records and last report are gone. The per-photo analyses stay
-    /// (re-analysing the library costs minutes). Nothing runs until the
-    /// app next comes to the front.
+    /// notifications, the ledger, preferences, AI cache, log, state (the
+    /// repeat backoff with it), push records, last report and the themes'
+    /// failed tries are gone. The per-photo analyses and the repeat tuning
+    /// stay (re-analysing the library costs minutes; the tester chose the
+    /// numbers). Nothing runs until the app next comes to the front.
     public func clearAll() async {
         generation += 1
         pendingRerun = nil
@@ -32,6 +33,7 @@ extension PushScheduler {
         try? deps.state.clear()
         try? deps.records.removeAll()
         try? deps.lastRun.clear()
+        try? deps.tries.clear()
         // `work` stays: a run in flight sees the new generation and stops.
         outsideCursor = nil
         lastReport = nil

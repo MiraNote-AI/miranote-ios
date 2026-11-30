@@ -1,0 +1,224 @@
+import XCTest
+@testable import MiraNoteKit
+
+/// A repeat turn that fails (ruling R14): the theme's own failure rests it,
+/// an outage or an ended sign-in holds every repeat turn back for three
+/// hours, and a push that passed but was not scheduled says so.
+final class PushSchedulerRepeatBackoffTests: PushSchedulerThemeCase {
+    /// First ranked above Second; three life pushes delivered: tonight is a
+    /// repeat turn. After `freshStores` the themes are carried over.
+    private func twoThemes() throws {
+        if themeLibrary.load().isEmpty {
+            let first = try seed("f", days: Array(10...21))
+            let second = try seed("s", days: Array(10...17))
+            try themeLibrary.save([big("first", name: "First", members: first),
+                                   big("second", name: "Second", members: second)])
+        }
+        try deliveredLife(3)
+    }
+
+    // MARK: - The theme's own failure (R14 a)
+
+    func testComposeRefusalRestsTheThemeAndTheNextRunTriesTheNext() async throws {
+        for error in [ComposeError.badRequest("photos refused"), .server(422)] {
+            try twoThemes()
+            client.pollErrors = [error]
+            let scheduler = scheduler()
+            await scheduler.appBecameActive()
+            XCTAssertEqual(nightModes, Array(repeating: false, count: 7), "\(error)")
+            XCTAssertEqual(Set(themeTries.load().keys), ["first"], "\(error): the refused theme rests")
+            XCTAssertNil(state.load().repeatUnavailableAt, "\(error): not an outage")
+            XCTAssertEqual(log.runs().first?.repeatNights?.map(\.outcome), [.owed], "\(error)")
+
+            clock.advance(3600)
+            await scheduler.appBecameActive()
+            XCTAssertEqual(rounds.roundTwoRequests.map(\.theme.name), ["First", "Second"],
+                           "\(error): one round-2 call for First, then the next candidate")
+            XCTAssertEqual(client.repeatMetas.count, 2, "\(error): one compose for First, one for Second")
+            XCTAssertEqual(row(on: slots[0])?.themeId, "second", "\(error)")
+            try freshStores()
+        }
+    }
+
+    func testRoundTwoRefusalRestsTheThemeAndTheNextRunAsksAnother() async throws {
+        let errors: [ThemeRoundError] = [.badRequest, .model(reason: "model_error", usage: FakeRoundClient.usage),
+                                         .model(reason: "timeout", usage: FakeRoundClient.usage)]
+        for error in errors {
+            try twoThemes()
+            rounds.roundTwoErrors = [error]
+            let scheduler = scheduler()
+            await scheduler.appBecameActive()
+            XCTAssertEqual(nightModes, Array(repeating: false, count: 7), "\(error)")
+            XCTAssertEqual(rounds.roundTwoRequests.map(\.theme.name), ["First"], "\(error): the chain ends")
+            XCTAssertTrue(client.repeatMetas.isEmpty, "\(error)")
+            XCTAssertEqual(Set(themeTries.load().keys), ["first"], "\(error): the refused theme rests")
+            XCTAssertNil(state.load().repeatUnavailableAt, "\(error): not an outage")
+            let night = try XCTUnwrap(log.runs().first?.repeatNights?.first)
+            XCTAssertEqual(night.outcome, .owed, "\(error)")
+            XCTAssertEqual(night.calls, 1, "\(error)")
+            XCTAssertEqual(night.tries.count, 1, "\(error)")
+            XCTAssertTrue(night.tries.first?.hasPrefix("First: round 2 call failed") == true, "\(error)")
+
+            clock.advance(3600)
+            await scheduler.appBecameActive()
+            XCTAssertEqual(rounds.roundTwoRequests.map(\.theme.name), ["First", "Second"], "\(error)")
+            XCTAssertEqual(row(on: slots[0])?.themeId, "second", "\(error)")
+            try freshStores()
+        }
+    }
+
+    // MARK: - An outage (R14 b)
+
+    func testComposeOutageHoldsRepeatTurnsBackForThreeHours() async throws {
+        try twoThemes()
+        client.submitErrors = [.server(503)]
+        let scheduler = scheduler()
+        await scheduler.appBecameActive()
+        XCTAssertEqual(nightModes, Array(repeating: false, count: 7))
+        XCTAssertTrue(themeTries.load().isEmpty, "no theme rests")
+        XCTAssertEqual(state.load().repeatUnavailableAt, start)
+        XCTAssertEqual(log.runs().first?.repeatNights?.map(\.outcome), [.unavailable])
+        XCTAssertEqual(rounds.roundTwoRequests.count, 1)
+
+        clock.advance(3600)
+        await scheduler.appBecameActive()
+        XCTAssertEqual(log.runs().count, 2, "the run ran")
+        XCTAssertEqual(rounds.roundTwoRequests.count, 1, "within three hours: no round-2 call")
+        XCTAssertEqual(client.repeatMetas.count, 0)
+        XCTAssertEqual(log.runs().first?.repeatNights, [])
+        XCTAssertEqual(active.count, 7, "the nights are life nights")
+        XCTAssertEqual(state.load().repeatUnavailableAt, start, "still held back")
+
+        clock.advance(2 * 3600)
+        await scheduler.appBecameActive()
+        // Tonight's owed turn, then night 5's.
+        XCTAssertEqual(rounds.roundTwoRequests.map(\.theme.name), ["First", "First", "Second"],
+                       "three hours on: asked again, First not rested")
+        XCTAssertEqual(row(on: slots[0])?.themeId, "first")
+        XCTAssertNil(state.load().repeatUnavailableAt, "cleared once a turn schedules a push")
+    }
+
+    func testRoundTwoOutageHoldsTheFillPassBack() async throws {
+        let ids = try seed("a", days: Array(10...21))
+        try themeLibrary.save([big("a", name: "A", members: ids)])
+        // Hidden photos form no life fragment: every night is left to the fill pass.
+        library.assetsList = library.assetsList.map {
+            LibraryAsset(id: $0.id, takenAt: $0.takenAt, location: $0.location, isFavorite: $0.isFavorite,
+                         isEdited: $0.isEdited, isScreenshot: $0.isScreenshot, isHidden: true, isVideo: $0.isVideo,
+                         originalFilename: $0.originalFilename, burstId: $0.burstId)
+        }
+        rounds.roundTwoErrors = [ThemeRoundError.server(503)]
+        let scheduler = scheduler()
+        await scheduler.appBecameActive()
+        XCTAssertEqual(rounds.roundTwoRequests.count, 1)
+        XCTAssertEqual(state.load().repeatUnavailableAt, start)
+
+        clock.advance(3600)
+        await scheduler.appBecameActive()
+        XCTAssertEqual(log.runs().count, 2, "the run ran")
+        XCTAssertEqual(rounds.roundTwoRequests.count, 1, "the fill pass is held back too")
+        XCTAssertTrue(active.isEmpty)
+
+        clock.advance(2 * 3600)
+        await scheduler.appBecameActive()
+        XCTAssertEqual(rounds.roundTwoRequests.count, 2)
+        XCTAssertEqual(activeRepeat.map(\.themeId), ["a"])
+        XCTAssertNil(state.load().repeatUnavailableAt)
+    }
+
+    /// Held back, a scheduled repeat push stays, and one that lost its photos is still taken back.
+    func testHeldBackRunKeepsAndChecksScheduledRepeats() async throws {
+        let ids = try seed("t", days: Array(10...19))
+        try themeLibrary.save([big(members: ids)])
+        try deliveredLife(3)
+        let scheduler = scheduler()
+        await scheduler.appBecameActive()
+        let pushed = try XCTUnwrap(activeRepeat.first)
+        try state.update { $0.repeatUnavailableAt = self.clock.now }
+
+        clock.advance(3600)
+        await scheduler.appBecameActive()
+        XCTAssertEqual(activeRepeat.map(\.pushId), [pushed.pushId], "the held push is kept")
+        XCTAssertEqual(log.runs().first?.repeatNights?.map(\.outcome), [.kept])
+
+        let gone = Set(pushed.photoIds.prefix(3))
+        library.assetsList.removeAll { gone.contains($0.id) }
+        clock.advance(3600)
+        await scheduler.appBecameActive()
+        XCTAssertEqual(ledger.load().first { $0.pushId == pushed.pushId }?.removedReason, .missing)
+        XCTAssertEqual(rounds.roundTwoRequests.count, 1, "held back: the freed night is not tried again")
+    }
+
+    // MARK: - The sign-in ended (R14 c)
+
+    func testSignedOutOrUnauthorizedHoldsBackWithoutRest() async throws {
+        for step in ["compose signed out", "round 2 unauthorized"] {
+            try twoThemes()
+            if step == "compose signed out" {
+                client.repeatSubmitErrors = [AccountError.signedOut]
+            } else {
+                rounds.roundTwoErrors = [ThemeRoundError.unauthorized]
+            }
+            let scheduler = scheduler()
+            await scheduler.appBecameActive()
+            XCTAssertTrue(themeTries.load().isEmpty, "\(step): no theme rests")
+            XCTAssertEqual(state.load().repeatUnavailableAt, start, step)
+            XCTAssertEqual(log.runs().first?.repeatNights?.map(\.outcome), [.unavailable], step)
+
+            clock.advance(3600)
+            await scheduler.appBecameActive()
+            XCTAssertEqual(rounds.roundTwoRequests.count, 1, "\(step): held back")
+            try freshStores()
+        }
+    }
+
+    // MARK: - Passed, not scheduled (F2)
+
+    func testPassedThemeTheSystemRefusedIsLoggedNotScheduled() async throws {
+        try twoThemes()
+        notifier.refuseSchedule = true
+        await scheduler().appBecameActive()
+        let night = try XCTUnwrap(log.runs().first?.repeatNights?.first)
+        XCTAssertEqual(night.outcome, .notScheduled)
+        XCTAssertEqual(night.themeName, "First")
+        XCTAssertEqual(night.calls, 1)
+        XCTAssertTrue(themeTries.load().isEmpty, "the theme passed: it does not rest")
+        XCTAssertNil(state.load().repeatUnavailableAt, "not an outage")
+    }
+
+    // MARK: - Stored state
+
+    /// F3: clear-all forgets the failed tries and the backoff; the tuning stays.
+    func testClearAllForgetsTriesAndBackoffButKeepsTuning() async throws {
+        try themeTries.record("first", at: start)
+        try state.update { $0.repeatUnavailableAt = self.start }
+        var tuning = RepeatTuning.standard
+        tuning.rotationN = 5
+        try repeatTuning.save(tuning)
+        await scheduler().clearAll()
+        XCTAssertTrue(themeTries.load().isEmpty)
+        XCTAssertNil(state.load().repeatUnavailableAt)
+        XCTAssertEqual(repeatTuning.load(), tuning)
+    }
+
+    func testStateSavedBeforeTheBackoffLoads() throws {
+        let old = #"{"lastRunLeftDaysUnfilled":false,"outstanding":{},"lastFullRunAt":"2026-11-01T10:00:00Z"}"#
+        let decoded = try TriggerMemory.decoder.decode(SchedulerState.self, from: Data(old.utf8))
+        XCTAssertNil(decoded.repeatUnavailableAt)
+        XCTAssertNotNil(decoded.lastFullRunAt)
+        var state = decoded
+        state.repeatUnavailableAt = start
+        let back = try TriggerMemory.decoder.decode(SchedulerState.self, from: TriggerMemory.encoder.encode(state))
+        XCTAssertEqual(back, state)
+    }
+
+    func testRepeatNightOutcomeDecodesLeniently() throws {
+        let night = ScheduleRun.RepeatNight(slotDay: "2026-11-29", outcome: .notScheduled, themeName: "First")
+        let back = try TriggerMemory.decoder.decode(ScheduleRun.RepeatNight.self,
+                                                    from: TriggerMemory.encoder.encode(night))
+        XCTAssertEqual(back, night)
+        let newer = #"{"slotDay":"2026-11-29","outcome":"somethingNewer","tries":[],"calls":0}"#
+        let read = try TriggerMemory.decoder.decode(ScheduleRun.RepeatNight.self, from: Data(newer.utf8))
+        XCTAssertEqual(read.outcome, .owed, "an outcome of a newer build reads as a life night")
+    }
+}

@@ -184,6 +184,9 @@ final class FakeClient: ComposeClient, @unchecked Sendable {
     var scripts: [String: [Answer]] = [:]
     var questions: [TriggerMemory.Ending.Question]?
     var submitErrors: [ComposeError] = []
+    /// Thrown by the next repeat-theme submits, before `submitErrors`
+    /// (any error, such as `AccountError.signedOut`).
+    var repeatSubmitErrors: [Error] = []
     /// The message of a `.failed` answer.
     var failedMessage = "failed"
     /// Thrown by the next polls, one per `poll` or `pollMany` call.
@@ -228,6 +231,7 @@ final class FakeClient: ComposeClient, @unchecked Sendable {
                                 startTime: "", endTime: "", place: nil, rawCount: photos.count, coversAll: true,
                                 recentQuestionTypes: [], bucket: "other", tz: "", photos: [])
         return try lock.withLock {
+            if !repeatSubmitErrors.isEmpty { throw repeatSubmitErrors.removeFirst() }
             if !submitErrors.isEmpty { throw submitErrors.removeFirst() }
             submitted.append(Self.repeatDate)
             eventList.append("submit \(Self.repeatDate)")

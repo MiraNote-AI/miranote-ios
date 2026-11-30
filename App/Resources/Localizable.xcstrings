@@ -133,6 +133,18 @@
         }
       }
     },
+    "%@: %@ passed but was not scheduled, %lld calls" : {
+      "comment" : "Photo trigger debug screen, repeat plan (testers only).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@：%2$@ 已通过，但没有安排上，调用 %3$lld 次"
+          }
+        }
+      }
+    },
     "%@: every question type was taken nearby; the first was asked" : {
       "comment" : "Photo trigger debug screen (testers only).",
       "extractionState" : "manual",

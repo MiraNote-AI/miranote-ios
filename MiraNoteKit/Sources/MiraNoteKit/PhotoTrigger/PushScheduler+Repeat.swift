@@ -21,7 +21,9 @@ extension PushScheduler {
     /// - every other night counts as a life night.
     /// A turn that finds nothing, or cannot reach round 2 or the compose,
     /// leaves the later turns of the run to life (decision 5); the turn
-    /// stays owed for the next run. Nil when this build has no repeat themes.
+    /// stays owed for the next run. Within `repeatBackoff` of a turn that
+    /// could not reach them, no turn runs at all (R14 b): the held nights
+    /// are still kept and checked. Nil when this build has no repeat themes.
     func repeatPass(slots: [Date], calendar: Calendar, generation mine: Int) async -> RepeatPassResult? {
         guard let engine = deps.themeEngine else { return nil }
         repeatInFlight = true
@@ -36,7 +38,7 @@ extension PushScheduler {
         let tuning = deps.tuning.load()
         var rotation = RepeatRotation(ledger: deps.ledger.load(), n: tuning.rotationN)
         var context: ThemePushContext?
-        var exhausted = false
+        var exhausted = repeatHeldBack()
         for slot in slots {
             guard stillRunning(mine) else { return result }
             if let held = await heldRepeat(on: slot, calendar: calendar) {
@@ -57,6 +59,7 @@ extension PushScheduler {
                 rotation.record(.life)
                 continue
             }
+            noteAvailability(turn, generation: mine)
             result.log.append(turn)
             let pushed = turn.outcome == .scheduled
             if pushed { result.repeatSlots.insert(slot) }
@@ -72,10 +75,11 @@ extension PushScheduler {
     /// never a theme already scheduled (back-to-back is fine, the same theme
     /// is not). A fill that finds nothing or fails leaves the night empty and
     /// the next night tries on; one that cannot reach the backend ends the
-    /// pass. Nothing runs when `exhausted` (the repeat pass was unavailable).
+    /// pass. Nothing runs when `exhausted` (the repeat pass was unavailable)
+    /// or within `repeatBackoff` of an unavailable turn (R14 b).
     /// Returns the log row of each night tried, in night order.
     func fillPass(context: RunContext, exhausted: Bool) async -> [ScheduleRun.RepeatNight] {
-        guard !exhausted, let engine = deps.themeEngine else { return [] }
+        guard !exhausted, !repeatHeldBack(), let engine = deps.themeEngine else { return [] }
         repeatInFlight = true
         defer { repeatInFlight = false }
         let mine = context.generation
@@ -94,6 +98,7 @@ extension PushScheduler {
             guard let turn = await repeatTurn(at: slot, context: base, engine: engine, tuning: tuning,
                                               generation: mine, excluding: scheduled)
             else { continue }
+            noteAvailability(turn, generation: mine)
             nights.append(turn)
             if turn.outcome == .unavailable { break }
         }
@@ -154,12 +159,38 @@ extension PushScheduler {
         return held
     }
 
+    /// How long no repeat turn runs after one that could not reach round 2
+    /// or the compose (R14 b).
+    static let repeatBackoff: TimeInterval = 3 * 3600
+
+    /// A repeat or fill turn ended unavailable less than `repeatBackoff` ago.
+    func repeatHeldBack() -> Bool {
+        guard let since = deps.state.load().repeatUnavailableAt else { return false }
+        return deps.now().timeIntervalSince(since) < Self.repeatBackoff
+    }
+
+    /// After a repeat or fill turn: one that ended unavailable holds the
+    /// next turns back (`repeatUnavailableAt`); one that scheduled a push
+    /// lets them run again. Nothing is written when the run was cleared or
+    /// turned off.
+    private func noteAvailability(_ turn: ScheduleRun.RepeatNight, generation mine: Int) {
+        guard stillRunning(mine) else { return }
+        let now = deps.now()
+        switch turn.outcome {
+        case .unavailable: try? deps.state.update { $0.repeatUnavailableAt = now }
+        case .scheduled where deps.state.load().repeatUnavailableAt != nil:
+            try? deps.state.update { $0.repeatUnavailableAt = nil }
+        default: break
+        }
+    }
+
     /// One repeat turn at `slot`: the cooldowns of that night (decision 9),
     /// the ranked candidates (minus `excluding`), round 2, and on a pass the
-    /// push. The themes that failed rest (`deps.tries`); a call or compose
-    /// that could not be reached cools nothing (decision 7). Nil when no
-    /// theme can be pushed that night (round 2 is not asked), or when the
-    /// run was cleared or turned off meanwhile.
+    /// push. The themes that failed rest (`deps.tries`), a refused call's
+    /// or compose's too (R14 a); a call or compose that could not be
+    /// reached cools nothing (decision 7). Nil when no theme can be pushed
+    /// that night (round 2 is not asked), or when the run was cleared or
+    /// turned off meanwhile.
     func repeatTurn(at slot: Date, context base: ThemePushContext, engine: ThemeEngine, tuning: RepeatTuning,
                     generation mine: Int, excluding: Set<String> = []) async -> ScheduleRun.RepeatNight? {
         let context = base.reading(deps.ledger.load())
@@ -174,7 +205,7 @@ extension PushScheduler {
         let day = SchedulePlanner.day(slot, calendar: context.calendar)
         switch outcome {
         case .cancelled: return nil
-        case .none(_, let tries, let failed):
+        case .none(_, let tries, let failed), .refused(_, let tries, let failed):
             guard rest(failed, generation: mine) else { return nil }
             return ScheduleRun.RepeatNight(slotDay: day, outcome: .owed, tries: tries, calls: calls.value)
         case .unavailable(_, let tries, let failed):
@@ -225,7 +256,7 @@ extension PushScheduler {
         case .unavailable(let reason):
             night.outcome = .unavailable
             night.tries.append("\(name): \(reason)")
-        case .notScheduled: break
+        case .notScheduled: night.outcome = .notScheduled
         case .cancelled: return nil
         }
         return night

@@ -72,6 +72,7 @@ struct TriggerRepeatNightRow: View {
         case .scheduled: return Text("\(day): scheduled \(name), \(night.calls) calls")
         case .owed: return Text("\(day): no theme passed, \(night.calls) calls")
         case .unavailable: return Text("\(day): the backend could not be reached, \(night.calls) calls")
+        case .notScheduled: return Text("\(day): \(name) passed but was not scheduled, \(night.calls) calls")
         }
     }
 }

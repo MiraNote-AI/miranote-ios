@@ -269,7 +269,8 @@ final class PushSchedulerRepeatTurnTests: PushSchedulerThemeCase {
                        [ScheduleRun.RepeatNight(slotDay: slotDay(slots[0]), outcome: .unavailable, themeName: nil,
                                                 tries: ["First: round 2 call failed (unreachable)"], calls: 1)])
 
-        clock.advance(3600)
+        // Three hours on, past the backoff (R14 b).
+        clock.advance(PushScheduler.repeatBackoff)
         await scheduler.appBecameActive()
         // The owed turn is tonight; three life nights later, night 5 is the next turn.
         XCTAssertEqual(rounds.roundTwoRequests.map(\.theme.name), ["First", "First", "Second"],

@@ -48,10 +48,21 @@ public struct ScheduleRun: Codable, Equatable, Sendable {
             /// The night already held a repeat push: it stays.
             case kept
             case scheduled
-            /// Round 2 or the compose found no theme: a life night, the turn still owed.
+            /// Round 2 or the compose found no theme, or refused the one tried
+            /// (it rests): a life night, the turn still owed.
             case owed
             /// Round 2 or the compose could not be reached: a life night, no theme rests.
             case unavailable
+            /// Round 2 passed but the push could not be scheduled (notifications
+            /// refused, the fake AI switched off, the night's life push now
+            /// locked): a life night, no theme rests.
+            case notScheduled
+
+            /// An outcome a newer build wrote reads as `owed`: a life night.
+            public init(from decoder: Decoder) throws {
+                let raw = try decoder.singleValueContainer().decode(String.self)
+                self = Outcome(rawValue: raw) ?? .owed
+            }
         }
 
         public var slotDay: String

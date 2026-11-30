@@ -141,7 +141,9 @@ struct ComposeSession {
         guard let sent = await prepared(meta, photoIds: photoIds) else {
             return .failure(TriggerAttemptBox(.rejected(Self.unreadableMessage)))
         }
-        guard let json = try? sent.meta.encoded() else { return .failure(TriggerAttemptBox(.stop(Self.unencodable))) }
+        guard let json = try? sent.meta.encoded() else {
+            return .failure(TriggerAttemptBox(.stop(Self.unencodable), status: 400))
+        }
         let uploads = sent.photos.map { (id: $0.id, jpeg: $0.jpeg) }
         return await compose(metaJSON: json, photos: uploads).map { Composed(memory: $0, photoIds: sent.photoIds) }
     }
@@ -188,11 +190,11 @@ struct ComposeSession {
             return .wait
         } catch {
             guard Self.isTransient(error) else {
-                return .done(.failure(TriggerAttemptBox(.stop(Self.failure(for: error)))))
+                return .done(.failure(Self.stop(for: error)))
             }
             transportFailures += 1
             guard transportFailures >= Self.transportRetries else { return .wait }
-            return .done(.failure(TriggerAttemptBox(.stop(Self.failure(for: error)))))
+            return .done(.failure(Self.stop(for: error)))
         }
         switch status {
         case .running: return .wait
@@ -209,7 +211,9 @@ struct ComposeSession {
     /// The job id. No connection is tried again, 5 s apart, three times in all.
     func submit(_ meta: ComposeMeta, photos: [(id: String, jpeg: Data)], waited: inout TimeInterval)
         async -> Result<String, TriggerAttemptBox> {
-        guard let json = try? meta.encoded() else { return .failure(TriggerAttemptBox(.stop(Self.unencodable))) }
+        guard let json = try? meta.encoded() else {
+            return .failure(TriggerAttemptBox(.stop(Self.unencodable), status: 400))
+        }
         return await submit(metaJSON: json, photos: photos, waited: &waited)
     }
 
@@ -231,7 +235,7 @@ struct ComposeSession {
                 try? await sleep(Self.pollInterval)
                 waited += Self.pollInterval
             } catch {
-                return .failure(TriggerAttemptBox(.stop(Self.failure(for: error))))
+                return .failure(Self.stop(for: error))
             }
         }
         return .failure(TriggerAttemptBox(.stop(.aiTimeout)))
@@ -259,6 +263,22 @@ struct ComposeSession {
         case .unreachable: return true
         case .server(let status): return status >= 500 || status == 200
         default: return false
+        }
+    }
+
+    /// The stop for `error`, with its HTTP status when it carries one.
+    static func stop(for error: Error) -> TriggerAttemptBox {
+        TriggerAttemptBox(.stop(failure(for: error)), status: status(of: error))
+    }
+
+    /// The HTTP status behind `error`; nil for no connection or a non-HTTP error.
+    static func status(of error: Error) -> Int? {
+        switch error as? ComposeError {
+        case .badRequest: return 400
+        case .unauthorized: return 401
+        case .rateLimited: return 429
+        case .server(let status): return status
+        case .unreachable, .none: return nil
         }
     }
 

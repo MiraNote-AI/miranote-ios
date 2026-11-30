@@ -59,8 +59,9 @@ extension ThemePushContext {
 
 /// How a round-2 chain ended. `failed` is always the theme ids to cool
 /// down: the candidates skipped under 5 days of candidates, found like a
-/// listed name, or left under 5 days by round 2 -- never one whose call
-/// failed, and never one left untried. `tries` holds one reason each.
+/// listed name, left under 5 days by round 2, or whose call was refused
+/// (`refused`) -- never one whose call failed otherwise, and never one
+/// left untried. `tries` holds one reason each.
 enum ChainOutcome: Sendable {
     /// `photos`: those left after round 2. `tries` and `failed`: the
     /// candidates before it that failed.
@@ -71,6 +72,10 @@ enum ChainOutcome: Sendable {
     /// candidate is not cooled down (its reason ends `tries`); `failed`
     /// holds those that failed before it.
     case unavailable(usages: [RoundUsage], tries: [String], failed: [String])
+    /// The backend refused the call or the model failed on it (`Try.refused`):
+    /// the theme's own failure, so stop for this run with that candidate
+    /// last in `failed` and its reason last in `tries` (R14 a).
+    case refused(usages: [RoundUsage], tries: [String], failed: [String])
     case cancelled
 }
 
@@ -84,17 +89,22 @@ enum ThemeRoundChain {
         case similar([RoundTwoAnswer.Similar])
         /// Fewer than 5 days left after the answer.
         case short(String)
-        /// The call failed (unreachable, timeout, an HTTP error, no image
-        /// read) or its answer was not JSON.
+        /// The call failed (unreachable, timeout, 401, 429, any other HTTP
+        /// error, no image read) or its answer was not JSON.
         case unavailable(String)
+        /// The backend refused the theme's request (400: its images) or the
+        /// model failed on it (502 with a reason, billed or not): the theme's
+        /// own failure, not an outage (R14 a).
+        case refused(String)
     }
 
     /// Walks `ranked` in order. A candidate under 5 days of round-2
     /// candidates is skipped with no call; one round 2 finds like a listed
     /// name, or leaves under 5 days, makes way for the next. Those three go
     /// into `failed`, each with its reason in `tries`, however the chain
-    /// ends. At most `maxCalls` calls are made; `isCurrent` is asked before
-    /// each.
+    /// ends. A refused call ends the chain with that candidate in `failed`
+    /// too; any other failed call ends it without. At most `maxCalls` calls
+    /// are made; `isCurrent` is asked before each.
     static func run(_ ranked: [ThemeCandidate], context: ThemePushContext, engine: ThemeEngine,
                     maxCalls: Int = 3, isCurrent: @Sendable () async -> Bool) async -> ChainOutcome {
         var usages: [RoundUsage] = []
@@ -120,6 +130,10 @@ enum ThemeRoundChain {
             case .unavailable(let reason):
                 tries.append(reason)
                 return .unavailable(usages: usages, tries: tries, failed: failed)
+            case .refused(let reason):
+                tries.append(reason)
+                failed.append(row.id)
+                return .refused(usages: usages, tries: tries, failed: failed)
             case .similar(let names):
                 tries.append("\(row.name): too like \(alike(names))")
                 failed.append(row.id)
@@ -193,7 +207,11 @@ enum ThemeRoundChain {
             facts: photoFacts(row, candidates: candidates, context: context))
         switch call.result {
         case .failure(let failure):
-            return (.unavailable("\(row.name): \(failure.text)"), call.usage)
+            let reason = "\(row.name): \(failure.text)"
+            switch failure {
+            case .call(.badRequest), .call(.model): return (.refused(reason), call.usage)
+            default: return (.unavailable(reason), call.usage)
+            }
         case .success(let answer):
             guard answer.similarTo.isEmpty else { return (.similar(answer.similarTo), call.usage) }
             let left = RoundTwo.survivors(answer, candidates: call.numbering, aesthetics: context.aesthetics,

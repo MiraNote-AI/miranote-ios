@@ -3,10 +3,13 @@ import Foundation
 /// What became of a night's repeat push.
 enum RepeatPushResult: Sendable, Equatable {
     case scheduled
-    /// The compose turned it down, with the backend's message (decision 8).
+    /// The compose turned it down, with the backend's message (decision 8),
+    /// or refused the request with a 4xx other than 401 and 429 (R14 a).
     case rejected(String)
-    /// The compose could not be reached (decision 7), or too few of the
-    /// photos could be read (not downloaded yet): no theme rests.
+    /// The compose could not be reached, timed out, was rate limited,
+    /// failed on the server (5xx) or gave no JSON (decision 7); the sign-in
+    /// had ended (R14 c); or too few of the photos could be read (not
+    /// downloaded yet): no theme rests.
     case unavailable(String)
     /// Not saved, not taken by the system, the night's life push now fires
     /// within the hour, or a fake-AI memory with the switch off.
@@ -39,6 +42,7 @@ extension PushScheduler {
             case .rejected(let message) where message == ComposeSession.unreadableMessage:
                 return .unavailable(message)
             case .rejected(let message): return .rejected(message)
+            case .stop where Self.isThemeRefusal(box.status): return .rejected(Self.describe(box.attempt))
             case .stop: return .unavailable(Self.describe(box.attempt))
             case .pushed: return .notScheduled
             }
@@ -48,6 +52,13 @@ extension PushScheduler {
         guard fakeAIAllows(composed.memory), !lifeLocked(on: slot, calendar: calendar) else { return .notScheduled }
         return await scheduleComposed(composed, of: passed.info, groupKey: built.meta.groupKey, slot: slot,
                                       context: context, generation: mine)
+    }
+
+    /// A compose stopped with `status` failed for the theme's own request
+    /// (R14 a): a 4xx, except 401 (the sign-in, R14 c) and 429 (busy).
+    static func isThemeRefusal(_ status: Int?) -> Bool {
+        guard let status, (400..<500).contains(status) else { return false }
+        return status != 401 && status != 429
     }
 
     // swiftlint:disable function_parameter_count

@@ -144,7 +144,13 @@ enum TriggerAttempt: Sendable {
 /// `TriggerAttempt` carried through `Result`'s failure.
 struct TriggerAttemptBox: Error {
     let attempt: TriggerAttempt
-    init(_ attempt: TriggerAttempt) { self.attempt = attempt }
+    /// The HTTP status of the backend's answer that stopped it, when there
+    /// was one (the repeat pass tells a refusal from an outage by it).
+    let status: Int?
+    init(_ attempt: TriggerAttempt, status: Int? = nil) {
+        self.attempt = attempt
+        self.status = status
+    }
 }
 
 /// The library read, analysed, grouped and ranked for one press or one
