@@ -75,6 +75,25 @@ extension PhotoTriggerUITests {
         XCTAssertNotEqual(cover.value as? String, "Draft", "Save files a saved page")
     }
 
+    /// QA 2026-12-01: a push already kept opens the page it made, not its
+    /// story with Keep again, which made a second page.
+    func testAKeptPushOpensThePageItMade() {
+        openDraft()
+        app.buttons["Save"].tap()
+        XCTAssertTrue(app.buttons["Start a memory"].waitForExistence(timeout: 6))
+        waitForLedger(made: true)
+        openLatestPush()
+        XCTAssertTrue(app.buttons["reading.back"].waitForExistence(timeout: 10), "the page opens")
+        XCTAssertFalse(photo(1, of: 8).exists, "not the story again")
+        app.buttons["reading.back"].tap()
+        let log = app.buttons["collection.Daily Log"]
+        XCTAssertTrue(log.waitForExistence(timeout: 6))
+        log.tap()
+        let pages = app.buttons.matching(identifier: "note.\(groupADate)")
+        XCTAssertTrue(pages.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(pages.count, 1, "one page for the push")
+    }
+
     /// R4: an edited draft is autosaved when the app leaves, so a kill
     /// in the background keeps it: back on Home after the relaunch, filed,
     /// and the ledger says a page was made.

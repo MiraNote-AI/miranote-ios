@@ -20,7 +20,7 @@ struct EditorFlowView: View {
     /// Set only for a page drafted from a push: it is filed only once the
     /// writer touched it (or tapped Done), and `onMadePage` tells the ledger.
     var pushId: String?
-    var onMadePage: (String) -> Void = { _ in }
+    var onMadePage: (String, Memory.ID) -> Void = { _, _ in }
     /// A push draft left as it arrived: nothing of it is filed.
     var onDiscardDraft: () -> Void = {}
 
@@ -52,7 +52,7 @@ struct EditorFlowView: View {
         recorderFactory: @escaping @MainActor () -> AudioRecording = { AudioRecorder() },
         services: ServiceContainer = .mock,
         pushId: String? = nil,
-        onMadePage: @escaping (String) -> Void = { _ in },
+        onMadePage: @escaping (String, Memory.ID) -> Void = { _, _ in },
         onDiscardDraft: @escaping () -> Void = {}
     ) {
         self.pushId = pushId
@@ -91,7 +91,7 @@ struct EditorFlowView: View {
                    let page = editor.autosavedMemory {
                     onAutosave(page)
                     autosaved = true
-                    if let pushId { onMadePage(pushId) }
+                    if let pushId { onMadePage(pushId, page.id) }
                 }
             }
     }
@@ -104,8 +104,9 @@ struct EditorFlowView: View {
         if editor.isBlankPage {
             onExit()
         } else {
-            onComplete(editor.leave(saving: saving), saving)
-            if let pushId { onMadePage(pushId) }
+            let page = editor.leave(saving: saving)
+            onComplete(page, saving)
+            if let pushId { onMadePage(pushId, page.id) }
         }
     }
 
@@ -527,7 +528,7 @@ struct HomeFlow: View {
                     recorderFactory: Self.makeRecorder,
                     services: Self.editorServices(base: services),
                     pushId: Self.pushId(of: presented),
-                    onMadePage: { trigger.madePage($0) },
+                    onMadePage: { trigger.madePage($0, pageId: $1) },
                     // The page as drafted: its photo copies are the draft's own.
                     onDiscardDraft: { TriggerDraftMaker.discard(memory) }
                 )
@@ -648,10 +649,19 @@ extension HomeFlow {
         let present = await trigger.photos.existing(Array(record.photoIds.values))
         let numbers = Set(record.photoIds.filter { present.contains($0.value) }.keys)
         guard let memory = record.memory.replacingMissing(present: numbers) else { return finishPending(pushId) }
+        let made = await trigger.madePage(of: record.pushId)
         // A cover may have opened, or a newer push arrived, while the library
         // was asked: then this one waits (or gives way) and runs again.
         guard await RootPresentation.waitUntilBare(),
               keeper.mayOpenPush(coverUp: route != nil), router.pending == pushId else { return }
+        // A push already kept opens the page it made, not its story with
+        // Keep again (a second page); a page since deleted lets it be kept
+        // again.
+        if let made, let shelf = viewModel.collections.first(where: { $0.memories.contains { $0.id == made } }) {
+            finishPending(pushId)
+            path.append(NoteRef(collectionID: shelf.id, noteID: made))
+            return
+        }
         route = .trigger(TriggerOpening(pushId: record.pushId, memory: memory, photoIds: record.photoIds,
                                         bucketId: record.bucketId, request: pushId))
     }
