@@ -24,6 +24,12 @@ enum StarJarProbe {
     /// dress (the others are plain paper).
     nonisolated(unsafe) private static var headerStars = 0
     nonisolated(unsafe) private static var headerDressed = 0
+    /// Missing dresses baked in turn (`StarFace.bakeInTurn`), by any jar.
+    nonisolated(unsafe) private static var turnBakes = 0
+
+    static func bakedInTurn() {
+        turnBakes += 1
+    }
 
     /// The fade that started at `start` drew its star at `point`.
     static func fadeStar(_ start: Date, at point: CGPoint, radius: CGFloat) {
@@ -49,6 +55,7 @@ enum StarJarProbe {
     static func add(to state: inout [String: Any]) {
         state["headerStars"] = headerStars
         state["headerDressed"] = headerDressed
+        state["turnBakes"] = turnBakes
         state["fadeFrames"] = fadeFrames
         state["fadeTravel"] = (Double(fadeTravel) * 10).rounded() / 10
         state["fadeResize"] = (Double(fadeResize) * 10).rounded() / 10

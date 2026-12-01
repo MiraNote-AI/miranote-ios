@@ -439,6 +439,27 @@ final class StarJarUITests: XCTestCase { // swiftlint:disable:this type_body_len
         XCTAssertFalse(app.staticTexts["Star jar"].exists, "the jar screen never opened")
     }
 
+    /// QA 2026-12-01 #3: a crowded jar's missing dresses are not baked
+    /// while the editor is up, where each bake (a page rendered on the main
+    /// actor) kept a Save's fold waiting; Home goes on once it is back.
+    func testHomeBakesNoDressesUnderTheEditor() {
+        relaunch(["-JAR_STARS", "300"])
+        XCTAssertTrue(app.buttons["Start a memory"].waitForExistence(timeout: 8))
+        app.buttons["Start a memory"].tap()
+        XCTAssertTrue(app.buttons["mode.text"].waitForExistence(timeout: 5))
+        sleep(1)
+        let before = state(of: "canvas")["turnBakes"] as? Int ?? -1
+        sleep(3)
+        let after = state(of: "canvas")["turnBakes"] as? Int ?? -1
+        XCTAssertGreaterThanOrEqual(before, 0, "the probe reads")
+        XCTAssertEqual(after, before, "Home baked \(after - before) dresses under the editor")
+        app.buttons["Home"].tap()
+        let resumed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            (self.state(of: "home")["turnBakes"] as? Int ?? 0) > after
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter().wait(for: [resumed], timeout: 8), .completed, "Home dresses its jar again")
+    }
+
     func testWeekMonthAndStepping() {
         openJar()
         let period = app.staticTexts["jar.period"]

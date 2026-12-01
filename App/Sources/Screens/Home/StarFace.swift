@@ -84,6 +84,9 @@ enum StarFace {
             do { try await Task.sleep(until: wake, clock: .continuous) } catch { return nil }
         }
         if let dress = cached(memory.id) { return dress }
+        #if DEBUG
+        StarJarProbe.bakedInTurn()
+        #endif
         baking = true
         defer {
             baking = false
