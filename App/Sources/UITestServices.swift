@@ -218,7 +218,7 @@ final class UITestFailingRecorder: AudioRecording {
 }
 
 /// "slowly" holds the turn long enough to show the working bar; "fail"
-/// throws; anything else replies instantly -- or after `-CHAT_DELAY <ms>`,
+/// throws as the live client does with no network; anything else replies instantly -- or after `-CHAT_DELAY <ms>`,
 /// so a test can act while a canvas ask (a title) is on its way.
 struct UITestScriptedChat: ChatService {
     func reply(
@@ -229,7 +229,7 @@ struct UITestScriptedChat: ChatService {
         if delay > 0 { try await Task.sleep(for: .milliseconds(delay)) }
         let lowered = message.lowercased()
         if lowered.contains("fail") {
-            throw URLError(.notConnectedToInternet)
+            throw BackendError.offline
         }
         if lowered.contains("slowly") {
             try await Task.sleep(for: .seconds(8))

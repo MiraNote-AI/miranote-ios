@@ -4,8 +4,11 @@ import Foundation
 /// what the view models put into `lastError` for the user to see (spec D9 --
 /// failures are visible, never silently faked).
 public enum BackendError: Error, Equatable {
-    /// Transport failure: server down, DNS, no network.
+    /// Transport failure: server down, DNS.
     case unreachable
+    /// The phone has no network (no Wi-Fi or cellular, or cellular data
+    /// is off for the app).
+    case offline
     /// The server accepted the connection but never answered in time.
     case timedOut
     /// The request went out, but its answer was lost: the connection
@@ -53,6 +56,8 @@ extension BackendError: LocalizedError {
                 Couldn't reach MiraNote's AI server. Check your connection -- \
                 if that is fine, the server is offline and the team needs to know.
                 """)
+        case .offline:
+            return String(appCopy: "You're offline. Check your connection and try again.")
         case .timedOut:
             return String(appCopy: """
                 That took longer than the server allows. Try again once; \
@@ -224,6 +229,7 @@ public struct HTTPClient: Sendable {
         } catch {
             switch (error as? URLError)?.code {
             case .timedOut: throw BackendError.timedOut
+            case .notConnectedToInternet, .dataNotAllowed: throw BackendError.offline
             case .networkConnectionLost, .badServerResponse, .cannotParseResponse,
                  .cannotDecodeContentData, .cannotDecodeRawData:
                 throw BackendError.answerLost

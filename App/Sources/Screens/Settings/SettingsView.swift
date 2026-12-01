@@ -51,6 +51,8 @@ struct SettingsView: View {
                     PlusCard(plus: plus)
                         .padding(.horizontal, 19)
                         .settingsCard()
+                        .accessibilityElement(children: .contain)
+                        .accessibilityIdentifier("settings.plusCard")
                 }
 
                 SettingsEyebrow(text: "AI & PRIVACY", size: 12, tracking: 1.5)
@@ -210,6 +212,8 @@ private struct PlusCard: View {
                     .accessibilityIdentifier("settings.restoreMessage")
             }
         }
+        // As wide as the other cards, whatever its rows' widths.
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, 8)
         .padding(.bottom, 14)
         .task { await plus.refreshEntitlement() }

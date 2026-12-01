@@ -222,6 +222,9 @@ struct PickColorDot: View {
 struct CuratedSetLook {
     let displayLabel: String
     let band: Band
+    /// What VoiceOver calls the set: its face's name, and what tells it
+    /// from another set in the same face.
+    var spokenLabel: String?
 
     enum Band {
         /// A CSS linear gradient: angle in degrees (0 points up), stops in
@@ -273,7 +276,8 @@ struct CuratedSetLook {
             // behind the others, as on cards 01 and 02.
             return CuratedSetLook(
                 displayLabel: "Montserrat",
-                band: .gradient(angle: -4.04, stops: [(0xF59081, 0.37051), (0xBBB3A9, 1.0755)]))
+                band: .gradient(angle: -4.04, stops: [(0xF59081, 0.37051), (0xBBB3A9, 1.0755)]),
+                spokenLabel: String(appCopy: "Montserrat, rose"))
         }
     }
 }

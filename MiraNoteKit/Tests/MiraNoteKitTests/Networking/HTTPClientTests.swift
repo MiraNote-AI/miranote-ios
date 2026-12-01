@@ -64,6 +64,22 @@ final class HTTPClientTests: XCTestCase {
         }
     }
 
+    /// No network on the phone says so (QA 2026-12-01 #10), apart from a
+    /// server that cannot be reached.
+    func testNoNetworkMapsToOffline() async {
+        for code in [URLError.Code.notConnectedToInternet, .dataNotAllowed] {
+            StubURLProtocol.handler = { _ in throw URLError(code) }
+            do {
+                let _: Echo = try await makeClient().postJSON(to: url, body: Echo(value: "x"))
+                XCTFail("expected an error")
+            } catch let error as BackendError {
+                XCTAssertEqual(error, .offline, "\(code)")
+            } catch {
+                XCTFail("expected BackendError, got \(error)")
+            }
+        }
+    }
+
     func testTimeoutMapsToTimedOut() async {
         StubURLProtocol.handler = { _ in throw URLError(.timedOut) }
         do {

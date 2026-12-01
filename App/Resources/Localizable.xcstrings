@@ -3979,6 +3979,18 @@
         }
       }
     },
+    "Montserrat, rose" : {
+      "comment" : "Background Sets: VoiceOver name of the rose Montserrat set, told from the other Montserrat set.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Montserrat，玫瑰色"
+          }
+        }
+      }
+    },
     "More" : {
       "comment" : "VoiceOver: the photo trigger's more-options button.",
       "extractionState" : "manual",
@@ -4930,6 +4942,18 @@
         }
       }
     },
+    "Photo" : {
+      "comment" : "Canvas: VoiceOver label of a photo on the page.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "照片"
+          }
+        }
+      }
+    },
     "Photo %lld" : {
       "comment" : "VoiceOver.",
       "extractionState" : "manual",
@@ -5732,6 +5756,18 @@
         }
       }
     },
+    "Restore %@" : {
+      "comment" : "Recently deleted: VoiceOver label of a row's Restore button; the page's title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "恢复「%@」"
+          }
+        }
+      }
+    },
     "Restore Purchases" : {
       "comment" : "Paywall and Settings: restore App Store purchases.",
       "extractionState" : "manual",
@@ -6485,6 +6521,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "星星罐"
+          }
+        }
+      }
+    },
+    "Star jar, %lld stars" : {
+      "comment" : "Home: VoiceOver label of the header star jar; this month's stars.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Star jar, %lld star"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Star jar, %lld stars"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "星星罐，%lld 颗星"
+                }
+              }
+            }
           }
         }
       }
@@ -8201,6 +8273,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你目前处于离线状态，因此没有删除任何内容。请连接网络后重试。"
+          }
+        }
+      }
+    },
+    "You're offline. Check your connection and try again." : {
+      "comment" : "Any AI request: the phone has no network.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你现在没有联网。请检查网络后再试一次。"
           }
         }
       }
