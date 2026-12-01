@@ -99,6 +99,82 @@ final class TextRewriteAskTests: XCTestCase {
         XCTAssertEqual(sent, 1)
     }
 
+    // MARK: Selected words (#238)
+
+    /// Selected words over the service's 3000 code points are not sent to
+    /// Go or to Clean up, and the caption says the selection is too long.
+    func testASelectionOverTheCapIsNotSent() async {
+        var sent = 0
+        StubURLProtocol.handler = { request in
+            sent += 1
+            return Self.answer(request, 200, #"{"original": "a", "cleaned": "ok", "rewritten": "ok"}"#)
+        }
+        let around = TextSurroundings(before: "we walked until the ", after: " came on")
+        for selection in [String(repeating: "a", count: 3001), String(repeating: "e\u{301}", count: 1501)] {
+            var errors: [Error] = []
+            do { _ = try await coordinator(live()).rewriteText(selection, asked: "warmer", around: around) } catch {
+                errors.append(error)
+            }
+            do { _ = try await coordinator(live()).rewriteText(selection, mode: .clean, around: around) } catch {
+                errors.append(error)
+            }
+            XCTAssertEqual(errors.count, 2, "\(selection.unicodeScalars.count) code points")
+            for error in errors {
+                XCTAssertEqual(error as? RewriteTooLong, RewriteTooLong(selection: true))
+                XCTAssertEqual(AIConsentError.message(for: error),
+                               "The selected words are too long for Mira to rewrite.")
+            }
+        }
+        XCTAssertEqual(sent, 0, "nothing was sent")
+    }
+
+    /// The cap is on the selected words, not the block: a block over 3000
+    /// code points with a short selection goes, its sides cut to 4000.
+    func testABlockOverTheCapWithAShortSelectionIsSent() async throws {
+        var bodies: [[String: Any]] = []
+        StubURLProtocol.handler = { request in
+            let body = try? JSONSerialization.jsonObject(with: request.capturedBody ?? Data())
+            bodies.append(body as? [String: Any] ?? [:])
+            return Self.answer(request, 200, #"{"original": "lights", "cleaned": "lights", "rewritten": "lamps"}"#)
+        }
+        let around = TextSurroundings(before: String(repeating: "a", count: 2500) + " ",
+                                      after: " " + String(repeating: "b", count: 2500))
+        let rewritten = try await coordinator(live()).rewriteText("lights", asked: "warmer", around: around)
+        let cleaned = try await coordinator(live()).rewriteText("lights", mode: .clean, around: around)
+
+        XCTAssertEqual(rewritten, "lamps")
+        XCTAssertEqual(cleaned, "lights")
+        XCTAssertEqual(bodies.count, 2)
+        for body in bodies {
+            XCTAssertEqual(body["text"] as? String, "lights")
+            XCTAssertEqual((body["before"] as? String)?.count, 2501)
+            XCTAssertEqual((body["after"] as? String)?.count, 2501)
+        }
+    }
+
+    /// Guard: without a selection, Clean up has no cap, as today, and
+    /// Expand's insert mode has none either.
+    func testCleanUpOfAWholeBlockAndExpandHaveNoCap() async throws {
+        var sent = 0
+        StubURLProtocol.handler = { request in
+            sent += 1
+            return Self.answer(request, 200,
+                               #"{"original": "a", "cleaned": "ok", "expanded": "a b. Ok. c.", "added": " Ok."}"#)
+        }
+        let block = String(repeating: "a", count: 3001)
+        _ = try await coordinator(live()).rewriteText(block, mode: .clean)
+        let insert = ExpandInsert(before: "a ", text: "b", untilInsert: ".", after: ". c.")
+        let added = try await coordinator(live()).expandText(inserting: insert)
+        XCTAssertEqual(added, " Ok.")
+        let long = ExpandInsert(before: "", text: block, untilInsert: ".", after: ". c.")
+        StubURLProtocol.handler = { request in
+            sent += 1
+            return Self.answer(request, 200, #"{"original": "a", "expanded": "\#(block). Ok. c.", "added": " Ok."}"#)
+        }
+        _ = try await coordinator(live()).expandText(inserting: long)
+        XCTAssertEqual(sent, 3)
+    }
+
     /// A used-up free allowance opens the paywall and says the limit, as
     /// a Polish chip's does.
     func testAQuota429OpensThePaywall() async {

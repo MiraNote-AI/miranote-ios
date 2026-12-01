@@ -8,14 +8,21 @@ import MiraNoteKit
 struct UITestLimitedText: TextTransformService {
     private let mock = MockTextTransformService()
 
-    func transform(_ text: String, mode: TextTransformMode) async throws -> String {
-        guard let live = await limitedLive() else { return try await mock.transform(text, mode: mode) }
-        return try await live.transform(text, mode: mode)
+    func transform(_ text: String, mode: TextTransformMode, around: TextSurroundings?) async throws -> String {
+        guard let live = await limitedLive() else { return try await mock.transform(text, mode: mode, around: around) }
+        return try await live.transform(text, mode: mode, around: around)
     }
 
-    func rewrite(_ text: String, instruction: String) async throws -> String {
-        guard let live = await limitedLive() else { return try await mock.rewrite(text, instruction: instruction) }
-        return try await live.rewrite(text, instruction: instruction)
+    func rewrite(_ text: String, instruction: String, around: TextSurroundings?) async throws -> String {
+        guard let live = await limitedLive() else {
+            return try await mock.rewrite(text, instruction: instruction, around: around)
+        }
+        return try await live.rewrite(text, instruction: instruction, around: around)
+    }
+
+    func expand(inserting insert: ExpandInsert) async throws -> String {
+        guard let live = await limitedLive() else { return try await mock.expand(inserting: insert) }
+        return try await live.expand(inserting: insert)
     }
 
     /// The live client answered by the quota 429, while the limit applies.
