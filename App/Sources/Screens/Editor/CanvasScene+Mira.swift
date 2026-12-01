@@ -69,6 +69,7 @@ extension CanvasScene {
             // up must not swap the mic for Go under the finger.
             pressing: miraPress != nil,
             caption: miraCaption,
+            writingDown: miraTakesOut > 0,
             onUndo: editor.undo,
             undoEnabled: editor.canUndo,
             onSend: sendMiraPrompt,
@@ -134,9 +135,11 @@ extension CanvasScene {
         cancelMiraDictation()
     }
 
+    /// Not while a take is still being written down: its words join the
+    /// box when they land, and the question is sent with them.
     func sendMiraPrompt() {
         let words = miraPrompt.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !words.isEmpty, !mira.isWorking else { return }
+        guard !words.isEmpty, !mira.isWorking, miraTakesOut == 0 else { return }
         closeMiraChat()
         miraPrompt = ""
         mira.ask(words, editor: editor)

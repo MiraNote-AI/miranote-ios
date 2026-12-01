@@ -237,6 +237,9 @@ struct WritingChatBox: View {
     let canGo: Bool
     /// Mira is rewriting the block as asked.
     let asking: Bool
+    /// Why Go waits, for VoiceOver (the Mira chat: a take still being
+    /// written down).
+    var goNote: String?
     var onGo: () -> Void
     var onPress: () -> Void
     var onRelease: () -> Void
@@ -347,6 +350,7 @@ struct WritingChatBox: View {
         // As the Polish row with nothing to rewrite.
         .opacity(canGo ? 1 : 0.6)
         .accessibilityLabel(Text(copy: "Go"))
+        .accessibilityValue(goNote ?? "")
         .accessibilityIdentifier(names.go)
     }
 
