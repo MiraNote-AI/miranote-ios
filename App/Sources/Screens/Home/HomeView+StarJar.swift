@@ -116,9 +116,16 @@ extension HomeView {
     }
 
     /// The jar takes the star in; VoiceOver, which sees none of the fold,
-    /// hears it.
+    /// hears it. A star dated another month went into that month's jar,
+    /// not the header's, and faded at its mouth: Home's save toast names
+    /// the month as the star fades, and VoiceOver hears the toast instead
+    /// (#259).
     private func landed() {
         jarBeat += 1
+        if let date = arrivingStar?.memoryDate, let month = StarJar.otherMonth(for: date, now: .now) {
+            onStarInAnotherMonth(month)
+            return
+        }
         let words = String(appCopy: "Saved to your star jar")
         AccessibilityNotification.Announcement(words).post()
         #if DEBUG

@@ -139,6 +139,68 @@ final class StarJarTests: XCTestCase {
                        "10\u{6708}19\u{65E5} \u{2013} 25\u{65E5}")
     }
 
+    // MARK: Another month's star (#259)
+
+    /// Home's header jar is the month holding now: a star dated in it is
+    /// the header's, to the minute either side of its bounds.
+    func testAStarDatedThisMonthIsTheHeaderJars() {
+        let now = date(2026, 11, 30, 22)
+        XCTAssertNil(StarJar.otherMonth(for: date(2026, 11, 1, 0, 0), now: now, calendar: calendar))
+        XCTAssertNil(StarJar.otherMonth(for: date(2026, 11, 30, 23, 59), now: now, calendar: calendar))
+        XCTAssertNil(StarJar.otherMonth(for: now, now: now, calendar: calendar))
+    }
+
+    /// A push page dated its photos' day last month goes into last month's
+    /// jar, from the last minute of that month on.
+    func testAStarDatedLastMonthGoesIntoLastMonthsJar() {
+        let now = date(2026, 11, 2, 9)
+        let october = JarPeriod.month.interval(containing: date(2026, 10, 3), calendar: calendar)
+        XCTAssertEqual(StarJar.otherMonth(for: date(2026, 10, 28), now: now, calendar: calendar), october)
+        XCTAssertEqual(StarJar.otherMonth(for: date(2026, 10, 31, 23, 59), now: now, calendar: calendar), october)
+        let ahead = StarJar.otherMonth(for: date(2026, 12, 1, 0, 0), now: now, calendar: calendar)
+        XCTAssertEqual(ahead?.start, date(2026, 12, 1, 0, 0), "a page dated ahead is next month's")
+    }
+
+    /// The year boundary: a December page saved in January is last year's
+    /// December; this month a year ago is not this month.
+    func testTheYearBoundary() {
+        let january = date(2027, 1, 2, 8)
+        let december = StarJar.otherMonth(for: date(2026, 12, 30), now: january, calendar: calendar)
+        XCTAssertEqual(december, JarPeriod.month.interval(containing: date(2026, 12, 1), calendar: calendar))
+        let lastNovember = StarJar.otherMonth(for: date(2025, 11, 30), now: date(2026, 11, 30), calendar: calendar)
+        XCTAssertEqual(lastNovember?.start, date(2025, 11, 1, 0, 0))
+    }
+
+    /// The month alone in this year; with its year, as the jar screen
+    /// heads it, in another.
+    func testAMonthIsNamedWithItsYearOnlyOutsideThisOne() {
+        let english = Locale(identifier: "en_US")
+        let october = JarPeriod.month.interval(containing: date(2026, 10, 3), calendar: calendar)
+        XCTAssertEqual(StarJar.monthName(of: october, now: date(2026, 11, 2), locale: english, calendar: calendar),
+                       "October")
+        let september = JarPeriod.month.interval(containing: date(2026, 9, 3), calendar: calendar)
+        XCTAssertEqual(StarJar.monthName(of: september, now: date(2026, 11, 2), locale: english, calendar: calendar),
+                       "September")
+        let december = JarPeriod.month.interval(containing: date(2026, 12, 3), calendar: calendar)
+        XCTAssertEqual(StarJar.monthName(of: december, now: date(2027, 1, 2), locale: english, calendar: calendar),
+                       "December 2026")
+        XCTAssertEqual(StarJar.monthName(of: december, now: date(2027, 1, 2), locale: english, calendar: calendar),
+                       JarPeriod.month.label(for: december, locale: english, calendar: calendar))
+    }
+
+    /// Chinese names the month its own way: "ten month" in words, and
+    /// "2026 year 12 month" with the year (escaped: committed text stays
+    /// ASCII).
+    func testAMonthIsNamedInChinese() {
+        let chinese = Locale(identifier: "zh-Hans-CN")
+        let october = JarPeriod.month.interval(containing: date(2026, 10, 3), calendar: calendar)
+        XCTAssertEqual(StarJar.monthName(of: october, now: date(2026, 11, 2), locale: chinese, calendar: calendar),
+                       "\u{5341}\u{6708}")
+        let december = JarPeriod.month.interval(containing: date(2026, 12, 3), calendar: calendar)
+        XCTAssertEqual(StarJar.monthName(of: december, now: date(2027, 1, 2), locale: chinese, calendar: calendar),
+                       "2026\u{5E74}12\u{6708}")
+    }
+
     private func text(_ words: String, y top: CGFloat) -> CanvasItem {
         CanvasItem(content: .text(TextBlock(text: words)), position: CGPoint(x: 180, y: top))
     }

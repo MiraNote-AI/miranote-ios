@@ -211,8 +211,10 @@ struct HomeFlow: View {
     /// Home left a page without Save (#137): a toast says it was kept,
     /// once the editor is gone.
     @State private var draftToastPending = false
-    @State private var draftToastShown = false
-    @State private var draftToastDismiss: Task<Void, Never>?
+    /// Home's toast: that kept draft, or another month's jar a star went
+    /// into (#259). One at a time: a new one takes the old one's place.
+    @State private var toast: SaveToast.Message?
+    @State private var toastDismiss: Task<Void, Never>?
 
     /// Where a newly finished memory is filed by default.
     private static let inbox = "Daily Log"
@@ -398,7 +400,8 @@ struct HomeFlow: View {
                     }
                     arrivingStar = nil
                     arrivingFold = nil
-                }
+                },
+                onStarInAnotherMonth: showMonthToast
             )
             .navigationBarHidden(true)
             .navigationDestination(for: MemoryCollection.self) { collection in
@@ -468,7 +471,7 @@ struct HomeFlow: View {
                 .navigationBarHidden(true)
             }
         }
-        .overlay(alignment: .bottom) { draftToast }
+        .overlay(alignment: .bottom) { homeToast }
         // The Appearance setting, applied live (a choice redraws at once).
         .environment(\.theme, Theme(appearance: settings.appearance))
         // Pages the bin let go of at launch take their photos, sounds and
@@ -705,12 +708,15 @@ extension HomeFlow {
     }
 }
 
-/// Home's "Kept as draft" toast (#137), kept out of HomeFlow's body.
+/// Home's toasts, "Kept as draft" (#137) and another month's star jar
+/// (#259), kept out of HomeFlow's body.
 extension HomeFlow {
     /// The export toast's look; taps go through to the screen under it.
-    @ViewBuilder private var draftToast: some View {
-        if draftToastShown {
-            SaveToast(message: .keptAsDraft)
+    /// Each message is a toast of its own, which VoiceOver hears.
+    @ViewBuilder private var homeToast: some View {
+        if let toast {
+            SaveToast(message: toast)
+                .id(toast)
                 .padding(.bottom, 8)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
                 .allowsHitTesting(false)
@@ -722,17 +728,23 @@ extension HomeFlow {
     private func showPendingDraftToast() {
         guard draftToastPending else { return }
         draftToastPending = false
-        showDraftToast()
+        show(.keptAsDraft)
     }
 
-    /// Shows the toast for two seconds.
-    private func showDraftToast() {
-        draftToastDismiss?.cancel()
-        withAnimation(.spring(duration: 0.3)) { draftToastShown = true }
-        draftToastDismiss = Task {
+    /// A Save's star went into `month`'s jar, not the header jar's: the
+    /// toast names it as the star fades at the jar's mouth (#259).
+    private func showMonthToast(_ month: DateInterval) {
+        show(.savedToMonthJar(StarJar.monthName(of: month, now: .now, locale: AppSettings.shared.language.locale)))
+    }
+
+    /// Shows `message` for two seconds, in place of any toast showing.
+    private func show(_ message: SaveToast.Message) {
+        toastDismiss?.cancel()
+        withAnimation(.spring(duration: 0.3)) { toast = message }
+        toastDismiss = Task {
             try? await Task.sleep(for: .seconds(2))
             guard !Task.isCancelled else { return }
-            withAnimation(.easeIn(duration: 0.2)) { draftToastShown = false }
+            withAnimation(.easeIn(duration: 0.2)) { toast = nil }
         }
     }
 }

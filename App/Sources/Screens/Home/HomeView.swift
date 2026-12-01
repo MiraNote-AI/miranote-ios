@@ -27,6 +27,9 @@ struct HomeView: View {
     var arrivingFold: StarPaper?
     /// The star is in: the fold has played or a tap or leaving cut it short.
     var onStarLanded: () -> Void = {}
+    /// As it lands, the star went into another month's jar than the
+    /// header's (its page is dated that month): the month, to name (#259).
+    var onStarInAnotherMonth: (DateInterval) -> Void = { _ in }
 
     @Environment(\.theme) private var theme
     @State private var addingCollection = false
