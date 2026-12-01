@@ -188,14 +188,17 @@ final class StarJarTests: XCTestCase {
                        JarPeriod.month.label(for: december, locale: english, calendar: calendar))
     }
 
-    /// Chinese names the month its own way: "ten month" in words, and
-    /// "2026 year 12 month" with the year (escaped: committed text stays
-    /// ASCII).
+    /// Chinese names the month in digits, as Home's date and the jar
+    /// screen do: "10 month", not "ten month" in words, and "2026 year 12
+    /// month" with the year (escaped: committed text stays ASCII).
     func testAMonthIsNamedInChinese() {
         let chinese = Locale(identifier: "zh-Hans-CN")
         let october = JarPeriod.month.interval(containing: date(2026, 10, 3), calendar: calendar)
         XCTAssertEqual(StarJar.monthName(of: october, now: date(2026, 11, 2), locale: chinese, calendar: calendar),
-                       "\u{5341}\u{6708}")
+                       "10\u{6708}")
+        let september = JarPeriod.month.interval(containing: date(2026, 9, 3), calendar: calendar)
+        XCTAssertEqual(StarJar.monthName(of: september, now: date(2026, 12, 2), locale: chinese, calendar: calendar),
+                       "9\u{6708}")
         let december = JarPeriod.month.interval(containing: date(2026, 12, 3), calendar: calendar)
         XCTAssertEqual(StarJar.monthName(of: december, now: date(2027, 1, 2), locale: chinese, calendar: calendar),
                        "2026\u{5E74}12\u{6708}")

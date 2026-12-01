@@ -236,6 +236,6 @@ final class LocalizationCatalogTests: XCTestCase {
 
         XCTAssertEqual(toast(.english), "Saved to October's star jar")
         let chinese = try XCTUnwrap(value(try XCTUnwrap(catalog("Localizable")["Saved to %@'s star jar"]), "zh-Hans"))
-        XCTAssertEqual(toast(.simplifiedChinese), chinese.replacingOccurrences(of: "%@", with: "\u{5341}\u{6708}"))
+        XCTAssertEqual(toast(.simplifiedChinese), chinese.replacingOccurrences(of: "%@", with: "10\u{6708}"))
     }
 }

@@ -96,7 +96,9 @@ public enum StarJar {
 
     /// A month's jar as a Save names it (#259): "October" in `now`'s
     /// year, else with its year as the jar screen heads it ("December
-    /// 2025"), each the way `locale` writes it.
+    /// 2025"), each the way `locale` writes it. A locale whose short month
+    /// is in digits names it so, as Home's date and the jar screen write
+    /// months there: Chinese "10 month", not "ten month".
     public static func monthName(
         of month: DateInterval,
         now: Date,
@@ -110,6 +112,9 @@ public enum StarJar {
         formatter.locale = locale
         formatter.calendar = calendar
         formatter.timeZone = calendar.timeZone
+        formatter.setLocalizedDateFormatFromTemplate("MMM")
+        let short = formatter.string(from: month.start)
+        if short.unicodeScalars.contains(where: { $0.properties.numericType == .decimal }) { return short }
         formatter.setLocalizedDateFormatFromTemplate("MMMM")
         return formatter.string(from: month.start)
     }
