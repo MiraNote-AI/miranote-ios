@@ -232,15 +232,6 @@ enum WrittenSelection {
         return (NSRange(location: start, length: max(0, end - start)), input.markedTextRange != nil)
     }
 
-    /// The words of `text` selected now, while the block has the caret; nil
-    /// for a caret, a selection of nothing but whitespace, composing, or
-    /// the field not holding `text`.
-    static func scope(in text: String) -> TextSelectionScope? {
-        guard let input = field, input.isFirstResponder, words(of: input) == text,
-              let picked = selection(of: input) else { return nil }
-        return TextSelectionScope(block: text, selection: picked.range, composing: picked.composing)
-    }
-
     static func words(of input: UITextInput) -> String? {
         input.textRange(from: input.beginningOfDocument, to: input.endOfDocument).flatMap(input.text(in:))
     }
