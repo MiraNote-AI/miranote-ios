@@ -268,4 +268,34 @@ final class ExpandInsertPointTests: XCTestCase {
         XCTAssertEqual((text as NSString).substring(with: range), "Added by Mira.")
         XCTAssertEqual(range.location, at + 1)
     }
+
+    // MARK: The mock
+
+    /// The mock's insert follows the service's joints: one space after an
+    /// English sentence end, none after a Chinese one, its own line after
+    /// a line with no end mark or a list, one space before words that
+    /// follow with none.
+    func testTheMockAddsWithTheServicesJoints() {
+        XCTAssertEqual(MockTextTransformService.added(after: "Lunch with Mei by the river.", before: " The ducks"),
+                       " Added by Mira.")
+        XCTAssertEqual(MockTextTransformService.added(after: "She said \"see you tomorrow.\"", before: " Then"),
+                       " Added by Mira.")
+        XCTAssertEqual(MockTextTransformService.added(after: "Lunch with Mei by the river.", before: "The ducks"),
+                       " Added by Mira. ")
+        XCTAssertEqual(MockTextTransformService.added(after: "Lunch with Mei by the river", before: "\nThe ducks"),
+                       "\nAdded by Mira.")
+        XCTAssertEqual(MockTextTransformService.added(after: "- sunscreen\n- hats", before: "\n\nFlight at 7."),
+                       "\nAdded by Mira.")
+        XCTAssertEqual(MockTextTransformService.added(after: "\u{5348}\u{996D}\u{3002}", before: "\u{9E2D}\u{5B50}"),
+                       "Added by Mira.")
+    }
+
+    /// PR 3's UI test 6 reads this: "Mei" selected, Expand.
+    func testTheMockExpandsAfterTheSentence() async throws {
+        let split = ExpandInsertPoint.split(block: lunch, selection: NSRange(location: 11, length: 3))
+        let added = try await MockTextTransformService().expand(inserting: try XCTUnwrap(split.request))
+        let (text, range) = try XCTUnwrap(split.splice(added))
+        XCTAssertEqual(text, "Lunch with Mei by the river. Added by Mira. The ducks were loud.")
+        XCTAssertEqual((text as NSString).substring(with: range), "Added by Mira.")
+    }
 }

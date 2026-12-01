@@ -175,4 +175,27 @@ final class TextSelectionScopeTests: XCTestCase {
         let (text, _) = scope.splice("streetlamps")
         XCTAssertEqual(text, before + "streetlamps" + after, "the splice uses the full words")
     }
+
+    // MARK: The mock
+
+    /// Under -UITEST, selected words are answered distinctly, and whole
+    /// blocks as before.
+    func testTheMockAnswersSelectedWordsDistinctly() async throws {
+        let mock = MockTextTransformService()
+        let around = TextSurroundings(before: "we walked until the ", after: " came on")
+        let cleaned = try await mock.transform("lights", mode: .clean, around: around)
+        XCTAssertEqual(cleaned, "(cleaned -- mock) lights")
+        let rewritten = try await mock.rewrite("lights", instruction: "warmer", around: around)
+        XCTAssertEqual(rewritten, "(rewritten -- mock) lights")
+        let wholeClean = try await mock.transform(walk + " ", mode: .clean)
+        XCTAssertEqual(wholeClean, walk, "unchanged: the block, trimmed")
+        let wholeExpand = try await mock.transform(walk, mode: .expand)
+        XCTAssertEqual(wholeExpand, walk + "\n\n(expanded draft -- mock)")
+        do {
+            _ = try await mock.transform("lights", mode: .polish, around: around)
+            XCTFail("Polish takes whole blocks")
+        } catch {
+            XCTAssertEqual(error as? SelectedWordsUnsupported, SelectedWordsUnsupported(mode: .polish))
+        }
+    }
 }

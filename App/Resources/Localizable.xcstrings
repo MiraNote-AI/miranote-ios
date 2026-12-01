@@ -7089,6 +7089,18 @@
         }
       }
     },
+    "The selected words are too long for Mira to rewrite." : {
+      "comment" : "Caption above the text rows: the words selected in the block are over the 3000 characters the rewrite service takes, so Clean up or Go sent nothing.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选中的文字太长，Mira 无法改写。"
+          }
+        }
+      }
+    },
     "The server returned an error (status %lld)." : {
       "extractionState" : "manual",
       "localizations" : {
