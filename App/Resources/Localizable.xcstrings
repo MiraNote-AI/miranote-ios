@@ -879,6 +879,30 @@
         }
       }
     },
+    "Adds a closing line at the end of the block." : {
+      "comment" : "VoiceOver hint: the Expand chip on the Polish row, with no words selected (#238).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在这段文字末尾补一句收尾。"
+          }
+        }
+      }
+    },
+    "Adds a sentence or two after the selected words." : {
+      "comment" : "VoiceOver hint: the Expand chip on the Polish row, with words selected in the block (#238).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在选中的文字后面补一两句。"
+          }
+        }
+      }
+    },
     "Adjusted %@." : {
       "comment" : "Result sheet; %@ is 'the photo', 'the text'...",
       "extractionState" : "manual",
@@ -1367,6 +1391,30 @@
         }
       }
     },
+    "Changed the selected words." : {
+      "comment" : "VoiceOver announcement after Clean up or Go changed the words selected in the block (#238).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已修改选中的文字。"
+          }
+        }
+      }
+    },
+    "Changes only the selected words." : {
+      "comment" : "VoiceOver hint: the writing chat box, while words are selected in the block; Go changes only them (#238).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只修改选中的文字。"
+          }
+        }
+      }
+    },
     "China flag" : {
       "comment" : "VoiceOver.",
       "extractionState" : "manual",
@@ -1525,6 +1573,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在纠错…"
+          }
+        }
+      }
+    },
+    "Cleans up only the selected words." : {
+      "comment" : "VoiceOver hint: the Clean up chip on the Polish row, with words selected in the block (#238).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只纠正选中的文字。"
+          }
+        }
+      }
+    },
+    "Cleans up the whole block." : {
+      "comment" : "VoiceOver hint: the Clean up chip on the Polish row, with no words selected (#238).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "纠正整段文字。"
           }
         }
       }
@@ -3646,6 +3718,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mira 听写"
+          }
+        }
+      }
+    },
+    "Mira added: %@" : {
+      "comment" : "VoiceOver announcement after Expand added sentences after the words selected in the block (#238); the argument is the added sentences.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mira 补充了：%@"
           }
         }
       }
@@ -6112,6 +6196,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已选择"
+          }
+        }
+      }
+    },
+    "Selected words: “%@”" : {
+      "comment" : "Caption over the text rows while the caret is in the writing chat box and words are selected in the block: the words Go will change (#238), middle-truncated to 30 characters.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选中的文字：“%@”"
           }
         }
       }

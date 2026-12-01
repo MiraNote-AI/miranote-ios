@@ -193,6 +193,71 @@ enum WrittenCaret {
     }
 }
 
+/// The selection in the block being written (#238), read and set through
+/// `UITextInput` (iOS 17+: SwiftUI's field takes no selection binding
+/// before iOS 18). The block's field is SwiftUI's own text view, which
+/// carries the block's accessibility identifier; it keeps its selection
+/// while the chat box has the caret, though it draws none.
+@MainActor
+enum WrittenSelection {
+    static let identifier = "canvas.textEditor"
+
+    /// The block's field: the first responder when it is the block's, else
+    /// the one on screen.
+    static var field: (UIView & UITextInput)? {
+        if let responder = UIResponder.currentFirstResponder as? UIView & UITextInput,
+           responder.accessibilityIdentifier == identifier { return responder }
+        for scene in UIApplication.shared.connectedScenes {
+            for window in (scene as? UIWindowScene)?.windows ?? [] {
+                if let found = find(in: window) { return found }
+            }
+        }
+        return nil
+    }
+
+    private static func find(in view: UIView) -> (UIView & UITextInput)? {
+        if let input = view as? UIView & UITextInput, view.accessibilityIdentifier == identifier { return input }
+        for subview in view.subviews {
+            if let found = find(in: subview) { return found }
+        }
+        return nil
+    }
+
+    /// The field's selection in UTF-16 units, and whether an input method
+    /// is composing in it.
+    static func selection(of input: UITextInput) -> (range: NSRange, composing: Bool)? {
+        guard let range = input.selectedTextRange else { return nil }
+        let start = input.offset(from: input.beginningOfDocument, to: range.start)
+        let end = input.offset(from: input.beginningOfDocument, to: range.end)
+        return (NSRange(location: start, length: max(0, end - start)), input.markedTextRange != nil)
+    }
+
+    /// The words of `text` selected now, while the block has the caret; nil
+    /// for a caret, a selection of nothing but whitespace, composing, or
+    /// the field not holding `text`.
+    static func scope(in text: String) -> TextSelectionScope? {
+        guard let input = field, input.isFirstResponder, words(of: input) == text,
+              let picked = selection(of: input) else { return nil }
+        return TextSelectionScope(block: text, selection: picked.range, composing: picked.composing)
+    }
+
+    static func words(of input: UITextInput) -> String? {
+        input.textRange(from: input.beginningOfDocument, to: input.endOfDocument).flatMap(input.text(in:))
+    }
+
+    /// Selects `range` in the block's field, if it has the caret and holds
+    /// `text`. Returns whether it did.
+    @discardableResult
+    static func select(_ range: NSRange, in text: String) -> Bool {
+        guard let input = field, input.isFirstResponder, words(of: input) == text,
+              let start = input.position(from: input.beginningOfDocument, offset: range.location),
+              let end = input.position(from: start, offset: range.length),
+              let textRange = input.textRange(from: start, to: end) else { return false }
+        input.selectedTextRange = textRange
+        return selection(of: input)?.range == range
+    }
+}
+
 /// The writing keyboard stays dark while words are typed (screens 11-20).
 /// The field's dark color scheme raises it dark, but with the field asking
 /// for the default appearance, its first keystrokes turned it light. Once

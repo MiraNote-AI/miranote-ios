@@ -77,6 +77,7 @@ extension CanvasScene {
                 status: micStatus ?? "",
                 canGo: !(editingBlock?.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true),
                 asking: rewriteAsk != nil,
+                hint: selectionCaption == nil ? nil : String(appCopy: "Changes only the selected words."),
                 onGo: askToRewrite,
                 onPress: { if dictationPress == nil { pressDictation() } },
                 onRelease: releaseDictation,
@@ -92,7 +93,7 @@ extension CanvasScene {
         // clear of the rows' top, which a caption coming and going with
         // every take would move -- and the page with it.
         .overlay(alignment: .top) {
-            if let caption = dictationCaption {
+            if let caption = dictationCaption ?? selectionCaption {
                 Text(caption)
                     .font(.miraCaption)
                     .foregroundStyle(Palette.textSecondary)
@@ -106,7 +107,7 @@ extension CanvasScene {
         }
         // 4 above the keyboard.
         .padding(.bottom, 4)
-        .animation(.easeOut(duration: 0.15), value: dictationCaption)
+        .animation(.easeOut(duration: 0.15), value: dictationCaption ?? selectionCaption)
         .onAppear { TextOpenTiming.markAccessoryShown() }
     }
 
@@ -119,7 +120,8 @@ extension CanvasScene {
 
     /// The caption over the rows: the words on their way, or why nothing
     /// landed or a rewrite failed (the free limit among them, #213). The
-    /// chat box itself says "Listening...".
+    /// chat box itself says "Listening...". Either comes before the
+    /// selected words' caption (#238).
     private var dictationCaption: String? {
         writingDown ? String(appCopy: "Writing it down...") : dictationHint
     }
@@ -166,6 +168,8 @@ extension CanvasScene {
         rewriteAsk = nil
         writingAsk = ""
         dictationHint = nil
+        writingSnapshot.clear()
+        restoredSelection = nil
     }
 
     /// The header's undo while writing. An open color preview is the newest
@@ -181,34 +185,43 @@ extension CanvasScene {
             if previewing { return }
         }
         editor.undo()
-        if textRow == .ai, editor.editingTextItemID != nil { startRewrite() }
+        // The words a kept version of selected words replaced are selected
+        // again, and stay the new session's (#238).
+        let restored = reselectAfterUndo()
+        if textRow == .ai, editor.editingTextItemID != nil { startRewrite(scope: restored) }
     }
 
     // MARK: AI rewrite in place (screen 15)
 
-    func startRewrite() {
+    /// A new session on the block, on `scope`'s selected words (#238) or the
+    /// whole block.
+    func startRewrite(scope: TextSelectionScope? = nil) {
         guard let id = editor.editingTextItemID, let item = editor.item(id),
               case .text(let block) = item.content else { return }
-        rewrite = RewriteState(session: TextRewriteSession(original: block.text), original: item)
+        rewrite = RewriteState(session: TextRewriteSession(original: block.text), original: item, scope: scope)
     }
 
     /// Leaving the row keeps the version on the canvas, as one undo step.
     func finishRewrite() {
         guard let state = rewrite else { return }
         rewrite = nil
+        noteKept(state)
         editor.commitPreview(of: state.original)
     }
 
     func pickRewrite(_ choice: TextRewriteSession.Choice) {
+        // The words selected now (#238): other words start a new session.
+        rescope(to: currentWordSelection())
         guard var state = rewrite, let id = editor.editingTextItemID else { return }
         dictationHint = nil
         if let text = state.session.select(choice) {
             rewrite = state
-            showRewrite(text, in: id)
+            showVersion(text, in: id)
             return
         }
         rewrite = state
         guard let mode = choice.mode else { return }
+        if state.scope != nil { return fetchSelectedVersion(choice, of: state, in: id) }
         let source = state.session.original
         Task {
             do {
@@ -235,22 +248,27 @@ extension CanvasScene {
     private func askToRewrite() {
         let words = writingAsk.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !words.isEmpty, rewriteAsk == nil, let id = editor.editingTextItemID else { return }
+        // The words selected when the caret moved to the box (#238).
+        let selection = currentWordSelection()
         if textRow != .ai { selectTextTool(.ai) }
+        rescope(to: selection)
         guard let source = rewrite?.session.original,
               !source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        let scope = rewrite?.scope
         dictationHint = nil
         // Cancelled when the writing ends: a late answer never lands on
         // the next session's block.
         rewriteAsk = Task {
             do {
-                let result = try await mira.rewriteText(source, asked: words)
+                let result = try await requestedRewrite(of: source, scope: scope, asked: words)
                 guard !Task.isCancelled else { return }
                 rewriteAsk = nil
-                guard var now = rewrite, now.original.id == id else { return }
-                let shown = now.session.showRequested(result, of: source)
+                guard var now = rewrite, now.original.id == id, now.scope == scope else { return }
+                now.requestedWords = result.words
+                let shown = now.session.showRequested(result.text, of: source)
                 rewrite = now
                 if let shown {
-                    showRewrite(shown, in: id)
+                    showVersion(shown, in: id)
                     // Words typed in the box since Go stay.
                     if writingAsk.trimmingCharacters(in: .whitespacesAndNewlines) == words { writingAsk = "" }
                     textFocus = id
@@ -265,6 +283,16 @@ extension CanvasScene {
         }
     }
 
+    /// A version on the page: of selected words, with them selected
+    /// (#238), or of the whole block.
+    private func showVersion(_ text: String, in id: CanvasItem.ID) {
+        if rewrite?.scope != nil {
+            showSelectedVersion(text, in: id)
+        } else {
+            showRewrite(text, in: id)
+        }
+    }
+
     private func showRewrite(_ text: String, in id: CanvasItem.ID) {
         editor.setText(itemID: id, to: text)
         remeasureEditedText(id)
@@ -272,7 +300,10 @@ extension CanvasScene {
 
     /// Typing while the AI row is open makes the typed words the Original.
     func noteTyped(_ text: String?) {
-        guard let text, var state = rewrite else { return }
+        guard let text else { return }
+        // Typing and dictation end the selected words' scope (#238).
+        noteWordsChanged(text)
+        guard var state = rewrite else { return }
         state.session.adopt(typed: text)
         rewrite = state
     }
