@@ -48,6 +48,11 @@ struct SaveToast: View {
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isStaticText)
             .accessibilityIdentifier(message == .keptAsDraft ? "draft.toast" : "export.toast")
-            .onAppear { AccessibilityNotification.Announcement(message.text).post() }
+            .onAppear {
+                AccessibilityNotification.Announcement(message.text).post()
+                #if DEBUG
+                UITestAnnouncement.said(message.text)
+                #endif
+            }
     }
 }

@@ -14,6 +14,8 @@ import UIKit
 /// D, whose photos are art: the `other` bucket). For the story:
 /// `-TRIGGER-SLOW-PHOTOS <s>` (each photo takes that long to arrive) and
 /// `-TRIGGER-UNREADABLE <n>` (the first n photos of a group never arrive).
+/// `-TRIGGER-DAYS-BACK <n>` moves every photo n days further back: 30
+/// puts them all in an earlier month than today's, whatever the day (#259).
 struct SyntheticTriggerLibrary: PhotoLibraryReading, TriggerPhotoProviding, PhotoAnalyzing {
     struct Group {
         let name: String
@@ -64,8 +66,10 @@ struct SyntheticTriggerLibrary: PhotoLibraryReading, TriggerPhotoProviding, Phot
 
     var all: [LibraryAsset] {
         guard !arguments.contains("-TRIGGER-EMPTY") else { return [] }
+        let back = number(after: "-TRIGGER-DAYS-BACK")
         return active.flatMap { group -> [LibraryAsset] in
-            let day = calendar.date(byAdding: .day, value: -group.daysAgo, to: calendar.startOfDay(for: now)) ?? now
+            let day = calendar.date(byAdding: .day, value: -(group.daysAgo + back),
+                                    to: calendar.startOfDay(for: now)) ?? now
             let start = calendar.date(bySettingHour: group.hour, minute: 0, second: 0, of: day) ?? day
             return (0..<group.count).map { index in
                 LibraryAsset(id: "synthetic-\(group.name)-\(index)",

@@ -119,7 +119,11 @@ extension HomeView {
     /// hears it.
     private func landed() {
         jarBeat += 1
-        AccessibilityNotification.Announcement(String(appCopy: "Saved to your star jar")).post()
+        let words = String(appCopy: "Saved to your star jar")
+        AccessibilityNotification.Announcement(words).post()
+        #if DEBUG
+        UITestAnnouncement.said(words)
+        #endif
     }
 
     private func sleep(until ms: Double, from start: Date) async throws {
