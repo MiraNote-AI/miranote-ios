@@ -211,8 +211,10 @@ struct HomeFlow: View {
     /// Home left a page without Save (#137): a toast says it was kept,
     /// once the editor is gone.
     @State private var draftToastPending = false
-    @State private var draftToastShown = false
-    @State private var draftToastDismiss: Task<Void, Never>?
+    /// Home's toast: that kept draft, or another month's jar a star went
+    /// into (#259). One at a time: a new one takes the old one's place.
+    @State private var toast: SaveToast.Message?
+    @State private var toastDismiss: Task<Void, Never>?
 
     /// Where a newly finished memory is filed by default.
     private static let inbox = "Daily Log"
@@ -389,16 +391,7 @@ struct HomeFlow: View {
                 triggerEntry: openTriggerGates.showsDebugEntry ? TriggerDebugEntry(controller: trigger) : nil,
                 arrivingStar: arrivingStar.flatMap(viewModel.memory),
                 arrivingFold: arrivingFold,
-                onStarLanded: {
-                    // Its dress first (a frame or two, once the jar has
-                    // docked), so Home's jar redraws with it and the jar it
-                    // may be opening does not bake the page again.
-                    if let arrivingStar, let arrivingFold, viewModel.memory(arrivingStar) != nil {
-                        StarFace.keep(arrivingFold, for: arrivingStar)
-                    }
-                    arrivingStar = nil
-                    arrivingFold = nil
-                }
+                onStarLanded: starLanded
             )
             .navigationBarHidden(true)
             .navigationDestination(for: MemoryCollection.self) { collection in
@@ -468,7 +461,7 @@ struct HomeFlow: View {
                 .navigationBarHidden(true)
             }
         }
-        .overlay(alignment: .bottom) { draftToast }
+        .overlay(alignment: .bottom) { homeToast }
         // The Appearance setting, applied live (a choice redraws at once).
         .environment(\.theme, Theme(appearance: settings.appearance))
         // Pages the bin let go of at launch take their photos, sounds and
@@ -705,12 +698,16 @@ extension HomeFlow {
     }
 }
 
-/// Home's "Kept as draft" toast (#137), kept out of HomeFlow's body.
+/// Home's toasts, "Kept as draft" (#137) and another month's star jar
+/// (#259), and the star's landing that may show one, kept out of
+/// HomeFlow's body.
 extension HomeFlow {
     /// The export toast's look; taps go through to the screen under it.
-    @ViewBuilder private var draftToast: some View {
-        if draftToastShown {
-            SaveToast(message: .keptAsDraft)
+    /// Each message is a toast of its own, which VoiceOver hears.
+    @ViewBuilder private var homeToast: some View {
+        if let toast {
+            SaveToast(message: toast)
+                .id(toast)
                 .padding(.bottom, 8)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
                 .allowsHitTesting(false)
@@ -722,17 +719,36 @@ extension HomeFlow {
     private func showPendingDraftToast() {
         guard draftToastPending else { return }
         draftToastPending = false
-        showDraftToast()
+        show(.keptAsDraft)
     }
 
-    /// Shows the toast for two seconds.
-    private func showDraftToast() {
-        draftToastDismiss?.cancel()
-        withAnimation(.spring(duration: 0.3)) { draftToastShown = true }
-        draftToastDismiss = Task {
+    /// The star is in: the fold has played (the jar docked back), or a tap
+    /// or leaving cut it short. Its dress first (a frame or two, once the
+    /// jar has docked), so Home's jar redraws with it and the jar it may
+    /// be opening does not bake the page again. A star dated another month
+    /// went into that month's jar, not the header's: the toast names it now,
+    /// the fold over, not as the star fades at the mouth, where the jar on
+    /// its stage stands over the toast's place (#259).
+    private func starLanded() {
+        if let arrivingStar, let memory = viewModel.memory(arrivingStar) {
+            if let arrivingFold { StarFace.keep(arrivingFold, for: arrivingStar) }
+            if let month = StarJar.otherMonth(for: memory.memoryDate, now: .now) {
+                let locale = AppSettings.shared.language.locale
+                show(.savedToMonthJar(StarJar.monthName(of: month, now: .now, locale: locale)))
+            }
+        }
+        arrivingStar = nil
+        arrivingFold = nil
+    }
+
+    /// Shows `message` for two seconds, in place of any toast showing.
+    private func show(_ message: SaveToast.Message) {
+        toastDismiss?.cancel()
+        withAnimation(.spring(duration: 0.3)) { toast = message }
+        toastDismiss = Task {
             try? await Task.sleep(for: .seconds(2))
             guard !Task.isCancelled else { return }
-            withAnimation(.easeIn(duration: 0.2)) { draftToastShown = false }
+            withAnimation(.easeIn(duration: 0.2)) { toast = nil }
         }
     }
 }

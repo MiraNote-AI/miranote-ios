@@ -5916,6 +5916,18 @@
         }
       }
     },
+    "Saved to %@'s star jar" : {
+      "comment" : "Star jar: the save toast, also what VoiceOver hears, when a saved page's star goes into another month's jar than the one Home shows (#259). %@ is the month, \"October\", or with its year when another year's, \"December 2025\".",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已放进%@的星星罐"
+          }
+        }
+      }
+    },
     "Saved to Favorites" : {
       "extractionState" : "manual",
       "localizations" : {

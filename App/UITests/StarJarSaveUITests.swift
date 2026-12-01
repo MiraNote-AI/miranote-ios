@@ -147,6 +147,21 @@ final class StarJarSaveUITests: XCTestCase {
         XCTAssertEqual(jar.value as? String, "1", "and only once")
     }
 
+    /// A new page is dated today: its star lands in the header jar, which
+    /// VoiceOver hears as ever, once, and no toast names a month (#259
+    /// names one only for another month's jar).
+    func testASaveThisMonthNamesNoMonth() {
+        let jar = app.buttons["home.starJar"]
+        XCTAssertTrue(jar.waitForExistence(timeout: 8))
+        saveNewPage()
+        let toast = app.descendants(matching: .any).matching(identifier: "jar.toast").firstMatch
+        XCTAssertFalse(toast.waitForExistence(timeout: 5), "no month is named")
+        assertLandedOnce(jar, within: 3, "the star lands")
+        let announced = homeState["announcements"] as? [String] ?? []
+        XCTAssertEqual(announced.filter { $0.localizedCaseInsensitiveContains("star jar") },
+                       ["Saved to your star jar"], "the landing as ever: \(announced)")
+    }
+
     // MARK: The fold's rules
 
     /// Home's flow as its debug probe reports it.

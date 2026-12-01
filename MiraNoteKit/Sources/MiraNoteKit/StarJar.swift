@@ -84,4 +84,38 @@ public enum StarJar {
     /// still one when it is a draft again, never one that only ever was
     /// (#137).
     private static func isStar(_ memory: Memory) -> Bool { memory.hasBeenSaved }
+
+    /// The jar a star dated `date` goes into when it is not Home's header
+    /// jar -- the month holding `now` -- but its own month's: a Save names
+    /// that month (#259). Nil for a star the header jar shows.
+    public static func otherMonth(for date: Date, now: Date, calendar: Calendar = .current) -> DateInterval? {
+        let header = JarPeriod.month.interval(containing: now, calendar: calendar)
+        guard date < header.start || date >= header.end else { return nil }
+        return JarPeriod.month.interval(containing: date, calendar: calendar)
+    }
+
+    /// A month's jar as a Save names it (#259): "October" in `now`'s
+    /// year, else with its year as the jar screen heads it ("December
+    /// 2025"), each the way `locale` writes it. A locale whose short month
+    /// is in digits names it so, as Home's date and the jar screen write
+    /// months there: Chinese "10 month", not "ten month".
+    public static func monthName(
+        of month: DateInterval,
+        now: Date,
+        locale: Locale,
+        calendar: Calendar = .current
+    ) -> String {
+        guard calendar.isDate(month.start, equalTo: now, toGranularity: .year) else {
+            return JarPeriod.month.label(for: month, locale: locale, calendar: calendar)
+        }
+        let formatter = DateFormatter()
+        formatter.locale = locale
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.setLocalizedDateFormatFromTemplate("MMM")
+        let short = formatter.string(from: month.start)
+        if short.unicodeScalars.contains(where: { $0.properties.numericType == .decimal }) { return short }
+        formatter.setLocalizedDateFormatFromTemplate("MMMM")
+        return formatter.string(from: month.start)
+    }
 }
