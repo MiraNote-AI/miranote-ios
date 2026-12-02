@@ -220,11 +220,11 @@ struct MiraChatView: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        // One label: the cover's words may carry the date
-                        // too (the caption said it again), or may not.
-                        .accessibilityElement(children: .ignore)
+                        // One label, on the button itself: the cover's words
+                        // may carry the date too (the caption said it again),
+                        // or may not. A new element around the button would
+                        // leave the button under it as a second one.
                         .accessibilityLabel(Text(verbatim: hitLabel(hit.memory)))
-                        .accessibilityAddTraits(.isButton)
                         .accessibilityIdentifier("chat.hit.\(hit.memory.title)")
                     }
                 }
