@@ -46,11 +46,15 @@ struct SettingsView: View {
                     AccountCard(account: account)
                         .padding(.horizontal, 19)
                         .settingsCard()
+                        .accessibilityElement(children: .contain)
+                        .accessibilityIdentifier("settings.accountCard")
                     SettingsEyebrow(text: "PLUS", size: 12, tracking: 1.5)
                         .padding(.top, 21)
                     PlusCard(plus: plus)
                         .padding(.horizontal, 19)
                         .settingsCard()
+                        .accessibilityElement(children: .contain)
+                        .accessibilityIdentifier("settings.plusCard")
                 }
 
                 SettingsEyebrow(text: "AI & PRIVACY", size: 12, tracking: 1.5)
@@ -156,6 +160,8 @@ private struct AccountCard: View {
                 note("Only Mira's AI needs an account. Everything else works without one.")
             }
         }
+        // As wide as the other cards, whatever its rows' widths.
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, 8)
         .padding(.bottom, 14)
         // On the card, not the signed-in branch: the sheet stays up to say
@@ -210,6 +216,8 @@ private struct PlusCard: View {
                     .accessibilityIdentifier("settings.restoreMessage")
             }
         }
+        // As wide as the other cards, whatever its rows' widths.
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, 8)
         .padding(.bottom, 14)
         .task { await plus.refreshEntitlement() }

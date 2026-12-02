@@ -24,7 +24,7 @@ final class StarJarUITests: XCTestCase { // swiftlint:disable:this type_body_len
     private func openJar() {
         let entry = app.buttons["home.starJar"]
         XCTAssertTrue(entry.waitForExistence(timeout: 8))
-        XCTAssertEqual(entry.label, "Star jar")
+        XCTAssertTrue(entry.label.hasPrefix("Star jar, "), "the jar says its stars: \(entry.label)")
         entry.tap()
         XCTAssertTrue(app.staticTexts["Star jar"].waitForExistence(timeout: 5))
     }
@@ -374,7 +374,8 @@ final class StarJarUITests: XCTestCase { // swiftlint:disable:this type_body_len
         XCTAssertEqual(jar.value as? String, "0", "the page folds first: the star is not in yet")
         let landed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"), object: jar)
         XCTAssertEqual(XCTWaiter().wait(for: [landed], timeout: 6), .completed, "the star lands once")
-        XCTAssertEqual(jar.label, "Star jar", "the landing leaves the jar's name alone")
+        let stars = state(of: "home")["headerStars"] as? Int ?? -1
+        XCTAssertEqual(jar.label, "Star jar, \(stars) stars", "the jar's name says its stars, never the landings")
         sleep(2)
         XCTAssertEqual(jar.value as? String, "1", "and only once")
     }

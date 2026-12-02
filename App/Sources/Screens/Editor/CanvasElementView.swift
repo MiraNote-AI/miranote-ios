@@ -20,6 +20,7 @@ struct CanvasElementView: View {
             textView(block)
         case .image(let ref):
             imageView(ref)
+                .accessibilityLabel(Text("Photo"))
                 .accessibilityIdentifier("element.image")
         case .sticker(let sticker):
             stickerView(sticker)
