@@ -82,6 +82,7 @@ extension CanvasScene {
             RewriteRow(
                 selected: rewrite.map(\.session.selected) ?? .original,
                 pending: rewrite?.session.pending,
+                scoped: rewrite?.scope != nil,
                 enabled: rewriteAsk == nil
                     && !(block?.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true),
                 onSelect: pickRewrite
@@ -112,7 +113,8 @@ extension CanvasScene {
             }
             return
         case .ai:
-            if textRow != .ai { startRewrite() }
+            // On the words selected now, if any (#238).
+            if textRow != .ai { startRewrite(scope: currentWordSelection().scope) }
         case .font, .size, .color, .background:
             break
         }

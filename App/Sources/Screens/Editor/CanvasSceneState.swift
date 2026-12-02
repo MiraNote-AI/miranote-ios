@@ -63,6 +63,50 @@ struct PhotoSession {
 struct RewriteState {
     var session: TextRewriteSession
     let original: CanvasItem
+    /// The selected words the session acts on (#238); nil for the whole
+    /// block. Every cached version is still a whole block, so the session
+    /// is the same as for the whole block.
+    var scope: TextSelectionScope?
+    /// Where each version's new words sit in its block, to select them.
+    var newWords: [TextRewriteSession.Choice: NSRange] = [:]
+    /// Where the new words of the rewrite Go asked for sit.
+    var requestedWords: NSRange?
+
+    init(session: TextRewriteSession, original: CanvasItem, scope: TextSelectionScope? = nil) {
+        self.session = session
+        self.original = original
+        self.scope = scope
+    }
+
+    /// The words to select in the version shown: the original words for
+    /// Original, the new words for the others; nil without a scope.
+    var shownWords: NSRange? {
+        guard let scope else { return nil }
+        switch session.selected {
+        case .original: return scope.range
+        case .some(let choice): return newWords[choice]
+        case .none: return requestedWords
+        }
+    }
+
+    /// A chip's version or Go's rewrite is on the page, not Original.
+    var showsAVersion: Bool { session.selected != .original }
+
+    /// Typing or dictation took over: the whole block from here.
+    mutating func endScope() {
+        scope = nil
+        newWords = [:]
+        requestedWords = nil
+    }
+}
+
+/// The words a committed version of selected words replaced (#238): one
+/// header Undo restores the block, and these words are selected again.
+struct RestoredSelection {
+    let itemID: CanvasItem.ID
+    /// The block as it was before the version.
+    let text: String
+    let range: NSRange
 }
 
 /// The custom color sheet, open for the block's text color (screen 14) or

@@ -213,12 +213,16 @@ struct AskingTextTransform: TextTransformService {
     let base: TextTransformService
     let consent: AIConsent
 
-    func transform(_ text: String, mode: TextTransformMode) async throws -> String {
-        try await consent.send { try await base.transform(text, mode: mode) }
+    func transform(_ text: String, mode: TextTransformMode, around: TextSurroundings?) async throws -> String {
+        try await consent.send { try await base.transform(text, mode: mode, around: around) }
     }
 
-    func rewrite(_ text: String, instruction: String) async throws -> String {
-        try await consent.send { try await base.rewrite(text, instruction: instruction) }
+    func rewrite(_ text: String, instruction: String, around: TextSurroundings?) async throws -> String {
+        try await consent.send { try await base.rewrite(text, instruction: instruction, around: around) }
+    }
+
+    func expand(inserting insert: ExpandInsert) async throws -> String {
+        try await consent.send { try await base.expand(inserting: insert) }
     }
 }
 

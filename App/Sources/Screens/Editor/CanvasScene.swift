@@ -42,6 +42,11 @@ struct CanvasScene: View {
     /// The last tool-slot level change went deeper: its row rises (D7A).
     @State var slotDeeper = true
     @State var rewrite: RewriteState?
+    /// The words selected in the block when the caret moved to the chat
+    /// box (#238).
+    @State var writingSnapshot = WritingSelectionSnapshot()
+    /// The words a kept version of selected words replaced, for Undo.
+    @State var restoredSelection: RestoredSelection?
     /// The words typed in the chat box while writing (F6B).
     @State var writingAsk = ""
     /// Mira rewriting the block as the chat box asked.
@@ -358,6 +363,14 @@ struct CanvasScene: View {
                 .onReceive(NotificationCenter.default.publisher(for: UITextView.textDidChangeNotification)) { _ in
                     // An input method composing takes Esc back for itself.
                     if editor.editingTextItemID != nil { WritingEscape.follow() }
+                }
+                // The block's selection as the caret leaves it for the chat
+                // box, and its live one again when it comes back (#238).
+                .onReceive(NotificationCenter.default.publisher(for: UITextView.textDidEndEditingNotification)) {
+                    if editor.editingTextItemID != nil { writingSnapshot.fieldEnded($0.object) }
+                }
+                .onReceive(NotificationCenter.default.publisher(for: UITextView.textDidBeginEditingNotification)) {
+                    writingSnapshot.fieldBegan($0.object)
                 }
                 .onReceive(NotificationCenter.default.publisher(for: WritingEscape.pressed)) { _ in
                     if editor.editingTextItemID != nil, colorRequest == nil { endTextEditing() }
@@ -1680,6 +1693,11 @@ extension CanvasScene {
             "photoEditing": editingImageItem?.uuidString ?? "",
             "photoEditors": photoEditors.debugList,
             "undoDepth": editor.undoDepth,
+            // The block's selection, its words' centers on screen, and the
+            // last line VoiceOver heard (#238).
+            "writingSelection": WrittenSelection.debugRange,
+            "writingWords": WrittenSelection.debugWordCenters,
+            "lastAnnouncement": UITestAnnouncement.last,
             "selected": editor.selectedItemID?.uuidString ?? "",
             "importing": importingPicks,
             "photoDragging": photoDrag.drag != nil,

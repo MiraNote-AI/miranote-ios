@@ -240,6 +240,9 @@ struct WritingChatBox: View {
     /// Why Go waits, for VoiceOver (the Mira chat: a take still being
     /// written down).
     var goNote: String?
+    /// What Go acts on, for VoiceOver, when it is not the whole block
+    /// (#238: words selected in the block).
+    var hint: String?
     var onGo: () -> Void
     var onPress: () -> Void
     var onRelease: () -> Void
@@ -309,6 +312,7 @@ struct WritingChatBox: View {
                     }
                     .environment(\.colorScheme, .dark)
                     .accessibilityLabel(Text(copy: names.prompt))
+                    .accessibilityHint(hint.map { Text($0) } ?? Text(""))
                     .accessibilityIdentifier(names.field)
             }
             if hasWords, !listening, !pressing {
@@ -601,6 +605,8 @@ struct RewriteRow: View {
     /// nil while the rewrite asked for in the chat box is shown (H3A).
     let selected: TextRewriteSession.Choice?
     let pending: TextRewriteSession.Choice?
+    /// The session acts on words selected in the block (#238).
+    var scoped = false
     let enabled: Bool
     let onSelect: (TextRewriteSession.Choice) -> Void
 
@@ -634,6 +640,7 @@ struct RewriteRow: View {
                 .buttonStyle(.plain)
                 .disabled(!enabled)
                 .accessibilityAddTraits(on ? .isSelected : [])
+                .accessibilityHint(hint(choice).map { Text($0) } ?? Text(""))
                 .accessibilityIdentifier("style.ai.\(choice.rawValue)")
             }
         }
@@ -645,6 +652,19 @@ struct RewriteRow: View {
                 .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Tokens.barRim, lineWidth: 0.66))
         )
         .opacity(enabled ? 1 : 0.6)
+    }
+
+    /// What a chip acts on: the selected words or the whole block (#238).
+    private func hint(_ choice: TextRewriteSession.Choice) -> String? {
+        switch choice {
+        case .original: return nil
+        case .clean:
+            return scoped ? String(appCopy: "Cleans up only the selected words.")
+                : String(appCopy: "Cleans up the whole block.")
+        case .expand:
+            return scoped ? String(appCopy: "Adds a sentence or two after the selected words.")
+                : String(appCopy: "Adds a closing line at the end of the block.")
+        }
     }
 
     private func title(_ choice: TextRewriteSession.Choice) -> String {
