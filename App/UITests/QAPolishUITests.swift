@@ -152,19 +152,26 @@ final class QAPolishUITests: XCTestCase {
         XCTAssertTrue(retry.waitForNonExistence(timeout: 3), "the top of its area sends the message again")
     }
 
+    /// The mock takes 4 s, so the failed turn is seen to go while the
+    /// message goes out again: counting the turns afterwards alone would
+    /// also pass if Try again sent nothing.
     func testAFailedReplySaysOfflineAndOffersRetry() {
+        app.terminate()
+        app.launchArguments = ["-UITEST", "-CHAT_DELAY", "4000"]
+        app.launch()
         app.askFromHome("this should fail")
-        let offline = app.staticTexts["You're offline. Check your connection and try again."]
-        XCTAssertTrue(offline.waitForExistence(timeout: 8), "the reply says the phone is offline")
+        let line = "You're offline. Check your connection and try again."
+        let offline = app.staticTexts[line]
+        XCTAssertTrue(offline.waitForExistence(timeout: 12), "the reply says the phone is offline")
         let retry = app.buttons["chat.retry"]
         XCTAssertTrue(retry.exists, "a failed reply offers Try again")
         retry.tap()
-        Thread.sleep(forTimeInterval: 1)
+        XCTAssertTrue(offline.waitForNonExistence(timeout: 3), "the failed reply goes while the message is resent")
+        XCTAssertFalse(retry.exists, "no Try again while it is on its way")
         // The mock fails again: the same message went out once more, in the
         // failed one's place, not as a second copy.
-        XCTAssertTrue(retry.waitForExistence(timeout: 8))
-        let said = NSPredicate(format: "label == %@", "You're offline. Check your connection and try again.")
-        XCTAssertEqual(app.staticTexts.matching(said).count, 1, "one failure reply")
+        XCTAssertTrue(retry.waitForExistence(timeout: 12), "the mock fails again")
+        XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label == %@", line)).count, 1, "one failure reply")
         XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label == %@", "this should fail")).count, 1,
                        "one copy of the message")
     }
