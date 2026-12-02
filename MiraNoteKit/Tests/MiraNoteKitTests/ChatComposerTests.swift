@@ -170,7 +170,7 @@ final class ChatComposerTests: XCTestCase {
 
     func testTranscriptFillsAnEmptyDraft() {
         let viewModel = makeViewModel()
-        XCTAssertTrue(viewModel.insertTranscript("  a quiet morning  "))
+        XCTAssertNotNil(viewModel.insertTranscript("  a quiet morning  "))
         XCTAssertEqual(viewModel.draft, "a quiet morning")
     }
 
@@ -184,11 +184,36 @@ final class ChatComposerTests: XCTestCase {
     func testAnEmptyTranscriptChangesNothing() {
         let viewModel = makeViewModel()
         viewModel.draft = "keep me"
-        XCTAssertFalse(viewModel.insertTranscript("   "))
+        XCTAssertNil(viewModel.insertTranscript("   "))
         XCTAssertEqual(viewModel.draft, "keep me")
     }
 
-    func testHoldThenReleaseFillsTheFieldAndSendsNothing() async {
+    func testTranscriptLandsAtTheCaret() {
+        let viewModel = makeViewModel()
+        viewModel.draft = "Lunch by the lake"
+        let caret = viewModel.insertTranscript("with Sam", at: 5)
+        XCTAssertEqual(viewModel.draft, "Lunch with Sam by the lake")
+        XCTAssertEqual(caret, 14, "the caret sits just after the spoken words")
+    }
+
+    func testSendWaitsForATakeBeingWrittenDown() async {
+        let transcriber = GatedTranscription()
+        let viewModel = makeViewModel(transcription: transcriber)
+        viewModel.draft = "Typed first"
+        viewModel.startVoice()
+        let finishing = Task { await viewModel.finishVoice() }
+        let writing = await eventually { viewModel.voice == .transcribing }
+        XCTAssertTrue(writing)
+        XCTAssertFalse(viewModel.canSend, "Send would go without the spoken words")
+        await viewModel.sendDraft()
+        XCTAssertTrue(viewModel.messages.isEmpty, "Return sent while the words were on their way")
+        transcriber.calls.releaseNext(.success("and spoken after"))
+        await finishing.value
+        XCTAssertEqual(viewModel.draft, "Typed first and spoken after")
+        XCTAssertTrue(viewModel.canSend)
+    }
+
+    func testTapThenFinishFillsTheFieldAndSendsNothing() async {
         let chat = MessageCapturingChat()
         let viewModel = makeViewModel(chat: chat, transcription: FixedTranscription(text: "noodles by the bridge"))
 
