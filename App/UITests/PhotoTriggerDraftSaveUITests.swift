@@ -75,6 +75,76 @@ extension PhotoTriggerUITests {
         XCTAssertNotEqual(cover.value as? String, "Draft", "Save files a saved page")
     }
 
+    /// QA 2026-12-01: a push already kept opens the page it made, not its
+    /// story with Keep again, which made a second page.
+    func testAKeptPushOpensThePageItMade() {
+        openDraft()
+        app.buttons["Save"].tap()
+        XCTAssertTrue(app.buttons["Start a memory"].waitForExistence(timeout: 6))
+        waitForLedger(made: true)
+        openLatestPush()
+        XCTAssertTrue(app.buttons["reading.back"].waitForExistence(timeout: 10), "the page opens")
+        XCTAssertFalse(photo(1, of: 8).exists, "not the story again")
+        app.buttons["reading.back"].tap()
+        let log = app.buttons["collection.Daily Log"]
+        XCTAssertTrue(log.waitForExistence(timeout: 6))
+        log.tap()
+        let pages = app.buttons.matching(identifier: "note.\(groupADate)")
+        XCTAssertTrue(pages.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(pages.count, 1, "one page for the push")
+    }
+
+    /// Its page deleted, a kept push plays its story again; kept again, it
+    /// remembers the new page and opens that one next time, not the story
+    /// with Keep again (a third page).
+    func testAPushKeptAgainOpensItsNewPage() {
+        openDraft()
+        app.buttons["Save"].tap()
+        XCTAssertTrue(app.buttons["Start a memory"].waitForExistence(timeout: 6))
+        waitForLedger(made: true)
+        let firstPage = ledgerText
+        let log = app.buttons["collection.Daily Log"]
+        XCTAssertTrue(log.waitForExistence(timeout: 6))
+        log.tap()
+        let page = app.buttons["note.\(groupADate)"]
+        XCTAssertTrue(page.waitForExistence(timeout: 5))
+        page.press(forDuration: 0.9)
+        XCTAssertTrue(app.buttons["Delete"].waitForExistence(timeout: 5))
+        app.buttons["Delete"].tap()
+        XCTAssertTrue(page.waitForNonExistence(timeout: 5), "the page is in the bin")
+        openLatestPush()
+        skipToEnding(photos: 8).tap()
+        XCTAssertTrue(app.buttons["Save"].waitForExistence(timeout: 10), "kept again from its story")
+        app.buttons["Save"].tap()
+        // The new page reaches the ledger a moment after Save (the probe
+        // shows its id); what the push then opens is the test.
+        let probe = app.descendants(matching: .any)["debug.triggerLedger"].firstMatch
+        XCTAssertTrue(probe.waitForExistence(timeout: 8))
+        let remembered = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label != %@", firstPage),
+                                                   object: probe)
+        _ = XCTWaiter().wait(for: [remembered], timeout: 8)
+        openLatestPush()
+        XCTAssertTrue(app.buttons["reading.back"].waitForExistence(timeout: 10), "the new page opens")
+        XCTAssertFalse(photo(1, of: 8).exists, "not the story again")
+        app.buttons["reading.back"].tap()
+        XCTAssertTrue(log.waitForExistence(timeout: 6))
+        log.tap()
+        let pages = app.buttons.matching(identifier: "note.\(groupADate)")
+        XCTAssertTrue(pages.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(pages.count, 1, "one page on the shelf for the push")
+    }
+
+    /// Its photos gone from the library (too few left for a story), a kept
+    /// push still opens its page: the page holds copies of its own.
+    func testAKeptPushOpensItsPageWithItsPhotosGone() {
+        openDraft()
+        app.buttons["Save"].tap()
+        XCTAssertTrue(app.buttons["Start a memory"].waitForExistence(timeout: 6))
+        waitForLedger(made: true)
+        openLatestPush(["-TRIGGER-MISSING", "8"])
+        XCTAssertTrue(app.buttons["reading.back"].waitForExistence(timeout: 10), "the page opens")
+    }
+
     /// R4: an edited draft is autosaved when the app leaves, so a kill
     /// in the background keeps it: back on Home after the relaunch, filed,
     /// and the ledger says a page was made.

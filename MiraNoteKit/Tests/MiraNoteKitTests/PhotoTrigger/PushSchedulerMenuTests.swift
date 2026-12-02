@@ -259,7 +259,7 @@ final class PushSchedulerMenuTests: PushSchedulerTestCase {
         clock.now = tonight.scheduledFor.addingTimeInterval(120)
         await scheduler.markOpened(tonight.pushId)
         await scheduler.markStoryFinished(tonight.pushId)
-        await scheduler.markMadePage(tonight.pushId)
+        await scheduler.markMadePage(tonight.pushId, pageId: UUID())
         let second = try XCTUnwrap(active.first)
         clock.now = second.scheduledFor.addingTimeInterval(LedgerReconciler.openWindow + 60)
         notifier.pendingIds = []
@@ -304,5 +304,48 @@ private actor TurnOffGate {
         done = true
         waiting.forEach { $0.resume() }
         waiting = []
+    }
+}
+
+extension PushSchedulerMenuTests {
+    /// A kept push remembers the page it made. Autosave and Save of the
+    /// same draft mark the same page; a page kept again from the push (its
+    /// first page deleted, so the story played again) takes the first
+    /// one's place, so the push opens the page that is on the shelf. When
+    /// a page was first made stays as it was.
+    func testAKeptPushRemembersTheLatestPageItMade() async throws {
+        let scheduler = makeScheduler()
+        await scheduler.appBecameActive()
+        let tonight = try XCTUnwrap(active.first)
+        let first = UUID(), again = UUID()
+        let before = await scheduler.madePage(of: tonight.pushId)
+        XCTAssertNil(before)
+        await scheduler.markMadePage(tonight.pushId, pageId: first)
+        await scheduler.markMadePage(tonight.pushId, pageId: first)
+        let made = await scheduler.madePage(of: tonight.pushId)
+        XCTAssertEqual(made, first)
+        let madeAt = ledger.load().first { $0.pushId == tonight.pushId }?.madePageAt
+        XCTAssertNotNil(madeAt)
+        clock.now = clock.now.addingTimeInterval(3600)
+        await scheduler.markMadePage(tonight.pushId, pageId: again)
+        let remade = await scheduler.madePage(of: tonight.pushId)
+        XCTAssertEqual(remade, again, "the page kept again is the one the push opens")
+        XCTAssertEqual(ledger.load().first { $0.pushId == tonight.pushId }?.madePageAt, madeAt,
+                       "when a page was first made stays")
+    }
+
+    /// A ledger written before pages were remembered still reads, with no
+    /// page for its pushes.
+    func testALedgerRowWithoutAPageStillDecodes() async throws {
+        let scheduler = makeScheduler()
+        await scheduler.appBecameActive()
+        let tonight = try XCTUnwrap(active.first)
+        await scheduler.markMadePage(tonight.pushId, pageId: UUID())
+        let entry = try XCTUnwrap(ledger.load().first { $0.pushId == tonight.pushId })
+        var row = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(entry)) as? [String: Any])
+        XCTAssertNotNil(row.removeValue(forKey: "madePageId"))
+        let old = try JSONDecoder().decode(LedgerEntry.self, from: JSONSerialization.data(withJSONObject: row))
+        XCTAssertNil(old.madePageId)
+        XCTAssertNotNil(old.madePageAt)
     }
 }
