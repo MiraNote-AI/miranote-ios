@@ -266,9 +266,9 @@ struct MiraBar: View {
     /// The tap opens the selected block's writing, the caret in its chat
     /// box (F6B), not the chat: VoiceOver's hint says which.
     var refinesInPlace = false
-    /// A take let go of in the chat is still being written down: Go waits
-    /// for its words, which join the draft when they land, and VoiceOver
-    /// hears this as Go's value.
+    /// A take let go of in the chat is still being written down: Go waits,
+    /// dimmed, for its words, which join the draft when they land, and
+    /// VoiceOver hears this as Go's value.
     var goNote: String?
     var onTap: () -> Void
 

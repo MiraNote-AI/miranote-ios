@@ -9,8 +9,8 @@ struct ComposerCapsule<Leading: View>: View {
     let actionID: String
     let canAct: Bool
     var actionWidth: CGFloat = 52
-    /// Why the pill waits, for VoiceOver (the canvas's Go: a take from the
-    /// Mira chat still being written down).
+    /// Why the pill waits (the canvas's Go: a take from the Mira chat still
+    /// being written down): VoiceOver hears it, and the pill dims meanwhile.
     var actionNote: String?
     let onAct: () -> Void
     @ViewBuilder var leading: () -> Leading
@@ -33,6 +33,11 @@ struct ComposerCapsule<Leading: View>: View {
             // disabled with nothing to send, but is not greyed out.
             .buttonStyle(ComposerActionStyle())
             .disabled(!canAct)
+            // A pill waiting on its words dims as the chat's Go does: they
+            // are typed, so a full-ink pill that does nothing on a tap
+            // would look broken. The empty pill keeps its ink -- the empty
+            // composer already says there is nothing to send.
+            .opacity(actionNote == nil ? 1 : 0.6)
             .accessibilityValue(actionNote ?? "")
             .accessibilityIdentifier(actionID)
         }
