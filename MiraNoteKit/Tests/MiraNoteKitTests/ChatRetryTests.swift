@@ -1,0 +1,140 @@
+import XCTest
+@testable import MiraNoteKit
+
+/// Try again under a failed Home chat reply (#267, QA 10) beyond the one
+/// retry `ChatSendGuardTests` covers: a retry that fails again, a new
+/// message in between, a second tap while the first retry is out, and
+/// photos whose files iOS has purged from tmp.
+@MainActor
+final class ChatRetryTests: XCTestCase {
+    private var imageDirectory: URL!
+
+    override func setUp() {
+        super.setUp()
+        imageDirectory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ChatRetryTests-\(UUID().uuidString)", isDirectory: true)
+    }
+
+    override func tearDown() {
+        try? FileManager.default.removeItem(at: imageDirectory)
+        super.tearDown()
+    }
+
+    private func makeViewModel(_ chat: TurnScript) -> ChatViewModel {
+        ChatViewModel(
+            service: chat, studio: MockImageStudioService(), transcription: MockVoiceTranscriptionService(),
+            makeRecorder: { MockAudioRecorder() }, imageStore: ImageFileStore(directory: imageDirectory),
+            describeTimeout: .milliseconds(300)
+        )
+    }
+
+    private var offline: String { BackendError.offline.errorDescription ?? "" }
+
+    func testARetryThatFailsAgainLeavesOneTurnWithTryAgain() async {
+        let chat = TurnScript([.offline, .offline])
+        let viewModel = makeViewModel(chat)
+        await viewModel.send("noodle shop")
+        await viewModel.retry()
+        let sent = await chat.sent
+        XCTAssertEqual(sent, ["noodle shop", "noodle shop"])
+        XCTAssertEqual(viewModel.messages.map(\.text), ["noodle shop", offline])
+        XCTAssertEqual(viewModel.failedTurn?.reply, viewModel.messages.last?.id, "Try again under the new failure")
+    }
+
+    /// A message sent after the failure takes Try again away; a later
+    /// failure offers it for that message only, in its own place.
+    func testOnlyTheLatestFailureIsRetriedInItsPlace() async {
+        let chat = TurnScript([.answer, .offline, .offline, .answer])
+        let viewModel = makeViewModel(chat)
+        await viewModel.send("hello")
+        await viewModel.send("first")
+        await viewModel.send("second")
+        await viewModel.retry()
+        let sent = await chat.sent
+        XCTAssertEqual(sent, ["hello", "first", "second", "second"])
+        XCTAssertEqual(viewModel.messages.map(\.text), ["hello", "ok", "first", offline, "second", "ok"])
+        let sessions = await chat.sessions
+        XCTAssertEqual(sessions.last, "s", "the retry goes out in the conversation's session")
+        XCTAssertNil(viewModel.failedTurn)
+    }
+
+    /// Try again is gone as soon as a new message goes out: a tap that
+    /// lands while that message is answered sends nothing.
+    func testANewMessageOnItsWayTakesTryAgainAway() async {
+        let chat = TurnScript([.offline, .slowAnswer])
+        let viewModel = makeViewModel(chat)
+        await viewModel.send("first")
+        let next = Task { await viewModel.send("second") }
+        try? await Task.sleep(for: .milliseconds(50))
+        XCTAssertTrue(viewModel.isResponding)
+        XCTAssertNil(viewModel.failedTurn)
+        await viewModel.retry()
+        await next.value
+        let sent = await chat.sent
+        XCTAssertEqual(sent, ["first", "second"])
+        XCTAssertEqual(viewModel.messages.map(\.text), ["first", offline, "second", "ok"])
+    }
+
+    /// A second tap while the retry is out sends nothing more.
+    func testASecondTapWhileTheRetryIsOutIsHeld() async {
+        let chat = TurnScript([.offline, .slowAnswer])
+        let viewModel = makeViewModel(chat)
+        await viewModel.send("first")
+        let retry = Task { await viewModel.retry() }
+        try? await Task.sleep(for: .milliseconds(50))
+        XCTAssertTrue(viewModel.isResponding)
+        await viewModel.retry()
+        await retry.value
+        let sent = await chat.sent
+        XCTAssertEqual(sent, ["first", "first"])
+        XCTAssertEqual(viewModel.messages.map(\.text), ["first", "ok"])
+    }
+
+    /// The photos go out again from memory: iOS may have purged the failed
+    /// message's copy from tmp in the meantime.
+    func testARetrySendsThePhotosAfterTheirFilesWerePurged() async throws {
+        let chat = TurnScript([.offline, .answer])
+        let viewModel = makeViewModel(chat)
+        await viewModel.send("look", images: [MockImageStudioService.tinyPNG])
+        let store = ImageFileStore(directory: imageDirectory)
+        store.delete(fileName: try XCTUnwrap(viewModel.messages.first?.imageFileNames.first))
+        await viewModel.retry()
+        let resent = try XCTUnwrap(viewModel.messages.first?.imageFileNames.first)
+        XCTAssertTrue(store.exists(fileName: resent), "the photo is saved again with the resent message")
+        let sent = await chat.sent
+        XCTAssertEqual(sent.count, 2)
+        XCTAssertTrue(sent.last?.hasPrefix("(photo) ") == true, "the photo went out again: \(sent)")
+        XCTAssertEqual(viewModel.messages.map(\.text), ["look", "ok"])
+    }
+}
+
+/// Answers each reply as scripted, in order; then answers.
+private actor TurnScript: ChatService {
+    enum Turn { case offline, answer, slowAnswer }
+
+    private var turns: [Turn]
+    private(set) var sent: [String] = []
+    private(set) var sessions: [String?] = []
+
+    init(_ turns: [Turn]) {
+        self.turns = turns
+    }
+
+    func reply(
+        to message: String, sessionID: String?,
+        notes: [ChatNote], page: PageContext?
+    ) async throws -> ChatReply {
+        sent.append(message)
+        sessions.append(sessionID)
+        let turn = turns.isEmpty ? .answer : turns.removeFirst()
+        switch turn {
+        case .offline:
+            throw BackendError.offline
+        case .slowAnswer:
+            try? await Task.sleep(for: .milliseconds(300))
+            return ChatReply(text: "ok", sessionID: "s")
+        case .answer:
+            return ChatReply(text: "ok", sessionID: "s")
+        }
+    }
+}
