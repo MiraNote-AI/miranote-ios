@@ -99,11 +99,14 @@ extension PushScheduler {
         stamp(pushId) { $0.storyFinishedAt = $0.storyFinishedAt ?? $1 }
     }
 
-    /// The first page made from the push is the one it keeps.
+    /// The page the push opens is the latest made from it: autosave and
+    /// Save of the same draft mark the same page, and a page kept again
+    /// (the first deleted, the story played again) takes the first one's
+    /// place. `madePageAt` keeps the first time.
     public func markMadePage(_ pushId: String, pageId: UUID) {
         stamp(pushId) { entry, now in
             entry.madePageAt = entry.madePageAt ?? now
-            entry.madePageId = entry.madePageId ?? pageId
+            entry.madePageId = pageId
         }
     }
 
