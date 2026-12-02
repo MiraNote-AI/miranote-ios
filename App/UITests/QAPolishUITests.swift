@@ -40,6 +40,32 @@ final class QAPolishUITests: XCTestCase {
         XCTAssertEqual(card.frame.width, width, accuracy: 1, "the PLUS card is \(card.frame.width) pt wide")
     }
 
+    /// The ACCOUNT card above it too, signed in and signed out, and at the
+    /// largest text size: it was as wide as its longest wrapped note line.
+    func testTheAccountCardSpansTheWidth() {
+        let width = app.windows.firstMatch.frame.width - 2 * 24
+        let card = app.descendants(matching: .any)["settings.accountCard"]
+        for state in ["signed in", "signed out"] {
+            if state == "signed out" {
+                app.terminate()
+                app.launchArguments = ["-UITEST", "-SIGN-IN-ASK"]
+                app.launch()
+            }
+            XCTAssertTrue(app.buttons["home.settings"].waitForExistence(timeout: 8))
+            app.buttons["home.settings"].tap()
+            XCTAssertTrue(card.waitForExistence(timeout: 5))
+            XCTAssertEqual(card.frame.width, width, accuracy: 1,
+                           "\(state): the ACCOUNT card is \(card.frame.width) pt wide")
+        }
+        // 125%, the largest step: a tap just past the rail's end.
+        let slider = app.otherElements["settings.textSize"]
+        let rail = slider.frame
+        app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: rail.maxX - 37 + 4, dy: rail.maxY - 36)).tap()
+        XCTAssertEqual(slider.value as? String, "125 percent")
+        XCTAssertEqual(card.frame.width, width, accuracy: 1, "at 125%: the ACCOUNT card is \(card.frame.width) pt wide")
+    }
+
     // MARK: QA 12
 
     func testQuickStartHitAreasDoNotOverlap() {
