@@ -199,6 +199,9 @@ public final class ChatViewModel {
     public func retry() async {
         guard let failedTurn, !isResponding,
               let reply = messages.firstIndex(where: { $0.id == failedTurn.reply }), reply > 0 else { return }
+        // A hint from the failed try (a photo Mira could not look at) goes,
+        // as typing would clear it: the photos are looked at again.
+        hint = nil
         // Its photos go out again, saved anew with the new message.
         for fileName in messages[reply - 1].imageFileNames { imageStore.delete(fileName: fileName) }
         messages.removeSubrange((reply - 1)...reply)

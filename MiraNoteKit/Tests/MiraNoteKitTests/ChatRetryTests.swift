@@ -106,6 +106,39 @@ final class ChatRetryTests: XCTestCase {
         XCTAssertTrue(sent.last?.hasPrefix("(photo) ") == true, "the photo went out again: \(sent)")
         XCTAssertEqual(viewModel.messages.map(\.text), ["look", "ok"])
     }
+
+    /// Offline, the photo could not be looked at either, so the composer
+    /// says Mira answered from the words alone. A retry that gets the
+    /// photo seen must not leave that line up; typing would have cleared it.
+    func testARetryClearsTheFailedTurnsPhotoHint() async {
+        let viewModel = ChatViewModel(
+            service: TurnScript([.offline, .answer]), studio: BlindOnceStudio(),
+            transcription: MockVoiceTranscriptionService(), makeRecorder: { MockAudioRecorder() },
+            imageStore: ImageFileStore(directory: imageDirectory), describeTimeout: .milliseconds(300)
+        )
+        await viewModel.send("look", images: [MockImageStudioService.tinyPNG])
+        XCTAssertEqual(viewModel.hint, .photoUnseen)
+        await viewModel.retry()
+        XCTAssertNil(viewModel.hint, "the photo was seen this time: \(String(describing: viewModel.hint?.text))")
+    }
+}
+
+/// Cannot look at the first photo (as when offline), then sees.
+private final class BlindOnceStudio: ImageStudioService, @unchecked Sendable {
+    private let lock = NSLock()
+    private var looked = 0
+    private let mock = MockImageStudioService()
+
+    func describe(image: Data) async throws -> String {
+        let first = lock.withLock { looked += 1; return looked == 1 }
+        if first { throw BackendError.offline }
+        return try await mock.describe(image: image)
+    }
+
+    func generate(kind: GeneratedImageKind, prompt: String) async throws -> [Data] { [] }
+    func cutout(image: Data, target: String?) async throws -> Data { image }
+    func stylize(image: Data, instruction: String) async throws -> Data { image }
+    func outline(image: Data) async throws -> Data { image }
 }
 
 /// Answers each reply as scripted, in order; then answers.
