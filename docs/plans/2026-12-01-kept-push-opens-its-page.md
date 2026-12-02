@@ -14,16 +14,20 @@ Reading, instead of its story offering Keep again (a second page).
 2. With the fix the push opens the page's Reading view and Daily Log
    holds one page for it (PhotoTriggerUITests
    testAKeptPushOpensThePageItMade).
-3. The ledger keeps the first page id made from a push
-   (PushSchedulerMenuTests testAKeptPushKeepsTheFirstPageItMade).
+3. The ledger keeps the latest page id made from a push
+   (PushSchedulerMenuTests testAKeptPushRemembersTheLatestPageItMade;
+   review fix, it replaced testAKeptPushKeepsTheFirstPageItMade).
 4. Existing trigger tests still pass (PhotoTrigger* UI classes, Kit
    `swift test`, MiraNoteTests).
 
 ## Decisions
 
 - The ledger entry records `madePageId` beside `madePageAt` (optional,
-  so older ledgers decode). `markMadePage` takes the page id; the first
-  one is kept, as autosave and Save of the same draft both mark it.
+  so older ledgers decode). `markMadePage` takes the page id; the latest
+  one is kept (review fix): autosave and Save of the same draft mark the
+  same page, and a page kept again after the first was deleted replaces
+  it. A push that made a page opens it even when too few of its photos
+  are left for a story (review fix).
 - `HomeFlow.openPendingPush` asks the ledger; if that page is still on
   the shelf it pushes Reading and clears the pending push. A page since
   deleted lets the story play again, as before.
