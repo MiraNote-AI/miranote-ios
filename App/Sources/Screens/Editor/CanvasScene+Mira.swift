@@ -94,6 +94,13 @@ extension CanvasScene {
         return miraNotice
     }
 
+    /// Why the composer's Go waits, the chat closed on a take still being
+    /// written down: its words join the draft when they land, so a send
+    /// before then would leave them behind as a stale draft (#261).
+    var miraGoNote: String? {
+        miraTakesOut > 0 ? String(appCopy: "Writing it down...") : nil
+    }
+
     /// The composer at rest, tapped. With one text block selected (21) it
     /// reads "Ask Mira to refine...", the writing chat box's words, and does
     /// what they say: the block's writing opens again, as a tap on the block

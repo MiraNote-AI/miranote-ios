@@ -9,6 +9,9 @@ struct ComposerCapsule<Leading: View>: View {
     let actionID: String
     let canAct: Bool
     var actionWidth: CGFloat = 52
+    /// Why the pill waits, for VoiceOver (the canvas's Go: a take from the
+    /// Mira chat still being written down).
+    var actionNote: String?
     let onAct: () -> Void
     @ViewBuilder var leading: () -> Leading
 
@@ -30,6 +33,7 @@ struct ComposerCapsule<Leading: View>: View {
             // disabled with nothing to send, but is not greyed out.
             .buttonStyle(ComposerActionStyle())
             .disabled(!canAct)
+            .accessibilityValue(actionNote ?? "")
             .accessibilityIdentifier(actionID)
         }
         .padding(.leading, 17)

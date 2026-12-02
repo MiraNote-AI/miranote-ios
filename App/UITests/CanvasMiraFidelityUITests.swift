@@ -362,4 +362,26 @@ extension CanvasMiraFidelityUITests {
         waitGone(app.miraInput, "the Go key sends: the chat steps aside for the turn")
         XCTAssertTrue(app.staticTexts["mira.receipt"].waitForExistence(timeout: 8), "the ask ran")
     }
+
+    // Done with the take still out: the draft waits in the composer, whose
+    // Go waits as the chat's does, then sends the draft with the take's
+    // words -- they never land after a send as a stale draft.
+    func testTheComposersGoWaitsForATakeStillBeingWrittenDown() {
+        typeWhileATakeIsWrittenDown()
+        app.buttons["Done"].tap()
+        waitGone(app.miraInput, "Done closes the chat")
+        let go = app.buttons["mira.go"]
+        XCTAssertTrue(go.waitForExistence(timeout: 3))
+        XCTAssertFalse(go.isEnabled, "the composer's Go sends before the take's words land")
+        XCTAssertEqual(go.value as? String, "Writing it down...", "VoiceOver hears why Go waits")
+        go.tap()
+        let both = NSPredicate(format: "label == %@", "make it warmer Transcribed voice note (mock)")
+        let landed = XCTNSPredicateExpectation(predicate: both, object: app.miraComposer)
+        XCTAssertEqual(XCTWaiter().wait(for: [landed], timeout: 8), .completed,
+                       "the take did not join the draft: \(app.miraComposer.label)")
+        XCTAssertFalse(app.staticTexts["mira.receipt"].exists, "nothing was sent")
+        XCTAssertTrue(go.isEnabled, "Go is back once the words land")
+        go.tap()
+        XCTAssertTrue(app.staticTexts["mira.receipt"].waitForExistence(timeout: 8), "the ask ran")
+    }
 }
