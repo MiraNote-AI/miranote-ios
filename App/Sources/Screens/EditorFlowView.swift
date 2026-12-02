@@ -204,6 +204,7 @@ struct HomeFlow: View {
     @State private var arrivingStar: Memory.ID?
     /// Its page, cut and ready to fold over Home.
     @State private var arrivingFold: StarPaper?
+    @State private var arrivingStill: SaveFold.Still?
     /// A Save's page is being cut for its fold: the editor stays up until
     /// it is ready, and a second Save meanwhile is not taken.
     @State private var cuttingFold = false
@@ -349,7 +350,11 @@ struct HomeFlow: View {
         // editor once it is. It keeps its star once it has landed.
         cuttingFold = true
         Task { @MainActor in
+            // The jar's still for the fold is drawn meanwhile: its first
+            // frame draws it.
+            async let still = SaveFold.still(of: HomeView.jarPile(in: viewModel.library), newStar: memory.id)
             arrivingFold = await StarFace.paper(for: memory)
+            arrivingStill = await still
             if arrivingFold == nil { await StarFace.bake(memory) }
             arrivingStar = memory.id
             cuttingFold = false
@@ -391,6 +396,7 @@ struct HomeFlow: View {
                 triggerEntry: openTriggerGates.showsDebugEntry ? TriggerDebugEntry(controller: trigger) : nil,
                 arrivingStar: arrivingStar.flatMap(viewModel.memory),
                 arrivingFold: arrivingFold,
+                arrivingStill: arrivingStill,
                 onStarLanded: starLanded,
                 covered: route != nil
             )
@@ -740,6 +746,7 @@ extension HomeFlow {
         }
         arrivingStar = nil
         arrivingFold = nil
+        arrivingStill = nil
     }
 
     /// Shows `message` for two seconds, in place of any toast showing.

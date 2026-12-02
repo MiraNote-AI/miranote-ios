@@ -28,13 +28,14 @@ final class JarPileStillTests: XCTestCase {
         return bytes
     }
 
-    func testTheStillAndTheLiveStarsLookLikeThePileDrawnStarByStar() throws {
+    func testTheStillAndTheLiveStarsLookLikeThePileDrawnStarByStar() async throws {
         let pile = JarPile((0..<36).map { _ in UUID() })
         let landing = try XCTUnwrap(pile.stars.dropFirst(20).first)
         let nudged: (JarPile.Star) -> Bool = {
             hypot($0.center.x - landing.center.x, $0.center.y - landing.center.y) < 30
         }
-        let still = try XCTUnwrap(pile.still(except: landing.id) { !nudged($0) })
+        let image = await pile.still(except: landing.id) { !nudged($0) }
+        let still = try XCTUnwrap(image)
         XCTAssertGreaterThan(pile.stars.filter(nudged).count, 1, "some stars stay live")
         XCTAssertLessThan(pile.stars.filter(nudged).count, 36, "and most are in the still")
 

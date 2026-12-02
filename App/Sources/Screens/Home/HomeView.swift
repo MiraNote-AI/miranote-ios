@@ -25,6 +25,8 @@ struct HomeView: View {
     /// Its page ready to fold (#206), or under Reduce Motion to fade into
     /// its star; nil if it could not be drawn: the jar only takes it in.
     var arrivingFold: StarPaper?
+    /// Its fold's still of the jar's pile, drawn as the page was cut.
+    var arrivingStill: SaveFold.Still?
     /// The star is in: the fold has played or a tap or leaving cut it short.
     var onStarLanded: () -> Void = {}
     /// A cover (the editor, a chat, a story) is over Home: its jar waits to
@@ -128,7 +130,7 @@ struct HomeView: View {
                     SaveFold(paper: arrivingFold, chip: proxy[jar], clear: anchors.askBar.map { proxy[$0].maxY } ?? 0,
                              pile: jarPile, newStar: arrivingStar.id,
                              start: foldStart, editorBackground: Theme(appearance: .system).background,
-                             veilColor: theme.background, reduceMotion: foldFades)
+                             veilColor: theme.background, reduceMotion: foldFades, ready: arrivingStill)
                 }
             }
             .ignoresSafeArea()
