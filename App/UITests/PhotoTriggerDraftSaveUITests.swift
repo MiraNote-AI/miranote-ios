@@ -134,6 +134,17 @@ extension PhotoTriggerUITests {
         XCTAssertEqual(pages.count, 1, "one page on the shelf for the push")
     }
 
+    /// Its photos gone from the library (too few left for a story), a kept
+    /// push still opens its page: the page holds copies of its own.
+    func testAKeptPushOpensItsPageWithItsPhotosGone() {
+        openDraft()
+        app.buttons["Save"].tap()
+        XCTAssertTrue(app.buttons["Start a memory"].waitForExistence(timeout: 6))
+        waitForLedger(made: true)
+        openLatestPush(["-TRIGGER-MISSING", "8"])
+        XCTAssertTrue(app.buttons["reading.back"].waitForExistence(timeout: 10), "the page opens")
+    }
+
     /// R4: an edited draft is autosaved when the app leaves, so a kill
     /// in the background keeps it: back on Home after the relaunch, filed,
     /// and the ledger says a page was made.

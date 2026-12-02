@@ -632,7 +632,8 @@ extension HomeFlow {
 
     /// The push in `router.pending`: its saved record, with the photos still
     /// in the library -- three or more play; fewer, Home stays quietly
-    /// (handoff 7.6, D4). Never regroups, never asks the backend.
+    /// (handoff 7.6, D4). Never regroups, never asks the backend. A push
+    /// that made a page still on the shelf opens that page instead.
     ///
     /// While another cover is up (a page being edited, chat, another
     /// story) the push waits in `router.pending` and opens once that cover
@@ -648,8 +649,11 @@ extension HomeFlow {
         }
         let present = await trigger.photos.existing(Array(record.photoIds.values))
         let numbers = Set(record.photoIds.filter { present.contains($0.value) }.keys)
-        guard let memory = record.memory.replacingMissing(present: numbers) else { return finishPending(pushId) }
+        let memory = record.memory.replacingMissing(present: numbers)
         let made = await trigger.madePage(of: record.pushId)
+        // Too few photos for a story: Home stays quietly, unless the push
+        // made a page, which keeps copies of its photos.
+        guard memory != nil || made != nil else { return finishPending(pushId) }
         // A cover may have opened, or a newer push arrived, while the library
         // was asked: then this one waits (or gives way) and runs again.
         guard await RootPresentation.waitUntilBare(),
@@ -662,6 +666,7 @@ extension HomeFlow {
             path.append(NoteRef(collectionID: shelf.id, noteID: made))
             return
         }
+        guard let memory else { return finishPending(pushId) }
         route = .trigger(TriggerOpening(pushId: record.pushId, memory: memory, photoIds: record.photoIds,
                                         bucketId: record.bucketId, request: pushId))
     }
