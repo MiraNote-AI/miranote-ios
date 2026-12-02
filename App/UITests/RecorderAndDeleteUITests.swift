@@ -96,6 +96,38 @@ final class RecorderAndDeleteUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["tap to play"].exists)
     }
 
+    // QA 2026-12-01 #2: leaving the app ends a live recording as Stop
+    // does, as text and Mira dictation end theirs (#150): what it captured
+    // is on the page, and no mic is left on.
+    func testLeavingTheAppEndsARecordingAndKeepsIt() {
+        startRecording()
+        sleep(1)
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        app.activate()
+        assertTheTakeWasKept()
+    }
+
+    // A call or Siri interrupting the audio (#218) ends it the same way.
+    func testAnAudioInterruptionEndsARecordingAndKeepsIt() {
+        app.terminate()
+        app.launchArguments += ["-AUDIO_INTERRUPT_AFTER", "1500"]
+        app.launch()
+        app.buttons["Start a memory"].tap()
+        startRecording()
+        assertTheTakeWasKept()
+    }
+
+    private func assertTheTakeWasKept(file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(app.buttons["recorder.keep"].waitForExistence(timeout: 5), "the take was not ended",
+                      file: file, line: line)
+        XCTAssertFalse(app.buttons["recorder.stop"].exists, "still recording", file: file, line: line)
+        XCTAssertTrue(app.staticTexts["tap to play"].exists, "the take is on the page", file: file, line: line)
+        let probe = app.descendants(matching: .any).matching(identifier: "debug.state").firstMatch
+        XCTAssertTrue(probe.label.contains("\"micLive\":0"), "the mic stayed on: \(probe.label)",
+                      file: file, line: line)
+    }
+
     private var pendingMarker: XCUIElement {
         app.descendants(matching: .any)["recorder.pendingMarker"]
     }
