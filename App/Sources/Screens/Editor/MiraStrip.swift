@@ -299,7 +299,7 @@ struct MiraBar: View {
             .buttonStyle(.plain)
             .accessibilityLabel(prompt.isEmpty ? Text(copy: placeholder) : Text(prompt))
             .accessibilityHint(refinesInPlace
-                ? Text("Edits the selected text in place, with the caret in the chat box.")
+                ? Text("Edits this block in place, with the caret in the chat box.")
                 : Text("Opens the Mira chat"))
             .accessibilityIdentifier("mira.composer")
         }
