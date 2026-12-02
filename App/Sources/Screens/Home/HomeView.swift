@@ -27,6 +27,9 @@ struct HomeView: View {
     var arrivingFold: StarPaper?
     /// The star is in: the fold has played or a tap or leaving cut it short.
     var onStarLanded: () -> Void = {}
+    /// A cover (the editor, a chat, a story) is over Home: its jar waits to
+    /// bake missing dresses, so a Save's fold is not kept waiting.
+    var covered = false
 
     @Environment(\.theme) private var theme
     @State private var addingCollection = false

@@ -391,7 +391,8 @@ struct HomeFlow: View {
                 triggerEntry: openTriggerGates.showsDebugEntry ? TriggerDebugEntry(controller: trigger) : nil,
                 arrivingStar: arrivingStar.flatMap(viewModel.memory),
                 arrivingFold: arrivingFold,
-                onStarLanded: starLanded
+                onStarLanded: starLanded,
+                covered: route != nil
             )
             .navigationBarHidden(true)
             .navigationDestination(for: MemoryCollection.self) { collection in
