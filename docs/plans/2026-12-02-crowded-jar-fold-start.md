@@ -48,7 +48,10 @@ the same ~230 ms either way. The rest, all on the main thread:
 - `StarFace.cached` remembers pages with no dress on disk until a dress
   is kept (`undressed`); only `keep` writes dress files.
 - `JarPile` is Equatable (same star ids, same dress images); `HeaderJar`
-  is Equatable on its pile and keeps what it drew while `covered`.
+  is Equatable on its pile, and Home hands it the pile it had when a
+  cover opened (`coveredPile`) until the cover closes. (A first version
+  froze it in `==` on `rhs.covered`, which relied on SwiftUI's argument
+  order; the review flagged it.)
 - The fold's still is drawn while the page is cut (`SaveFold.still`,
   started with `async let` next to `StarFace.paper`) and read off the
   main actor into a plain bitmap (`JarPile.still`); HomeFlow hands it to
@@ -70,13 +73,14 @@ to the fold taking over (`closeEditor`) and to its first frame committed
 |---|---|---|---|
 | #269, 300 stars | 1330 | 477 | 1196 |
 | #269, default seed | 455 | 170 | 242 |
-| This, 300 stars | 578 | 251 | 358 |
-| This, default seed | 412 | 134 | 186 |
+| This, 300 stars | 539 | 219 | 313 |
+| This, default seed | 402 | 129 | 181 |
 
-300 stars now come within 120-170 ms of the default seed, not 100:
-what is left is the simulator's GPU drawing the still of 300 shadowed
-stars once (about 200 ms, mostly hidden behind the cut) and the stars
-drawn live as the star lands.
+Medians, ms. With 300 stars the fold now takes over within 90 ms of the
+default seed, but its first frame and the polled number are still about
+130 ms behind, not 100: what is left is the simulator's GPU drawing the
+still of 300 shadowed stars once (about 200 ms, mostly hidden behind
+the cut) and the stars drawn live as the star lands.
 
 ## Iterations
 1. Negative dress cache, Equatable pile and header jar frozen under a
@@ -87,3 +91,9 @@ drawn live as the star lands.
    New test passes; it fails with the cover freeze removed (2 covered
    draws), with the jar's equality removed (4) and without the ready
    still (first frame star by star).
+2. Fresh-context review: DONE, 0 IMPORTANT, 2 NIT. NIT 1 (the cover
+   freeze in `HeaderJar ==` relied on SwiftUI's argument order): FIXED,
+   Home keeps `coveredPile`; the test still fails without it (2 covered
+   draws). NIT 2: FIXED, the test checks the header jar shows 307 stars
+   after the landing. StarJar + StarJarSave UI tests: 27 run, 0 failed.
+   Measured again on this code (table above).

@@ -46,6 +46,9 @@ struct HomeView: View {
     @State var jarBeat = 0
     /// Dresses Home has baked for its jar's stars (`dressTheJar`).
     @State var dressesBaked = 0
+    /// The jar's pile as a cover opened over Home: its header jar shows it
+    /// until the cover closes (`headerJar`).
+    @State var coveredPile: JarPile?
 
     /// The dateline's warm grey (#8F8477), also used for the extras the
     /// design does not draw (New collection, Recently deleted).

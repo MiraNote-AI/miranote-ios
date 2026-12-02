@@ -481,6 +481,7 @@ final class StarJarUITests: XCTestCase { // swiftlint:disable:this type_body_len
         let home = state(of: "home")
         XCTAssertEqual(home["coveredDraws"] as? Int, 0, "the header jar was drawn under the editor: \(home)")
         XCTAssertEqual(home["foldFirstStill"] as? Bool, true, "the fold's first frame drew the stars one by one")
+        XCTAssertEqual(home["headerStars"] as? Int, 307, "the header jar shows the new star with the 306 before it")
     }
 
     func testWeekMonthAndStepping() {

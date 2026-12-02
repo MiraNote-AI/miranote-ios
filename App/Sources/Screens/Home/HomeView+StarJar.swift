@@ -59,7 +59,7 @@ extension HomeView {
     /// stars (design X). While a Save folds, the fold draws it.
     var headerJar: some View {
         Button(action: onOpenStarJar) {
-            HeaderJar(pile: jarPile, covered: covered)
+            HeaderJar(pile: coveredPile ?? jarPile, covered: covered)
                 .equatable()
                 .frame(width: 30, height: 30)
                 .opacity(foldStart == nil ? 1 : 0)
@@ -69,6 +69,7 @@ extension HomeView {
         .circleHitTarget()
         .accessibilityLabel("Star jar")
         .accessibilityIdentifier("home.starJar")
+        .onChange(of: covered, initial: true) { coveredPile = covered ? jarPile : nil }
     }
 
     /// The page folds into its star over Home and drops into the jar
@@ -157,13 +158,14 @@ extension HomeView {
 }
 
 /// Home's header jar: the same glass jar, small, with this month's stars.
-/// Drawn again only when its pile looks different, and not while a cover
-/// hides it: a pile of 300 stars took the main thread about a quarter of
-/// a second to draw (simulator), and Home redrew it on every change of
-/// its own -- under the editor, before a Save's fold could start.
+/// Drawn again only when its pile looks different, and Home keeps its pile
+/// while a cover hides it (`coveredPile`): a pile of 300 stars took the
+/// main thread about a quarter of a second to draw (simulator), and Home
+/// redrew it on every change of its own -- under the editor, before a
+/// Save's fold could start.
 struct HeaderJar: View, Equatable {
     let pile: JarPile
-    /// A cover is over Home: the jar keeps what it last drew.
+    /// A cover is over Home (UI tests count the drawings under one).
     var covered = false
     /// Points per jar unit: about 19 x 26 pt in its 38 pt circle.
     static let unit: CGFloat = 0.15
@@ -188,6 +190,6 @@ struct HeaderJar: View, Equatable {
     }
 
     static func == (lhs: HeaderJar, rhs: HeaderJar) -> Bool {
-        rhs.covered || lhs.pile == rhs.pile
+        lhs.pile == rhs.pile
     }
 }
