@@ -864,6 +864,7 @@ struct CanvasScene: View {
                 editor: editor,
                 prompt: $miraPrompt,
                 placeholder: "Ask Mira to refine...",
+                goNote: miraGoNote,
                 onTap: openMiraChat
             )
         } else {
@@ -942,6 +943,7 @@ struct CanvasScene: View {
                     prompt: $miraPrompt,
                     placeholder: composerPlaceholder,
                     refinesInPlace: blockToRefineInPlace != nil,
+                    goNote: miraGoNote,
                     onTap: tapComposer
                 )
             }
