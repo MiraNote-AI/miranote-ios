@@ -229,36 +229,6 @@ final class CanvasMiraFidelityUITests: XCTestCase {
         XCTAssertTrue(probe.label.contains("\"micLive\":0"), "the mic stayed on: \(probe.label)")
     }
 
-    // A take let go of is still being written down when the question is
-    // typed: Go waits (dimmed, and VoiceOver says why) and sends nothing,
-    // then the words join the box and Go sends both (QA 2026-12-01 #1).
-    func testGoWaitsForATakeStillBeingWrittenDown() {
-        app.terminate()
-        app.launchArguments += ["-TRANSCRIBE_DELAY", "6000"]
-        app.launch()
-        XCTAssertTrue(app.buttons["Start a memory"].waitForExistence(timeout: 8))
-        app.buttons["Start a memory"].tap()
-        addText("Lunch by the lake")
-        app.letGoOfTheSelection()
-        app.openMiraChat()
-        miraMic.press(forDuration: 1.5)
-        app.miraInput.typeText("make it warmer")
-        let go = app.buttons["mira.ask"]
-        XCTAssertTrue(go.waitForExistence(timeout: 3))
-        XCTAssertFalse(go.isEnabled, "Go sends before the take's words land")
-        XCTAssertEqual(go.value as? String, "Writing it down...", "VoiceOver hears why Go waits")
-        go.tap()
-        XCTAssertTrue(app.miraInput.exists, "nothing was sent")
-        let both = NSPredicate(format: "value == %@", "make it warmer Transcribed voice note (mock)")
-        let landed = XCTNSPredicateExpectation(predicate: both, object: app.miraInput)
-        XCTAssertEqual(XCTWaiter().wait(for: [landed], timeout: 8), .completed,
-                       "the take did not join the box: \(app.miraInput.value ?? "")")
-        XCTAssertTrue(go.isEnabled, "Go is back once the words land")
-        go.tap()
-        waitGone(app.miraInput, "Go sends: the chat steps aside for the turn")
-        XCTAssertTrue(app.staticTexts["mira.receipt"].waitForExistence(timeout: 8), "the ask ran")
-    }
-
     // MARK: 07
 
     // Opening Background moves on from a waiting result: the sheet would
@@ -332,5 +302,64 @@ final class CanvasMiraFidelityUITests: XCTestCase {
         XCTAssertTrue(trail.contains("armed"), "and armed over the composer: \(trail)")
         XCTAssertTrue(trail.hasSuffix("none"), "and left with the drop: \(trail)")
         XCTAssertFalse(app.descendants(matching: .any)["canvas.deleteZone"].exists)
+    }
+}
+
+// MARK: 06, a take still being written down (QA 2026-12-01 #1)
+
+extension CanvasMiraFidelityUITests {
+    /// A page with words, its chat open, a held take let go of that the
+    /// mock writes down for 6 s, and "make it warmer" typed meanwhile.
+    private func typeWhileATakeIsWrittenDown() {
+        app.terminate()
+        app.launchArguments += ["-TRANSCRIBE_DELAY", "6000"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Start a memory"].waitForExistence(timeout: 8))
+        app.buttons["Start a memory"].tap()
+        addText("Lunch by the lake")
+        app.letGoOfTheSelection()
+        app.openMiraChat()
+        miraMic.press(forDuration: 1.5)
+        app.miraInput.typeText("make it warmer")
+    }
+
+    /// The take's words join the box after the typed ones, in the chat
+    /// still open.
+    private func waitForTheTakeToJoinTheBox(_ message: String) {
+        let both = NSPredicate(format: "exists == true AND value == %@", "make it warmer Transcribed voice note (mock)")
+        let landed = XCTNSPredicateExpectation(predicate: both, object: app.miraInput)
+        XCTAssertEqual(XCTWaiter().wait(for: [landed], timeout: 8), .completed,
+                       "\(message): \(app.miraInput.exists ? app.miraInput.value ?? "" : "chat closed")")
+    }
+
+    // A take let go of is still being written down when the question is
+    // typed: Go waits (dimmed, and VoiceOver says why) and sends nothing,
+    // then the words join the box and Go sends both (QA 2026-12-01 #1).
+    func testGoWaitsForATakeStillBeingWrittenDown() {
+        typeWhileATakeIsWrittenDown()
+        let go = app.buttons["mira.ask"]
+        XCTAssertTrue(go.waitForExistence(timeout: 3))
+        XCTAssertFalse(go.isEnabled, "Go sends before the take's words land")
+        XCTAssertEqual(go.value as? String, "Writing it down...", "VoiceOver hears why Go waits")
+        go.tap()
+        XCTAssertTrue(app.miraInput.exists, "nothing was sent")
+        waitForTheTakeToJoinTheBox("the take did not join the box")
+        XCTAssertTrue(go.isEnabled, "Go is back once the words land")
+        go.tap()
+        waitGone(app.miraInput, "Go sends: the chat steps aside for the turn")
+        XCTAssertTrue(app.staticTexts["mira.receipt"].waitForExistence(timeout: 8), "the ask ran")
+    }
+
+    // The keyboard's Go key (Return) waits too: it sends nothing while the
+    // take is written down, and once its words join the box it sends both.
+    func testTheGoKeyWaitsForATakeStillBeingWrittenDown() {
+        typeWhileATakeIsWrittenDown()
+        app.miraInput.typeText("\n")
+        waitForTheTakeToJoinTheBox("the Go key sent before the take's words landed")
+        XCTAssertFalse(app.staticTexts["mira.receipt"].exists, "nothing was sent")
+        app.miraInput.tap()
+        app.miraInput.typeText("\n")
+        waitGone(app.miraInput, "the Go key sends: the chat steps aside for the turn")
+        XCTAssertTrue(app.staticTexts["mira.receipt"].waitForExistence(timeout: 8), "the ask ran")
     }
 }
