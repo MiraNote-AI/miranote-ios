@@ -163,7 +163,7 @@ final class StarJarSaveUITests: XCTestCase {
     }
 
     /// A draft's first Save from Reading makes it a star with no fold, which
-    /// plays only on Home: a toast says so, which VoiceOver hears (#11).
+    /// plays only on Home: a toast says so, which VoiceOver hears (#276).
     func testADraftsFirstSaveAwayFromHomeSaysItIsAStar() {
         app.buttons["Start a memory"].tap()
         XCTAssertTrue(app.buttons["mode.text"].waitForExistence(timeout: 5))

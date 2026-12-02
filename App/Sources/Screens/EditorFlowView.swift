@@ -211,7 +211,7 @@ struct HomeFlow: View {
     /// Home left a page without Save (#137): a toast says it was kept,
     /// once the editor is gone.
     @State private var draftToastPending = false
-    /// A page's first Save away from Home (#11): no fold there, so a toast
+    /// A page's first Save away from Home (#276): no fold there, so a toast
     /// says the page is a star now, once the editor is gone.
     @State private var starToastPending = false
     /// Home's toast: that kept draft, or another month's jar a star went
@@ -703,8 +703,8 @@ extension HomeFlow {
 }
 
 /// Home's toasts, "Kept as draft" (#137), another month's star jar
-/// (#259) and a star saved away from Home (#11), and the star's landing that may show one, kept out of
-/// HomeFlow's body.
+/// (#259) and a star saved away from Home (#276), and the star's landing
+/// that may show one, kept out of HomeFlow's body.
 extension HomeFlow {
     /// The export toast's look; taps go through to the screen under it.
     /// Each message is a toast of its own, which VoiceOver hears.
