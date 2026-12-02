@@ -215,6 +215,9 @@ struct HomeFlow: View {
     /// into (#259). One at a time: a new one takes the old one's place.
     @State private var toast: SaveToast.Message?
     @State private var toastDismiss: Task<Void, Never>?
+    /// The Mira chat the ask bar opened, kept while the user looks at a
+    /// page it opened, until the user leaves it for Home (#277).
+    @State private var chatVisit: ChatVisit?
 
     /// Where a newly finished memory is filed by default.
     private static let inbox = "Daily Log"
@@ -233,6 +236,8 @@ struct HomeFlow: View {
     private struct NoteRef: Hashable {
         let collectionID: MemoryCollection.ID
         let noteID: Memory.ID
+        /// Opened from the Mira chat, which Back returns to.
+        var fromChat = false
     }
 
     /// UI tests keep the avatar in a folder of their own, emptied at launch
@@ -338,6 +343,8 @@ struct HomeFlow: View {
     /// draft never saved -- folds it into the jar, when Home shows the jar
     /// (under Reduce Motion it cross-fades to its star).
     private func saved(_ memory: Memory, wasStar: Bool) {
+        // A Save over Home ends the chat that opened its page.
+        if path.isEmpty { endChatVisit() }
         let arrival = StarFold.arrival(saved: true, wasStar: wasStar, onHome: path.isEmpty,
                                        reduceMotion: ReduceMotion.resolved(systemReduceMotion))
         guard arrival != .none else {
@@ -382,7 +389,7 @@ struct HomeFlow: View {
             HomeView(
                 viewModel: viewModel,
                 onStart: { route = .editor },
-                onAsk: { route = .chat },
+                onAsk: startChatVisit,
                 onOpenCollection: { path.append($0) },
                 onOpenTrash: { path.append(TrashRoute()) },
                 onOpenStarJar: { path.append(StarJarRoute()) },
@@ -408,7 +415,7 @@ struct HomeFlow: View {
                 if let memory = viewModel.note(ref.noteID, in: ref.collectionID) {
                     ReadingView(
                         memory: memory,
-                        onBack: { path.removeLast() },
+                        onBack: { ref.fromChat ? backToChat() : path.removeLast() },
                         onEdit: { route = .editMemory(memory) },
                         photoSaver: Self.makePhotoSaver()
                     )
@@ -496,7 +503,7 @@ struct HomeFlow: View {
             case .editor, .editorIn:
                 let journal = presented.journal
                 EditorFlowView(
-                    onExit: { route = nil },
+                    onExit: leaveEditor,
                     onComplete: { memory, saved in
                         guard !cuttingFold else { return }
                         viewModel.file(memory, inCollection: journal, orTitled: Self.inbox)
@@ -504,7 +511,7 @@ struct HomeFlow: View {
                         // Only Home shows the jar, and only a saved page
                         // earns a star: a page saved over a collection, or
                         // left as a draft, lands without the flight.
-                        if saved { self.saved(memory, wasStar: false) } else { closeEditor() }
+                        if saved { self.saved(memory, wasStar: false) } else { leaveEditor() }
                     },
                     onAutosave: { viewModel.file($0, inCollection: journal, orTitled: Self.inbox) },
                     recorderFactory: Self.makeRecorder,
@@ -516,12 +523,12 @@ struct HomeFlow: View {
                 EditorFlowView(
                     memory: memory,
                     prompts: Self.prompts(of: presented),
-                    onExit: { route = nil },
+                    onExit: leaveEditor,
                     onComplete: { edited, saved in
                         guard !cuttingFold else { return }
                         viewModel.file(edited, underCollectionTitled: Self.inbox)
                         draftToastPending = edited.isDraft
-                        if saved { self.saved(edited, wasStar: memory.hasBeenSaved) } else { closeEditor() }
+                        if saved { self.saved(edited, wasStar: memory.hasBeenSaved) } else { leaveEditor() }
                     },
                     onAutosave: { viewModel.file($0, underCollectionTitled: Self.inbox) },
                     recorderFactory: Self.makeRecorder,
@@ -535,41 +542,46 @@ struct HomeFlow: View {
             case .trigger(let opening):
                 triggerStory(opening)
             case .chat:
-                // Same swap as the editor: -UITEST talks to the scripted
-                // chat so replies (and drafts) are deterministic.
-                MiraChatView(
-                    service: Self.editorServices(base: services).chat,
-                    transcription: Self.editorServices(base: services).voiceTranscription,
-                    studio: Self.editorServices(base: services).imageStudio,
-                    recorderFactory: Self.makeRecorder,
-                    onExit: { route = nil },
-                    onOpenCanvas: {
-                        route = nil
-                        // Swap covers only after this one is gone.
-                        Task { @MainActor in
-                            try? await Task.sleep(for: .milliseconds(300))
-                            route = .editor
+                if let chatVisit {
+                    MiraChatView(
+                        visit: chatVisit,
+                        onExit: {
+                            endChatVisit()
+                            route = nil
+                        },
+                        onOpenCanvas: {
+                            route = nil
+                            // Swap covers only after this one is gone.
+                            Task { @MainActor in
+                                try? await Task.sleep(for: .milliseconds(300))
+                                route = .editor
+                            }
+                        },
+                        onOpenPage: { hit in
+                            route = nil
+                            // Let the cover dismiss before pushing reading mode.
+                            Task { @MainActor in
+                                try? await Task.sleep(for: .milliseconds(300))
+                                path.append(NoteRef(collectionID: hit.collectionID, noteID: hit.memory.id,
+                                                    fromChat: true))
+                            }
+                        },
+                        onOpenDraft: { draft, message in
+                            // Back in the chat, a card opened before opens
+                            // the page it made, as kept.
+                            let page = chatVisit.draftPages[message].flatMap(viewModel.memory)
+                                ?? Memory(title: draft.title, body: draft.body, isDraft: true)
+                            chatVisit.draftPages[message] = page.id
+                            route = nil
+                            // Same dance: swap covers only after this one is gone.
+                            Task { @MainActor in
+                                try? await Task.sleep(for: .milliseconds(300))
+                                route = .draft(page)
+                            }
                         }
-                    },
-                    findPages: { LibrarySearch.find($0, in: viewModel.library) },
-                    onOpenPage: { hit in
-                        route = nil
-                        // Let the cover dismiss before pushing reading mode.
-                        Task { @MainActor in
-                            try? await Task.sleep(for: .milliseconds(300))
-                            path.append(NoteRef(collectionID: hit.collectionID, noteID: hit.memory.id))
-                        }
-                    },
-                    onOpenDraft: { draft in
-                        route = nil
-                        // Same dance: swap covers only after this one is gone.
-                        Task { @MainActor in
-                            try? await Task.sleep(for: .milliseconds(300))
-                            route = .draft(Memory(title: draft.title, body: draft.body, isDraft: true))
-                        }
-                    }
-                )
-                .environment(\.theme, Theme(appearance: .system))
+                    )
+                    .environment(\.theme, Theme(appearance: .system))
+                }
             }
         }
     }
@@ -695,6 +707,53 @@ extension HomeFlow {
     private var storyOnScreen: UUID? {
         if case .trigger(let opening) = route { return opening.id }
         return nil
+    }
+}
+
+/// The Mira chat's visit (#277): a page the chat opened goes back to it.
+extension HomeFlow {
+    /// The ask bar: a new chat. Same swap as the editor: -UITEST talks to
+    /// the scripted chat so replies (and drafts) are deterministic.
+    private func startChatVisit() {
+        endChatVisit()
+        let chat = Self.editorServices(base: services)
+        chatVisit = ChatVisit(
+            service: chat.chat,
+            transcription: chat.voiceTranscription,
+            studio: chat.imageStudio,
+            recorderFactory: Self.makeRecorder,
+            findPages: { LibrarySearch.find($0, in: viewModel.library) }
+        )
+        route = .chat
+    }
+
+    /// The chat is left for Home: its transcript goes, and its photos.
+    private func endChatVisit() {
+        chatVisit?.viewModel.discardSentPhotos()
+        chatVisit = nil
+    }
+
+    /// Reading's Back to the chat that opened the page: the chat comes up
+    /// over it, then Reading goes from under it, so Home never shows.
+    private func backToChat() {
+        route = .chat
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(500))
+            var instant = Transaction()
+            instant.disablesAnimations = true
+            withTransaction(instant) { path.removeLast() }
+        }
+    }
+
+    /// An editor goes without Save: one the chat opened goes back to it,
+    /// once its cover is gone; any other to the screen under it.
+    private func leaveEditor() {
+        route = nil
+        guard chatVisit != nil, path.isEmpty else { return }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(300))
+            route = .chat
+        }
     }
 }
 

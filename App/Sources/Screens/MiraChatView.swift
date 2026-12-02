@@ -11,50 +11,33 @@ struct MiraChatView: View {
     var onExit: () -> Void = {}
     /// The header's Canvas pill: leave the chat for a blank page.
     var onOpenCanvas: () -> Void = {}
-    /// Mira answers "find" questions with pages, not paragraphs (v2.1):
-    /// every user message also runs the library search; hits render as
-    /// tappable covers under it.
-    var findPages: (String) -> [PageHit] = { _ in [] }
     var onOpenPage: (PageHit) -> Void = { _ in }
-    /// Mira drafted a page from the conversation; open it in the editor.
-    var onOpenDraft: (ChatPageDraft) -> Void = { _ in }
+    /// Mira drafted a page from the conversation (in the message with that
+    /// id); open it in the editor.
+    var onOpenDraft: (ChatPageDraft, ChatMessage.ID) -> Void = { _, _ in }
 
-    @State private var viewModel: ChatViewModel
-    @State private var hits: [ChatMessage.ID: [PageHit]] = [:]
+    /// The conversation: Home's own while the user looks at a page it
+    /// opened (#277), else this view's.
+    @State private var visit: ChatVisit
+    private var viewModel: ChatViewModel { visit.viewModel }
     private let imageStore = Self.photoStore
 
     /// Sent chat photos live only as long as the transcript (which is not
     /// saved): in tmp, out of Documents and backups, for iOS to purge.
-    private static let photoStore = ImageFileStore(directory: photoDirectory)
+    static let photoStore = ImageFileStore(directory: photoDirectory)
 
     init(
-        service: ChatService,
-        transcription: VoiceTranscriptionService,
-        studio: ImageStudioService,
-        recorderFactory: @escaping @MainActor () -> AudioRecording,
+        visit: ChatVisit,
         seed: String? = nil,
         onExit: @escaping () -> Void = {},
         onOpenCanvas: @escaping () -> Void = {},
-        findPages: @escaping (String) -> [PageHit] = { _ in [] },
         onOpenPage: @escaping (PageHit) -> Void = { _ in },
-        onOpenDraft: @escaping (ChatPageDraft) -> Void = { _ in }
+        onOpenDraft: @escaping (ChatPageDraft, ChatMessage.ID) -> Void = { _, _ in }
     ) {
-        // Each outgoing message carries the pages that match it, so the
-        // companion answers from the user's own notes (journal mode).
-        _viewModel = State(initialValue: ChatViewModel(
-            service: service,
-            studio: studio,
-            transcription: transcription,
-            makeRecorder: recorderFactory,
-            imageStore: Self.photoStore,
-            notesForMessage: { message in
-                findPages(message).map { ChatNote(page: $0.memory) }
-            }
-        ))
+        _visit = State(initialValue: visit)
         self.seed = seed
         self.onExit = onExit
         self.onOpenCanvas = onOpenCanvas
-        self.findPages = findPages
         self.onOpenPage = onOpenPage
         self.onOpenDraft = onOpenDraft
     }
@@ -63,7 +46,9 @@ struct MiraChatView: View {
         VStack(spacing: 0) {
             header
             transcript
-            MiraChatComposer(viewModel: viewModel, focusOnAppear: seed == nil)
+            // Back from a page it opened, the chat is as it was: no keyboard
+            // over the place the user was reading.
+            MiraChatComposer(viewModel: viewModel, focusOnAppear: seed == nil && viewModel.messages.isEmpty)
         }
         .screenBackground()
         #if DEBUG
@@ -78,9 +63,10 @@ struct MiraChatView: View {
         .task { await viewModel.seedIfNeeded(seed) }
     }
 
-    /// Every way out of the chat: the transcript is not kept, so neither
-    /// are its photos. Not on disappear, which a cover over the chat (the
-    /// camera) can trigger while the chat lives on.
+    /// The way out to Home: the transcript is not kept, so neither are its
+    /// photos. Not on disappear, which a cover over the chat (the camera)
+    /// can trigger while the chat lives on, nor on opening a page, which
+    /// comes back to the chat (#277): Home lets those go with the visit.
     private func leave(then action: () -> Void) {
         viewModel.discardSentPhotos()
         action()
@@ -95,7 +81,7 @@ struct MiraChatView: View {
                 .buttonStyle(NavPill(prominent: false, surface: .chat, width: NavPill.leadingWidth))
                 .accessibilityIdentifier("chat.home")
             Spacer()
-            Button("Canvas") { leave(then: onOpenCanvas) }
+            Button("Canvas", action: onOpenCanvas)
                 // 70 wide like the way back (screen 02).
                 .buttonStyle(NavPill(prominent: true, fill: Palette.forest, width: NavPill.leadingWidth))
                 .accessibilityIdentifier("chat.canvas")
@@ -125,10 +111,10 @@ struct MiraChatView: View {
                                 MiraBubbleRow(text: message.text, markdown: true)
                             }
                             if let draft = message.pageDraft {
-                                draftCard(draft)
+                                draftCard(draft, in: message.id)
                                     .padding(.leading, ChatMetrics.bubbleIndent)
                             }
-                            if let pageHits = hits[message.id], !pageHits.isEmpty {
+                            if let pageHits = visit.hits[message.id], !pageHits.isEmpty {
                                 hitsRow(pageHits)
                             }
                         }
@@ -138,11 +124,17 @@ struct MiraChatView: View {
                         TypingBubble().id("typing")
                     }
                 }
+                .scrollTargetLayout()
                 .padding(.horizontal, Metrics.chromeInset)
                 .padding(.top, 14)
                 .padding(.bottom, 22)
             }
             .scrollDismissesKeyboard(.interactively)
+            // Where the user was, for the way back from a page (#277).
+            .scrollPosition(id: $visit.topMessage, anchor: .top)
+            .onAppear {
+                if let top = visit.topMessage { proxy.scrollTo(top, anchor: .top) }
+            }
             .onChange(of: viewModel.messages.count) {
                 collectHits()
                 scrollToEnd(proxy)
@@ -214,8 +206,8 @@ struct MiraChatView: View {
 
     /// Search runs for each new user message exactly once.
     private func collectHits() {
-        for message in viewModel.messages where message.role == .user && hits[message.id] == nil {
-            hits[message.id] = message.text.isEmpty ? [] : findPages(message.text)
+        for message in viewModel.messages where message.role == .user && visit.hits[message.id] == nil {
+            visit.hits[message.id] = message.text.isEmpty ? [] : visit.findPages(message.text)
         }
     }
 
@@ -229,7 +221,7 @@ struct MiraChatView: View {
                 HStack(spacing: 10) {
                     ForEach(pageHits) { hit in
                         Button {
-                            leave { onOpenPage(hit) }
+                            onOpenPage(hit)
                         } label: {
                             VStack(alignment: .leading, spacing: 4) {
                                 PageCoverView(memory: hit.memory, coverWidth: 104, coverHeight: 128)
@@ -252,9 +244,9 @@ struct MiraChatView: View {
 
     /// The drafted page, one tap from the editor ("AI offers, the human
     /// shapes" -- nothing files until the user says Done there).
-    private func draftCard(_ draft: ChatPageDraft) -> some View {
+    private func draftCard(_ draft: ChatPageDraft, in message: ChatMessage.ID) -> some View {
         Button {
-            leave { onOpenDraft(draft) }
+            onOpenDraft(draft, message)
         } label: {
             HStack(spacing: 10) {
                 Image(systemName: "square.and.pencil")
@@ -301,6 +293,23 @@ struct MiraChatView: View {
 }
 
 extension MiraChatView {
+    /// A chat of its own (debug and catalog screens).
+    init(
+        service: ChatService,
+        transcription: VoiceTranscriptionService,
+        studio: ImageStudioService,
+        recorderFactory: @escaping @MainActor () -> AudioRecording,
+        seed: String? = nil,
+        onExit: @escaping () -> Void = {}
+    ) {
+        self.init(
+            visit: ChatVisit(service: service, transcription: transcription, studio: studio,
+                             recorderFactory: recorderFactory, findPages: { _ in [] }),
+            seed: seed,
+            onExit: onExit
+        )
+    }
+
     /// Where sent chat photos live; UI tests get the process's own folder,
     /// so a test can count it.
     static let photoDirectory: URL = {
