@@ -54,6 +54,24 @@ final class QAPolishUITests: XCTestCase {
                                  app.buttons["chat.quick.Build a layout"].frame.minY)
     }
 
+    /// Each chip still taps as Apple's 44 pt minimum: what it may not take
+    /// toward the other row, it takes away from it.
+    func testQuickStartChipsAre44PointsToTheFinger() {
+        XCTAssertTrue(app.homeAsk.waitForExistence(timeout: 8))
+        app.homeAsk.tap()
+        let top = app.buttons["chat.quick.Make a healing page"]
+        XCTAssertTrue(top.waitForExistence(timeout: 5))
+        for chip in ["Make a healing page", "Use my photos", "Rewrite softer", "Build a layout"] {
+            let frame = app.buttons["chat.quick.\(chip)"].frame
+            XCTAssertGreaterThanOrEqual(frame.height, 44, "\(chip) is \(frame.height) pt to the finger")
+        }
+        // The frame is the hit area: a tap 1 pt inside its far edge sends.
+        let origin = app.windows.firstMatch.coordinate(withNormalizedOffset: .zero)
+        origin.withOffset(CGVector(dx: top.frame.midX, dy: top.frame.minY + 1)).tap()
+        let reply = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "reply for UI tests"))
+        XCTAssertTrue(reply.firstMatch.waitForExistence(timeout: 5), "the chip's far edge sends it")
+    }
+
     // MARK: QA 9
 
     func testRestoreSaysWhichPage() {
@@ -118,6 +136,21 @@ final class QAPolishUITests: XCTestCase {
     }
 
     // MARK: QA 10
+
+    /// Try again taps as Apple's 44 pt minimum, though its pill is 28 pt:
+    /// a tap 1 pt inside the top of its area sends the message again.
+    func testTryAgainIs44PointsToTheFinger() {
+        app.terminate()
+        app.launchArguments = ["-UITEST", "-CHAT_DELAY", "4000"]
+        app.launch()
+        app.askFromHome("this should fail")
+        let retry = app.buttons["chat.retry"]
+        XCTAssertTrue(retry.waitForExistence(timeout: 12))
+        XCTAssertGreaterThanOrEqual(retry.frame.height, 44, "Try again is \(retry.frame.height) pt to the finger")
+        let origin = app.windows.firstMatch.coordinate(withNormalizedOffset: .zero)
+        origin.withOffset(CGVector(dx: retry.frame.midX, dy: retry.frame.minY + 1)).tap()
+        XCTAssertTrue(retry.waitForNonExistence(timeout: 3), "the top of its area sends the message again")
+    }
 
     func testAFailedReplySaysOfflineAndOffersRetry() {
         app.askFromHome("this should fail")

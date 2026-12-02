@@ -304,10 +304,12 @@ extension MiraChatView {
     }
 
     /// Sends its label in the app's language: it reads as the user's words.
-    /// Its hit area reaches 10 pt past the chip, but only halfway (3 pt) to
-    /// the other row across `seam`, so the two rows' areas never overlap.
+    /// Its hit area reaches only halfway (3 pt) to the other row across
+    /// `seam`, so the two rows' areas never overlap, and the rest of Apple's
+    /// 44 pt (at least 10 pt) away from it, into the card's empty margin.
     private func quickChip(_ resource: LocalizedStringResource, width: CGFloat, seam: VerticalEdge) -> some View {
-        let above: CGFloat = seam == .top ? 3 : 10, below: CGFloat = seam == .bottom ? 3 : 10
+        let toSeam: CGFloat = 3, away = max(10, 44 - toSeam - TextScale.scaled(24))
+        let above = seam == .top ? toSeam : away, below = seam == .bottom ? toSeam : away
         let label = String(appCopy: resource)
         return Button {
             Task { await viewModel.send(label) }
@@ -337,7 +339,10 @@ extension MiraChatView {
 
     /// Under a failed reply: sends the same message again, without retyping.
     var retryButton: some View {
-        Button {
+        // 44 pt to the finger, though the pill is 28: the gaps above and
+        // below it (12 and 22 pt) are wider than the reach.
+        let reach = max(5, (44 - TextScale.scaled(28)) / 2)
+        return Button {
             Task { await viewModel.retry() }
         } label: {
             Text("Try again")
@@ -350,7 +355,9 @@ extension MiraChatView {
                         .fill(Color.white.opacity(0.78))
                         .overlay(Capsule().strokeBorder(Color(hex: 0x929292).opacity(0.72), lineWidth: 1))
                 )
-                .minimumHitTarget()
+                .padding(.vertical, reach)
+                .contentShape(Rectangle())
+                .padding(.vertical, -reach)
         }
         .buttonStyle(.plain)
         .disabled(viewModel.isResponding)
