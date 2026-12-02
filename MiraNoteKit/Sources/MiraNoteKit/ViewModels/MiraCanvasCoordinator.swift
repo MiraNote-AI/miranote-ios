@@ -151,20 +151,34 @@ public final class MiraCanvasCoordinator {
 
     /// The text accessory's in-place rewrite (handoff screen 15): words in,
     /// words out, no Mira turn -- the block previews the result while the
-    /// keyboard stays up, and the editor commits it.
-    public func rewriteText(_ text: String, mode: TextTransformMode) async throws -> String {
-        try await self.text.transform(text, mode: mode)
+    /// keyboard stays up, and the editor commits it. With `around`, `text`
+    /// is selected words (#238), held to Rewrite's 3000 code points.
+    public func rewriteText(
+        _ text: String, mode: TextTransformMode, around: TextSurroundings? = nil
+    ) async throws -> String {
+        if around != nil, text.unicodeScalars.count > Self.rewriteTextLimit { throw RewriteTooLong(selection: true) }
+        return try await self.text.transform(text, mode: mode, around: around)
     }
 
-    /// The chat box's Go while writing (#205 F6B): the block rewritten as
-    /// the writer's own words ask, no Mira turn. `/rewrite` counts in
-    /// Unicode code points, as Python does (an emoji with a skin tone is
-    /// one Character but two): it takes at most 500 of the words, cut here
-    /// at the last whole Character that fits, and a block of at most 3000.
-    /// A longer block is not sent: the service would refuse it every time.
-    public func rewriteText(_ text: String, asked words: String) async throws -> String {
-        guard text.unicodeScalars.count <= Self.rewriteTextLimit else { throw RewriteTooLong() }
-        return try await self.text.rewrite(text, instruction: words.wholeCharacters(upTo: Self.rewriteInstructionLimit))
+    /// The chat box's Go while writing (#205 F6B): the block, or the
+    /// selected words with `around` (#238), rewritten as the writer's own
+    /// words ask, no Mira turn. `/rewrite` counts in Unicode code points,
+    /// as Python does (an emoji with a skin tone is one Character but two):
+    /// it takes at most 500 of the words, cut here at the last whole
+    /// Character that fits, and text of at most 3000. Longer text is not
+    /// sent: the service would refuse it every time.
+    public func rewriteText(
+        _ text: String, asked words: String, around: TextSurroundings? = nil
+    ) async throws -> String {
+        guard text.unicodeScalars.count <= Self.rewriteTextLimit else { throw RewriteTooLong(selection: around != nil) }
+        let instruction = words.wholeCharacters(upTo: Self.rewriteInstructionLimit)
+        return try await self.text.rewrite(text, instruction: instruction, around: around)
+    }
+
+    /// Expand with words selected (#238 E3): `added`, the characters to
+    /// insert at the split's insert point. No cap, as for today's Expand.
+    public func expandText(inserting insert: ExpandInsert) async throws -> String {
+        try await text.expand(inserting: insert)
     }
 
     static let rewriteInstructionLimit = 500
