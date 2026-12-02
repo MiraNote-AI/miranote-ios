@@ -215,6 +215,10 @@ struct HomeFlow: View {
     /// into (#259). One at a time: a new one takes the old one's place.
     @State private var toast: SaveToast.Message?
     @State private var toastDismiss: Task<Void, Never>?
+    /// A toast due while the app was not active (a fold cut short by
+    /// leaving): it shows, and VoiceOver hears it, once the app is back.
+    @State private var toastOnReturn: SaveToast.Message?
+    @Environment(\.scenePhase) private var scenePhase
 
     /// Where a newly finished memory is filed by default.
     private static let inbox = "Daily Log"
@@ -463,6 +467,11 @@ struct HomeFlow: View {
             }
         }
         .overlay(alignment: .bottom) { homeToast }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active, let message = toastOnReturn else { return }
+            toastOnReturn = nil
+            show(message)
+        }
         // The Appearance setting, applied live (a choice redraws at once).
         .environment(\.theme, Theme(appearance: settings.appearance))
         // Pages the bin let go of at launch take their photos, sounds and
@@ -742,8 +751,13 @@ extension HomeFlow {
         arrivingFold = nil
     }
 
-    /// Shows `message` for two seconds, in place of any toast showing.
+    /// Shows `message` for two seconds, in place of any toast showing; with
+    /// the app away, once it is back.
     private func show(_ message: SaveToast.Message) {
+        guard scenePhase == .active else {
+            toastOnReturn = message
+            return
+        }
         toastDismiss?.cancel()
         withAnimation(.spring(duration: 0.3)) { toast = message }
         toastDismiss = Task {
