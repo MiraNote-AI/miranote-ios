@@ -469,6 +469,11 @@ struct HomeFlow: View {
             }
         }
         .overlay(alignment: .bottom) { homeToast }
+        // The edge swipe pops a page the chat opened without its Back:
+        // back to the chat all the same (#277).
+        .onChange(of: path.isEmpty) {
+            if path.isEmpty, chatVisit != nil, route == nil { route = .chat }
+        }
         // The Appearance setting, applied live (a choice redraws at once).
         .environment(\.theme, Theme(appearance: settings.appearance))
         // Pages the bin let go of at launch take their photos, sounds and

@@ -49,6 +49,20 @@ final class MiraChatVisitUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["noodle shop"].exists, "the ask bar opens a new chat")
     }
 
+    // #277: the edge swipe from a page the chat found goes back to the
+    // chat too, not to Home.
+    func testSwipingBackFromAFoundPageReturnsToTheChat() {
+        app.askFromHome("noodle shop")
+        let hit = app.buttons["chat.hit.Lunch by the river"]
+        XCTAssertTrue(hit.waitForExistence(timeout: 8))
+        hit.tap()
+        XCTAssertTrue(app.buttons["reading.back"].waitForExistence(timeout: 8))
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
+        XCTAssertTrue(app.buttons["chat.home"].waitForExistence(timeout: 5), "the swipe returns to the chat")
+        XCTAssertTrue(app.staticTexts["noodle shop"].exists, "with its messages")
+    }
+
     // #277: the editor a chat draft opened goes back to the chat from its
     // Home pill, and the card opens the page it kept, not another.
     func testTheEditorAChatDraftOpenedGoesBackToTheChat() {
