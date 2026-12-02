@@ -211,6 +211,9 @@ struct HomeFlow: View {
     /// Home left a page without Save (#137): a toast says it was kept,
     /// once the editor is gone.
     @State private var draftToastPending = false
+    /// A page's first Save away from Home (#11): no fold there, so a toast
+    /// says the page is a star now, once the editor is gone.
+    @State private var starToastPending = false
     /// Home's toast: that kept draft, or another month's jar a star went
     /// into (#259). One at a time: a new one takes the old one's place.
     @State private var toast: SaveToast.Message?
@@ -342,6 +345,7 @@ struct HomeFlow: View {
                                        reduceMotion: ReduceMotion.resolved(systemReduceMotion))
         guard arrival != .none else {
             Task { await StarFace.bake(memory) }
+            starToastPending = !wasStar
             closeEditor()
             return
         }
@@ -491,7 +495,7 @@ struct HomeFlow: View {
             ["scene": "home", "listening": [String: Bool](), "starArriving": arrivingStar != nil]
         })
         #endif
-        .fullScreenCover(item: $route, onDismiss: showPendingDraftToast) { presented in
+        .fullScreenCover(item: $route, onDismiss: showPendingToast) { presented in
             switch presented {
             case .editor, .editorIn:
                 let journal = presented.journal
@@ -698,8 +702,8 @@ extension HomeFlow {
     }
 }
 
-/// Home's toasts, "Kept as draft" (#137) and another month's star jar
-/// (#259), and the star's landing that may show one, kept out of
+/// Home's toasts, "Kept as draft" (#137), another month's star jar
+/// (#259) and a star saved away from Home (#11), and the star's landing that may show one, kept out of
 /// HomeFlow's body.
 extension HomeFlow {
     /// The export toast's look; taps go through to the screen under it.
@@ -716,10 +720,14 @@ extension HomeFlow {
 
     /// Not under the editor as it slides away: the toast's two seconds,
     /// and its spoken line, start once it is gone.
-    private func showPendingDraftToast() {
-        guard draftToastPending else { return }
-        draftToastPending = false
-        show(.keptAsDraft)
+    private func showPendingToast() {
+        if starToastPending {
+            starToastPending = false
+            show(.savedToJar)
+        } else if draftToastPending {
+            draftToastPending = false
+            show(.keptAsDraft)
+        }
     }
 
     /// The star is in: the fold has played (the jar docked back), or a tap

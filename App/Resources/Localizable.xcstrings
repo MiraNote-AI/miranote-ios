@@ -6046,7 +6046,7 @@
       }
     },
     "Saved to your star jar" : {
-      "comment" : "Star jar: VoiceOver hears this when a saved page's star lands in the jar.",
+      "comment" : "Star jar: VoiceOver hears this when a saved page's star lands in the jar; a toast shows it after a page's first Save away from Home.",
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {

@@ -162,6 +162,47 @@ final class StarJarSaveUITests: XCTestCase {
                        ["Saved to your star jar"], "the landing as ever: \(announced)")
     }
 
+    /// A draft's first Save from Reading makes it a star with no fold, which
+    /// plays only on Home: a toast says so, which VoiceOver hears (#11).
+    func testADraftsFirstSaveAwayFromHomeSaysItIsAStar() {
+        app.buttons["Start a memory"].tap()
+        XCTAssertTrue(app.buttons["mode.text"].waitForExistence(timeout: 5))
+        app.buttons["mode.text"].tap()
+        let field = app.descendants(matching: .any)["canvas.textEditor"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.typeText("A quiet draft")
+        app.buttons["keyboard.done"].tap()
+        app.buttons["Home"].tap()
+        let draftToast = app.descendants(matching: .any).matching(identifier: "draft.toast").firstMatch
+        XCTAssertTrue(draftToast.waitForExistence(timeout: 5))
+
+        app.buttons["collection.Daily Log"].tap()
+        let cover = app.buttons["note.A quiet draft"]
+        XCTAssertTrue(cover.waitForExistence(timeout: 5))
+        cover.tap()
+        app.buttons["reading.edit"].tap()
+        let save = app.buttons["Save"]
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        save.tap()
+
+        let toast = app.descendants(matching: .any).matching(identifier: "jar.toast").firstMatch
+        XCTAssertTrue(toast.waitForExistence(timeout: 5), "the first Save says the page is a star")
+        XCTAssertEqual(toast.label, "Saved to your star jar")
+        XCTAssertTrue(app.buttons["reading.back"].exists, "shown over Reading")
+        let announced = homeState["announcements"] as? [String] ?? []
+        XCTAssertEqual(announced.filter { $0.localizedCaseInsensitiveContains("star jar") },
+                       ["Saved to your star jar"], "VoiceOver hears it once: \(announced)")
+
+        // Only the first Save: a saved page already has its star.
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: toast)
+        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 5), .completed)
+        app.buttons["reading.edit"].tap()
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        save.tap()
+        XCTAssertTrue(app.buttons["reading.back"].waitForExistence(timeout: 5))
+        XCTAssertFalse(toast.waitForExistence(timeout: 3), "a saved page's Save says nothing")
+    }
+
     // MARK: The fold's rules
 
     /// Home's flow as its debug probe reports it.
