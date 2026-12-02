@@ -8,10 +8,13 @@ final class AILimitPaywallTests: XCTestCase {
     private final class LimitedText: TextTransformService {
         let limit: AILimit
         init(_ limit: AILimit) { self.limit = limit }
-        func transform(_ text: String, mode: TextTransformMode) async throws -> String {
+        func transform(_ text: String, mode: TextTransformMode, around: TextSurroundings?) async throws -> String {
             throw BackendError.limitReached(limit)
         }
-        func rewrite(_ text: String, instruction: String) async throws -> String {
+        func rewrite(_ text: String, instruction: String, around: TextSurroundings?) async throws -> String {
+            throw BackendError.limitReached(limit)
+        }
+        func expand(inserting insert: ExpandInsert) async throws -> String {
             throw BackendError.limitReached(limit)
         }
     }
@@ -57,13 +60,16 @@ final class AILimitPaywallTests: XCTestCase {
     private final class FreeUntilSynced: TextTransformService, @unchecked Sendable {
         var synced = false
         var tries = 0
-        func transform(_ text: String, mode: TextTransformMode) async throws -> String {
+        func transform(_ text: String, mode: TextTransformMode, around: TextSurroundings?) async throws -> String {
             tries += 1
             guard synced else { throw BackendError.limitReached(AILimit(feature: "expand", plan: "free")) }
             return "expanded"
         }
-        func rewrite(_ text: String, instruction: String) async throws -> String {
+        func rewrite(_ text: String, instruction: String, around: TextSurroundings?) async throws -> String {
             try await transform(text, mode: .expand)
+        }
+        func expand(inserting insert: ExpandInsert) async throws -> String {
+            try await transform(insert.text, mode: .expand)
         }
     }
 
