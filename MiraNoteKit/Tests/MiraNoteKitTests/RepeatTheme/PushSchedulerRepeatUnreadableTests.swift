@@ -171,6 +171,41 @@ final class PushSchedulerRepeatUnreadableTests: PushSchedulerThemeCase {
         XCTAssertNil(state.load().repeatUnreadable)
     }
 
+    // MARK: - A read that never answers
+
+    /// Round 2's reads never answer (PhotoKit stuck on an iCloud photo):
+    /// the run still ends, plans its life nights, and the turn ends
+    /// unreadable with no call sent.
+    private func neverAnswering(_ reads: (timeout: TimeInterval, budget: TimeInterval),
+                                file: StaticString = #filePath, line: UInt = #line) async throws {
+        try twoThemes()
+        let scheduler = makeScheduler(themeEngine: engine(imageData: { _ in
+            try? await Task.sleep(for: .seconds(3600))
+            return nil
+        }, reads: reads))
+        let finished = await TimeLimit.first(within: 10) { () -> Bool? in
+            await scheduler.appBecameActive()
+            return true
+        }
+        XCTAssertEqual(finished, true, "the run ends", file: file, line: line)
+        XCTAssertTrue(rounds.roundTwoRequests.isEmpty, "no photo read, no call", file: file, line: line)
+        XCTAssertEqual(nightModes, Array(repeating: false, count: 7), "life nights planned", file: file, line: line)
+        XCTAssertEqual(state.load().repeatUnreadable, ["first": 1], file: file, line: line)
+        XCTAssertNotNil(state.load().repeatUnavailableAt, file: file, line: line)
+        XCTAssertEqual(lastNight?.outcome, .unavailable, file: file, line: line)
+        XCTAssertEqual(lastNight?.tries.last, Self.roundTwoUnreadable, file: file, line: line)
+    }
+
+    /// Each read gives up after its own time limit.
+    func testRoundTwoReadsThatNeverAnswerTimeOut() async throws {
+        try await neverAnswering((timeout: 0.05, budget: 30))
+    }
+
+    /// All the reads give up once the call's read budget is spent.
+    func testRoundTwoReadsStopWhenTheReadBudgetIsSpent() async throws {
+        try await neverAnswering((timeout: 30, budget: 0.2))
+    }
+
     // MARK: - Stored state
 
     func testStateSavedBeforeTheCountLoads() throws {

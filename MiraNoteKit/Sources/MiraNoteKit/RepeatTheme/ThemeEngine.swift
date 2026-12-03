@@ -24,6 +24,12 @@ public struct ThemeDependencies: Sendable {
     public var momentsCap: Int
     /// `themes/failed-asks.json`: unusable asks wait before they are asked again.
     public var cooldown: ThemeAskCooldownStore
+    /// How long one round-2 photo read may take, in real time, before the
+    /// photo counts as unreadable (PhotoKit may never answer).
+    var roundTwoReadTimeout = ComposeSession.readTimeout
+    /// How long all the photo reads of one round-2 call may take together,
+    /// in real time; the photos not read by then count as unreadable.
+    var roundTwoReadBudget = ThemeEngine.roundTwoReadBudget
 
     public init(library: PhotoLibraryReading, analyzer: PhotoAnalyzing, analyses: AnalysisStore,
                 photos: ThemePhotoStore, themes: ThemeLibrary, rounds: RoundLog, window: ThemeWindowStore,

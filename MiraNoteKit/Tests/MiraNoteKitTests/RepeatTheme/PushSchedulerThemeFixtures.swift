@@ -25,18 +25,24 @@ extension PushSchedulerThemeCase {
     }()
 
     /// `imageData` reads a photo for round 1 and round 2 (nil: not readable).
-    func engine(imageData: @escaping @Sendable (String) async -> Data? = { _ in PushSchedulerThemeCase.bigJPEG })
-        -> ThemeEngine {
+    /// `reads`, when given, replaces round 2's real-time read limits.
+    func engine(imageData: @escaping @Sendable (String) async -> Data? = { _ in PushSchedulerThemeCase.bigJPEG },
+                reads: (timeout: TimeInterval, budget: TimeInterval)? = nil) -> ThemeEngine {
         let clock = self.clock!
         let zone = self.zone!
-        return ThemeEngine(ThemeDependencies(
+        var deps = ThemeDependencies(
             library: library, analyzer: ThemeFakeAnalyzer(),
             analyses: AnalysisStore(directory: folder.appendingPathComponent("analysis")), photos: themePhotos,
             themes: themeLibrary, rounds: roundLog,
             window: ThemeWindowStore(file: folder.appendingPathComponent("themes/window.json")),
             runs: ThemeRunLog(file: folder.appendingPathComponent("themes/runs.json")), client: rounds,
             imageData: imageData, now: { clock.now }, calendar: zone.calendar,
-            cooldown: ThemeAskCooldownStore(file: folder.appendingPathComponent("themes/failed-asks.json"))))
+            cooldown: ThemeAskCooldownStore(file: folder.appendingPathComponent("themes/failed-asks.json")))
+        if let reads {
+            deps.roundTwoReadTimeout = reads.timeout
+            deps.roundTwoReadBudget = reads.budget
+        }
+        return ThemeEngine(deps)
     }
 
     func scheduler() -> PushScheduler { makeScheduler(themeEngine: engine()) }

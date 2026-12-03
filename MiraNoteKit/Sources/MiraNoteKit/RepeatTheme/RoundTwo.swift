@@ -172,17 +172,28 @@ struct RoundTwoCall: Sendable {
 }
 
 extension ThemeEngine {
+    /// The longest all the photo reads of one round-2 call may take together.
+    static let roundTwoReadBudget: TimeInterval = 60
+
     /// Asks round 2 about `theme` (a test push asks afresh: no stored
     /// answer is reused). The candidates that can be read are numbered from
     /// 1 in the order given, as 336 px images with no metadata; the reply
     /// goes in the round log, with `notJSON` when it is not an answer.
-    /// `facts` (by photo id) say when and where a photo was taken.
+    /// `facts` (by photo id) say when and where a photo was taken. A read
+    /// that takes over `deps.roundTwoReadTimeout`, or one not done when
+    /// `deps.roundTwoReadBudget` is spent, counts as unreadable.
     func roundTwo(theme: RoundTwoRequest.Theme, candidates: [String], pushed: [String], blocked: [String],
                   themeId: String, facts: [String: RoundTwoRequest.PhotoFacts] = [:]) async -> RoundTwoCall {
         var numbering: [Int: String] = [:]
         var images: [(n: Int, jpeg: Data)] = []
+        let read = deps.imageData
+        // Real time, as the read limit's own wait: the injected clock does not move while PhotoKit hangs.
+        let deadline = ProcessInfo.processInfo.systemUptime + deps.roundTwoReadBudget
         for id in candidates {
-            guard let data = await deps.imageData(id),
+            let left = deadline - ProcessInfo.processInfo.systemUptime
+            guard left > 0 else { break }
+            let limit = min(deps.roundTwoReadTimeout, left)
+            guard let data = await ComposeSession.first(within: limit, { await read(id) }),
                   let jpeg = UploadImage.prepare(data, maxPixel: Self.imagePixels) else { continue }
             let number = images.count + 1
             numbering[number] = id
