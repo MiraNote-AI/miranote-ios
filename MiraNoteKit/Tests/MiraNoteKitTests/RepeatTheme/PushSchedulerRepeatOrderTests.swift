@@ -156,6 +156,101 @@ final class PushSchedulerRepeatOrderTests: PushSchedulerThemeCase {
         XCTAssertEqual(log.runs().first?.repeatNights?.first?.tries, [PushScheduler.turnLeftToNextNight])
     }
 
+    /// Tonight's turn is due and tomorrow is empty, but tomorrow's fill
+    /// finds nothing: no row says the next night took the turn.
+    func testTurnLeftToAFillThatPushesNothingLogsNoDeferral() async throws {
+        try threeHiddenThemes()
+        library.add("m", start: start.addingTimeInterval(-3 * 86_400), count: 6)
+        try deliveredLife(3)
+        similar(for: ["A", "B", "C"])
+        await scheduler().appBecameActive()
+        XCTAssertEqual(Array(modes.prefix(2)), ["L", "-"], "\(modes)")
+        let nights = try XCTUnwrap(log.runs().first?.repeatNights)
+        XCTAssertFalse(nights.contains { $0.tries == [PushScheduler.turnLeftToNextNight] }, "\(nights)")
+        XCTAssertEqual(nights.first?.slotDay, slotDay(slots[1]), "tomorrow's fill is the first row")
+    }
+
+    /// The debug page leaves a turn due on a life night to an empty next
+    /// night, as the run does (a fill would take it).
+    func testPlanPageLeavesTheTurnToAnEmptyNextNight() async throws {
+        try threeHiddenThemes()
+        library.add("m", start: start.addingTimeInterval(-3 * 86_400), count: 6)
+        try deliveredLife(3)
+        similar(for: ["A", "B", "C"])
+        let scheduler = scheduler()
+        await scheduler.appBecameActive()
+        XCTAssertEqual(Array(modes.prefix(2)), ["L", "-"], "\(modes)")
+        let snapshot = await scheduler.snapshot()
+        let plan = try XCTUnwrap(snapshot.repeatPlan)
+        XCTAssertEqual(plan.nextTurnDay, slotDay(slots[1]), "tonight's turn is left to tomorrow's fill")
+    }
+
+    // MARK: - A fragment a turn takes back is placed again (I-1)
+
+    /// Six life fragments for seven nights.
+    private func sixFragments() {
+        library = FakeLibrary(now: start, groups: [9, 8, 7, 6, 5, 4])
+    }
+
+    /// One theme: the turn takes tonight; the fragment it takes back goes
+    /// to the night the life plan left empty, on its stored answer.
+    func testFragmentATurnTakesBackFillsTheEmptyNight() async throws {
+        sixFragments()
+        let ids = try seed("t", days: Array(10...19))
+        try themeLibrary.save([big(members: ids)])
+        try deliveredLife(3)
+        await scheduler().appBecameActive()
+        XCTAssertEqual(modes, ["R", "L", "L", "L", "L", "L", "L"])
+        XCTAssertEqual(log.runs().first?.emptyDays, [:])
+        let taken = try XCTUnwrap(ledger.load().first { $0.removedReason == .replaced })
+        XCTAssertEqual(row(on: slots[6])?.groupKey, taken.groupKey, "placed again on night 7")
+        XCTAssertEqual(lifeSubmits.count, 6, "no compose for it again")
+    }
+
+    /// Two themes: both turns push, and a fragment taken back takes night 7.
+    func testFragmentsTwoTurnsTakeBackLeaveNoNightEmpty() async throws {
+        sixFragments()
+        let first = try seed("f", days: Array(10...21))
+        let second = try seed("s", days: Array(40...51))
+        try themeLibrary.save([big("first", name: "First", members: first),
+                               big("second", name: "Second", members: second)])
+        try deliveredLife(3)
+        await scheduler().appBecameActive()
+        XCTAssertEqual(modes, ["R", "L", "L", "L", "R", "L", "L"])
+        XCTAssertEqual(log.runs().first?.emptyDays, [:])
+    }
+
+    /// Three themes: night 7 takes a fragment a turn took back, not a fill.
+    func testNoFillWhileAFragmentATurnTookBackFits() async throws {
+        sixFragments()
+        let first = try seed("f", days: Array(10...21))
+        let second = try seed("s", days: Array(40...51))
+        let third = try seed("h", days: Array(70...81))
+        try themeLibrary.save([big("first", name: "First", members: first),
+                               big("second", name: "Second", members: second),
+                               big("third", name: "Third", members: third)])
+        try deliveredLife(3)
+        await scheduler().appBecameActive()
+        XCTAssertEqual(modes, ["R", "L", "L", "L", "R", "L", "L"])
+        XCTAssertEqual(client.repeatMetas.count, 2, "no compose for a fill")
+        XCTAssertEqual(rounds.roundTwoRequests.count, 2, "no round 2 for a fill")
+    }
+
+    // MARK: - The run log
+
+    /// The life push a turn took back is marked so in the run's groups.
+    func testRunLogMarksTheLifePushATurnTookBack() async throws {
+        let ids = try seed("t", days: Array(10...19))
+        try themeLibrary.save([big(members: ids)])
+        try deliveredLife(3)
+        await scheduler().appBecameActive()
+        let run = try XCTUnwrap(log.runs().first)
+        let tonight = run.groups.filter { $0.slotDay == slotDay(slots[0]) }
+        XCTAssertEqual(tonight.map(\.outcome), [.ok])
+        XCTAssertEqual(tonight.map(\.message), [PushScheduler.takenByRepeat])
+        XCTAssertTrue(run.groups.filter { $0.slotDay != slotDay(slots[0]) }.allSatisfy { $0.message == nil })
+    }
+
     // MARK: - G5: no extra compose
 
     /// Nights already planned: the turn takes one night's push, and no life

@@ -4,15 +4,19 @@ extension PushScheduler {
     /// The repeat plan's numbers for the page; the rotation is walked over
     /// the seven nights as `repeatWalk` does: a night with a repeat push is
     /// the next turn, one with a life push counts, an empty one does not,
-    /// and a turn due the night before a repeat push is left to it.
+    /// and a turn due on a life night is left to a next night that holds a
+    /// repeat push or is empty (a fill would take it, unless held back).
     func repeatPlan(days: [SchedulerSnapshot.Day], active: [LedgerEntry]) -> RepeatPlanSnapshot? {
         guard let engine = deps.themeEngine else { return nil }
         let tuning = deps.tuning.load()
         let rotation = RepeatRotation(ledger: deps.ledger.load(), n: tuning.rotationN)
+        let fills = !repeatHeldBack()
         var walk = rotation
         var next: String?
         for (index, day) in days.enumerated() {
-            let leftToNext = days.indices.contains(index + 1) && days[index + 1].entry?.isRepeat == true
+            let following = days.indices.contains(index + 1) ? days[index + 1] : nil
+            let nextTakes = following.map { $0.entry?.isRepeat == true || ($0.entry == nil && fills) } ?? false
+            let leftToNext = day.entry != nil && nextTakes
             if day.entry?.isRepeat == true || (walk.isRepeatTurn && !leftToNext) {
                 next = day.slotDay
                 break
