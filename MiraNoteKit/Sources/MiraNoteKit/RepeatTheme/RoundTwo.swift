@@ -171,6 +171,9 @@ struct RoundTwoCall: Sendable {
     var numbering: [Int: String]
     var result: Result<RoundTwoAnswer, RoundTwoFailure>
     var usage: RoundUsage?
+    /// The read budget ran out before every candidate was read: the call
+    /// went with the photos read in time.
+    var readsCut = false
 }
 
 extension ThemeEngine {
@@ -186,7 +189,8 @@ extension ThemeEngine {
     /// that takes over `deps.roundTwoReadTimeout`, or one not done when
     /// `deps.roundTwoReadBudget` is spent, counts as unreadable; the photos
     /// read must span `RoundTwo.minDays` of `days` (photo id -> local day),
-    /// or nothing is sent (`unreadableImages`).
+    /// or nothing is sent (`unreadableImages`). A call made after the budget
+    /// cut the reads says so (`readsCut`).
     func roundTwo(theme: RoundTwoRequest.Theme, candidates: [String], days: [String: String], pushed: [String],
                   blocked: [String], themeId: String,
                   facts: [String: RoundTwoRequest.PhotoFacts] = [:]) async -> RoundTwoCall {
@@ -205,6 +209,7 @@ extension ThemeEngine {
             numbering[number] = id
             images.append((number, jpeg))
         }
+        let cut = numbering.count < candidates.count && ProcessInfo.processInfo.systemUptime >= deadline
         let readDays = Set(numbering.values.compactMap { days[$0] }).count
         guard readDays >= RoundTwo.minDays else {
             return RoundTwoCall(numbering: [:], result: .failure(.unreadableImages(days: readDays)), usage: nil)
@@ -218,7 +223,7 @@ extension ThemeEngine {
             let failure = error as? ThemeRoundError ?? .unreachable
             var usage: RoundUsage?
             if case .model(_, let spent) = failure { usage = spent }
-            return RoundTwoCall(numbering: numbering, result: .failure(.call(failure)), usage: usage)
+            return RoundTwoCall(numbering: numbering, result: .failure(.call(failure)), usage: usage, readsCut: cut)
         }
         let answer = RoundTwoAnswer.parse(reply.reply)
         try? deps.rounds.append(RoundLogEntry(at: deps.now(), kind: "round2", themeId: themeId,
@@ -226,7 +231,7 @@ extension ThemeEngine {
                                               usage: reply.usage, problem: answer == nil ? .notJSON : nil,
                                               where: [:]))
         return RoundTwoCall(numbering: numbering, result: answer.map { .success($0) } ?? .failure(.notJSON),
-                            usage: reply.usage)
+                            usage: reply.usage, readsCut: cut)
     }
     // swiftlint:enable function_parameter_count
 }

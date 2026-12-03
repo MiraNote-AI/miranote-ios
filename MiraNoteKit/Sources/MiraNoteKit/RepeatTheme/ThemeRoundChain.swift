@@ -108,8 +108,9 @@ enum ThemeRoundChain {
         /// 429, any other HTTP error) or its answer was not JSON.
         case unavailable(String)
         /// Too few candidate images could be read (not downloaded yet) to
-        /// span 5 days: no call made. Ends the chain as `unavailable` does,
-        /// naming the theme.
+        /// span 5 days: no call made. Or the read budget cut the reads and
+        /// the answer on the photos read left under 5 days. Ends the chain
+        /// as `unavailable` does, naming the theme.
         case unreadable(String)
         /// The backend refused the theme's request (400: its images) or the
         /// model failed on it for another reason than a timeout (502, billed
@@ -256,6 +257,11 @@ enum ThemeRoundChain {
             let left = RoundTwo.survivors(answer, candidates: call.numbering, aesthetics: context.aesthetics,
                                           days: context.days)
             guard left.days >= RoundTwo.minDays else {
+                // The photos the budget left unread may be what is missing: not a judgment of the theme.
+                guard !call.readsCut else {
+                    let reason = "\(row.name): \(left.days) days left after round 2 on the photos read in time"
+                    return (.unreadable(reason), call.usage)
+                }
                 return (.short("\(row.name): \(left.days) days left after round 2"), call.usage)
             }
             return (.passed(photos: left.photos), call.usage)

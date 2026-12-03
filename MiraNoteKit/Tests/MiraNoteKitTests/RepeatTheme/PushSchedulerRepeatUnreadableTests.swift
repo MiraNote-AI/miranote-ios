@@ -165,6 +165,27 @@ final class PushSchedulerRepeatUnreadableTests: PushSchedulerTroubleCase {
         try await neverAnswering((timeout: 30, budget: 0.2))
     }
 
+    /// The read budget runs out after First's 6 oldest days are read: the
+    /// call goes, and the answer leaving under 5 days is an unreadable
+    /// ending (counted), not a judgment that rests First at once.
+    func testShortAnswerOnReadsCutByTheBudgetIsUnreadable() async throws {
+        try twoThemes()
+        let quick = Set((16...21).map { "f-\($0)" })
+        let scheduler = makeScheduler(themeEngine: engine(imageData: { id in
+            if quick.contains(id) { return PushSchedulerThemeCase.bigJPEG }
+            try? await Task.sleep(for: .seconds(3600))
+            return nil
+        }, reads: (timeout: 30, budget: 0.3)))
+        rounds.roundTwoReply = { request, _ in FakeRoundClient.roundTwoAnswer(request, notBelonging: [1, 2]) }
+        await scheduler.appBecameActive()
+        XCTAssertEqual(rounds.roundTwoRequests.first?.photos.count, 6, "the 6 days read before the budget ran out")
+        XCTAssertTrue(themeTries.load().isEmpty, "First does not rest")
+        XCTAssertEqual(state.load().repeatTroubles, ["first": 1])
+        XCTAssertNotNil(state.load().repeatUnavailableAt)
+        XCTAssertEqual(lastNight?.outcome, .unavailable)
+        XCTAssertEqual(lastNight?.tries.last, "First: 4 days left after round 2 on the photos read in time")
+    }
+
     // MARK: - Stored state
 
     /// A count saved before errors joined it (as `repeatUnreadable`) still loads.
