@@ -107,9 +107,9 @@ final class PushSchedulerRepeatMenuTests: PushSchedulerThemeCase {
         let scheduler = scheduler()
         let client = self.client!
         let blocked = FlagBox(false)
-        hook.action = { number in
-            guard number == 1 else { return }
-            XCTAssertEqual(client.repeatMetas.count, 1, "the compose is in flight")
+        hook.action = { _ in
+            // The first sleep of tonight's compose (the life walk polls before it).
+            guard !blocked.value, client.repeatMetas.count == 1 else { return }
             let replan = await scheduler.blockTheme("big")
             XCTAssertNil(replan, "nothing to take back yet")
             blocked.value = true
@@ -124,10 +124,9 @@ final class PushSchedulerRepeatMenuTests: PushSchedulerThemeCase {
         XCTAssertEqual(log.runs().first?.repeatNights?.map(\.outcome), [.notScheduled])
     }
 
-    /// Every night empty (hidden photos): A takes the repeat turn, then the
-    /// fill pass tries B and C on the first empty nights. B, blocked while
-    /// its compose runs, is not written, and no later night asks round 2 or
-    /// the compose about it again.
+    /// Every night empty (hidden photos): the fills try A, B and C on the
+    /// first nights. B, blocked while its compose runs, is not written, and
+    /// no later night asks round 2 or the compose about it again.
     func testDebugBlockDuringAFillComposeAsksForItOnce() async throws {
         var rows: [ThemeRow] = []
         for (index, prefix) in ["a", "b", "c"].enumerated() {
@@ -152,9 +151,9 @@ final class PushSchedulerRepeatMenuTests: PushSchedulerThemeCase {
         XCTAssertTrue(blocked.value, "B blocked mid-compose")
         XCTAssertEqual(rounds.roundTwoRequests.map(\.theme.name), ["A", "B", "C"])
         XCTAssertEqual(client.repeatMetas.count, 3, "one compose each")
-        XCTAssertEqual(activeRepeat.map(\.themeId), ["c", "a"], "C takes the night after B's")
+        XCTAssertEqual(activeRepeat.map(\.themeId), ["a", "c"], "C takes the night after B's")
         let nights = log.runs().first?.repeatNights?.map { "\($0.themeName ?? "-") \($0.outcome)" }
-        XCTAssertEqual(nights, ["B notScheduled", "C scheduled", "A scheduled"])
+        XCTAssertEqual(nights, ["A scheduled", "B notScheduled", "C scheduled"])
     }
 
     /// Blocked while the run composes tonight's push of another theme, a

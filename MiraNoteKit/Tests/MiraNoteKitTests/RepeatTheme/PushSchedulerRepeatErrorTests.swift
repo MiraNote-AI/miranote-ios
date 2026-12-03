@@ -41,12 +41,12 @@ final class PushSchedulerRepeatErrorTests: PushSchedulerTroubleCase {
         let stop = ComposeSession.stop(for: ComposeError.server(422))
         let reason = "First: \(PushScheduler.describe(stop.attempt))"
         for count in 1...2 {
-            client.pollErrors = [.server(422)]
+            client.repeatPollErrors = [.server(422)]
             try await troubledRun(scheduler, count, reason: reason)
         }
         let held = state.load().repeatUnavailableAt
 
-        client.pollErrors = [.server(422)]
+        client.repeatPollErrors = [.server(422)]
         await scheduler.appBecameActive()
         try assertRested(since: held, reason: reason)
         XCTAssertEqual(client.repeatMetas.count, 3, "round 2 passed and the compose was asked each time")

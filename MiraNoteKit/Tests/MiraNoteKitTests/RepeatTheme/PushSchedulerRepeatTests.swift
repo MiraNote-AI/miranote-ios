@@ -325,7 +325,7 @@ final class PushSchedulerRepeatTurnTests: PushSchedulerThemeCase {
     func testComposeTransportFailureIsUnavailableWithoutCooldown() async throws {
         let ids = try seed("t", days: Array(10...19))
         try themeLibrary.save([big(members: ids)])
-        client.submitErrors = [.unauthorized]
+        client.repeatSubmitErrors = [ComposeError.unauthorized]
         await scheduler().appBecameActive()
         XCTAssertEqual(nightModes, Array(repeating: false, count: 7))
         XCTAssertTrue(themeTries.load().isEmpty)

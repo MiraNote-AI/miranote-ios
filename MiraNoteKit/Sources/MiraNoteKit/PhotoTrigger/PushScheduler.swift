@@ -132,7 +132,7 @@ public actor PushScheduler {
     var lastRanking: TriggerRanking?
     /// Notifications being added whose ledger row is not written yet: not orphans to `reconcile`.
     var adding: Set<String> = []
-    /// The repeat or fill pass runs: ended there, nights may be left unplanned.
+    /// Repeat work runs (`keepRepeats`, `repeatWalk`): ended there, nights may be left unplanned.
     var repeatInFlight = false
 
     public init(_ dependencies: SchedulerDependencies) {
@@ -262,16 +262,16 @@ public actor PushScheduler {
         guard mine == generation else { return }
         lastRanking = ranking
         await dropDisallowed()
-        // No repeat themes in this build (nil): the life plan has every night, as before.
-        let repeats = await repeatPass(slots: slots, calendar: calendar, generation: mine)
-        guard repeats == nil || mine == generation else { return }
-        let context = plan(ranking, slots: slots.filter { repeats?.repeatSlots.contains($0) != true },
+        // Turns and fills wait for the life walk (I3). No repeat themes (nil): life has every night.
+        let kept = await keepRepeats(slots: slots, calendar: calendar, generation: mine)
+        guard kept == nil || mine == generation else { return }
+        let context = plan(ranking, slots: slots.filter { kept?.repeatSlots.contains($0) != true },
                            calendar: calendar, generation: mine)
         run.fragments = ranking.fragments.count
         run.candidates = context.candidateCount
         await walk(context)
         guard mine == generation else { return }
-        let held = await fillNights(&run, repeats: repeats, context: context, slots: slots)
+        let held = await runRepeats(&run, kept: kept, context: context, slots: slots)
         guard mine == generation else { return }
         run.groups = work.outcomes
         run.aiSent = work.aiSent

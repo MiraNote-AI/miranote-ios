@@ -18,6 +18,10 @@ final class PushSchedulerRepeatBackoffTests: PushSchedulerThemeCase {
         try deliveredLife(3)
     }
 
+    /// When the repeat work of a first run starts: after the life walk,
+    /// whose one batch poll waits `pollInterval`.
+    private var afterLifeWalk: Date { start.addingTimeInterval(PushScheduler.pollInterval) }
+
     // MARK: - An error on the theme's request (owner decision C, 12-02)
 
     /// A compose 400, 413 or 422 is an error, not a judgment: no theme
@@ -25,7 +29,7 @@ final class PushSchedulerRepeatBackoffTests: PushSchedulerThemeCase {
     func testComposeRequestErrorHoldsBackWithoutRest() async throws {
         for error in [ComposeError.badRequest("photos refused"), .server(413), .server(422)] {
             try twoThemes()
-            client.pollErrors = [error]
+            client.repeatPollErrors = [error]
             let scheduler = scheduler()
             await scheduler.appBecameActive()
             XCTAssertEqual(nightModes, Array(repeating: false, count: 7), "\(error)")
@@ -54,7 +58,7 @@ final class PushSchedulerRepeatBackoffTests: PushSchedulerThemeCase {
             XCTAssertEqual(rounds.roundTwoRequests.map(\.theme.name), ["First"], "\(error): the chain ends")
             XCTAssertTrue(client.repeatMetas.isEmpty, "\(error)")
             XCTAssertTrue(themeTries.load().isEmpty, "\(error): no theme rests")
-            XCTAssertEqual(state.load().repeatUnavailableAt, start, "\(error): held back")
+            XCTAssertEqual(state.load().repeatUnavailableAt, afterLifeWalk, "\(error): held back")
             XCTAssertEqual(state.load().repeatTroubles, ["first": 1], "\(error)")
             let night = try XCTUnwrap(log.runs().first?.repeatNights?.first)
             XCTAssertEqual(night.outcome, .unavailable, "\(error)")
@@ -73,12 +77,12 @@ final class PushSchedulerRepeatBackoffTests: PushSchedulerThemeCase {
 
     func testComposeOutageHoldsRepeatTurnsBackForThreeHours() async throws {
         try twoThemes()
-        client.submitErrors = [.server(503)]
+        client.repeatSubmitErrors = [ComposeError.server(503)]
         let scheduler = scheduler()
         await scheduler.appBecameActive()
         XCTAssertEqual(nightModes, Array(repeating: false, count: 7))
         XCTAssertTrue(themeTries.load().isEmpty, "no theme rests")
-        XCTAssertEqual(state.load().repeatUnavailableAt, start)
+        XCTAssertEqual(state.load().repeatUnavailableAt, afterLifeWalk)
         XCTAssertEqual(log.runs().first?.repeatNights?.map(\.outcome), [.unavailable])
         XCTAssertEqual(rounds.roundTwoRequests.count, 1)
 
@@ -89,7 +93,7 @@ final class PushSchedulerRepeatBackoffTests: PushSchedulerThemeCase {
         XCTAssertEqual(client.repeatMetas.count, 0)
         XCTAssertEqual(log.runs().first?.repeatNights, [])
         XCTAssertEqual(active.count, 7, "the nights are life nights")
-        XCTAssertEqual(state.load().repeatUnavailableAt, start, "still held back")
+        XCTAssertEqual(state.load().repeatUnavailableAt, afterLifeWalk, "still held back")
 
         clock.advance(2 * 3600)
         await scheduler.appBecameActive()
@@ -156,7 +160,7 @@ final class PushSchedulerRepeatBackoffTests: PushSchedulerThemeCase {
         for step in ["compose 404", "round 2 model timeout"] {
             try twoThemes()
             if step == "compose 404" {
-                client.pollErrors = [.server(404)]
+                client.repeatPollErrors = [.server(404)]
             } else {
                 rounds.roundTwoErrors = [ThemeRoundError.model(reason: "timeout", usage: FakeRoundClient.usage)]
             }
@@ -191,7 +195,7 @@ final class PushSchedulerRepeatBackoffTests: PushSchedulerThemeCase {
             let scheduler = scheduler()
             await scheduler.appBecameActive()
             XCTAssertTrue(themeTries.load().isEmpty, "\(step): no theme rests")
-            XCTAssertEqual(state.load().repeatUnavailableAt, start, step)
+            XCTAssertEqual(state.load().repeatUnavailableAt, afterLifeWalk, step)
             XCTAssertEqual(log.runs().first?.repeatNights?.map(\.outcome), [.unavailable], step)
 
             clock.advance(3600)
@@ -265,7 +269,7 @@ final class PushSchedulerRepeatBackoffTests: PushSchedulerThemeCase {
         let scheduler = scheduler()
         await scheduler.appBecameActive()
         XCTAssertEqual(rounds.roundTwoRequests.map(\.theme.name), ["Second"], "First rests this week")
-        XCTAssertEqual(themeTries.load()["first"], start, "stored again at now")
+        XCTAssertEqual(themeTries.load()["first"], afterLifeWalk, "stored again at now")
 
         clock.advance(Double(RepeatTuning.standard.tryCooldownDays) * 86_400)
         await scheduler.appBecameActive()

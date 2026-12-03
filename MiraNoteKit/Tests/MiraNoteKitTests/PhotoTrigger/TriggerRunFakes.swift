@@ -191,6 +191,9 @@ final class FakeClient: ComposeClient, @unchecked Sendable {
     var failedMessage = "failed"
     /// Thrown by the next polls, one per `poll` or `pollMany` call.
     var pollErrors: [ComposeError] = []
+    /// Thrown by the next polls of a repeat-theme job, before `pollErrors`
+    /// (a life fragment's polls go on).
+    var repeatPollErrors: [ComposeError] = []
     private(set) var submitted: [String] = []
     private(set) var lastMeta: ComposeMeta?
     /// Every meta submitted, in order.
@@ -255,6 +258,7 @@ final class FakeClient: ComposeClient, @unchecked Sendable {
 
     func poll(_ jobId: String) async throws -> ComposeJobStatus {
         try lock.withLock {
+            if jobs[jobId]?.date == Self.repeatDate, !repeatPollErrors.isEmpty { throw repeatPollErrors.removeFirst() }
             if !pollErrors.isEmpty { throw pollErrors.removeFirst() }
         }
         return try answer(jobId)
