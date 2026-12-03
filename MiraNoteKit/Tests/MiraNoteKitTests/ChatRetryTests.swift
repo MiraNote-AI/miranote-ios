@@ -41,6 +41,48 @@ final class ChatRetryTests: XCTestCase {
         XCTAssertEqual(viewModel.failedTurn?.reply, viewModel.messages.last?.id, "Try again under the new failure")
     }
 
+    /// The server forgot the session (TTL or restart, #281): the message
+    /// goes out again once, in a new session, and gets its reply.
+    func testAnUnknownSessionStartsANewOneAndTheMessageIsAnswered() async {
+        let chat = TurnScript([.answer, .unknownSession, .answer, .answer])
+        let viewModel = makeViewModel(chat)
+        await viewModel.send("hello")
+        await viewModel.send("still there?")
+        await viewModel.send("and now")
+        let sent = await chat.sent
+        XCTAssertEqual(sent, ["hello", "still there?", "still there?", "and now"])
+        let sessions = await chat.sessions
+        XCTAssertEqual(sessions, [nil, "s", nil, "s"], "the resend starts a session; the next turn carries it")
+        XCTAssertEqual(viewModel.messages.map(\.text), ["hello", "ok", "still there?", "ok", "and now", "ok"])
+        XCTAssertNil(viewModel.failedTurn)
+    }
+
+    /// One new session per message, no loop: a second unknown-session
+    /// answer is a failed turn with Try again.
+    func testAnUnknownSessionIsResentOnlyOnce() async {
+        let chat = TurnScript([.answer, .unknownSession, .unknownSession])
+        let viewModel = makeViewModel(chat)
+        await viewModel.send("hello")
+        await viewModel.send("still there?")
+        let sent = await chat.sent
+        XCTAssertEqual(sent, ["hello", "still there?", "still there?"])
+        let sessions = await chat.sessions
+        XCTAssertEqual(sessions, [nil, "s", nil], "the resend went out with no session")
+        XCTAssertEqual(viewModel.failedTurn?.reply, viewModel.messages.last?.id)
+    }
+
+    /// Any other 404 (a wrong route, the tunnel's page) is not a lost
+    /// session: no resend.
+    func testAnotherNotFoundIsNotResent() async {
+        let chat = TurnScript([.answer, .notFound])
+        let viewModel = makeViewModel(chat)
+        await viewModel.send("hello")
+        await viewModel.send("still there?")
+        let sent = await chat.sent
+        XCTAssertEqual(sent, ["hello", "still there?"])
+        XCTAssertNotNil(viewModel.failedTurn)
+    }
+
     /// A message sent after the failure takes Try again away; a later
     /// failure offers it for that message only, in its own place.
     func testOnlyTheLatestFailureIsRetriedInItsPlace() async {
@@ -143,7 +185,7 @@ private final class BlindOnceStudio: ImageStudioService, @unchecked Sendable {
 
 /// Answers each reply as scripted, in order; then answers.
 private actor TurnScript: ChatService {
-    enum Turn { case offline, answer, slowAnswer }
+    enum Turn { case offline, answer, slowAnswer, unknownSession, notFound }
 
     private var turns: [Turn]
     private(set) var sent: [String] = []
@@ -163,6 +205,10 @@ private actor TurnScript: ChatService {
         switch turn {
         case .offline:
             throw BackendError.offline
+        case .unknownSession:
+            throw BackendError.server(status: 404, detail: #"{"detail":"unknown session_id"}"#)
+        case .notFound:
+            throw BackendError.server(status: 404, detail: #"{"detail":"Not Found"}"#)
         case .slowAnswer:
             try? await Task.sleep(for: .milliseconds(300))
             return ChatReply(text: "ok", sessionID: "s")
