@@ -4,72 +4,14 @@ import XCTest
 /// A theme whose photos stay unreadable (still in iCloud; user decision
 /// 11-30): its first unreadable endings in a row hold repeat turns back
 /// like an outage (R14 b); the third rests it like its own failure.
-final class PushSchedulerRepeatUnreadableTests: PushSchedulerThemeCase {
-    /// The photos round 2 cannot read.
-    private let roundUnreadable = PhotoSwitch()
-
-    /// First ranked above Second; three life pushes delivered: tonight is a
-    /// repeat turn. Returns First's photos.
-    @discardableResult
-    private func twoThemes() throws -> [String] {
-        let first = try seed("f", days: Array(10...21))
-        let second = try seed("s", days: Array(10...17))
-        try themeLibrary.save([big("first", name: "First", members: first),
-                               big("second", name: "Second", members: second)])
-        try deliveredLife(3)
-        return first
-    }
-
-    /// A scheduler whose round 2 cannot read `roundUnreadable`'s photos.
-    private func reading() -> PushScheduler {
-        let unreadable = roundUnreadable
-        return makeScheduler(themeEngine: engine(imageData: { id in
-            unreadable.contains(id) ? nil : PushSchedulerThemeCase.bigJPEG
-        }))
-    }
-
-    private var lastNight: ScheduleRun.RepeatNight? { log.runs().first?.repeatNights?.first }
-
-    private static let roundTwoUnreadable = "First: no photo could be read for round 2"
-    private static let rested = "First: photos unreadable 3 times in a row"
-
-    /// One run, then three hours on (past the backoff).
-    private func unreadableRun(_ scheduler: PushScheduler, _ count: Int, reason: String,
-                               file: StaticString = #filePath, line: UInt = #line) async throws {
-        let began = clock.now
-        await scheduler.appBecameActive()
-        XCTAssertTrue(themeTries.load().isEmpty, "unreadable \(count): no theme rests", file: file, line: line)
-        // Set when the turn failed: the run's compose polls move the clock on a few seconds.
-        let since = try XCTUnwrap(state.load().repeatUnavailableAt, "unreadable \(count): held back",
-                                  file: file, line: line)
-        XCTAssertTrue((began...clock.now).contains(since), file: file, line: line)
-        XCTAssertEqual(state.load().repeatUnreadable, ["first": count], file: file, line: line)
-        let night = try XCTUnwrap(lastNight, file: file, line: line)
-        XCTAssertEqual(night.outcome, .unavailable, file: file, line: line)
-        XCTAssertEqual(night.tries.last, reason, file: file, line: line)
-        clock.advance(PushScheduler.repeatBackoff)
-    }
-
-    /// The third unreadable ending in a row: First rests at once, no
-    /// backoff is set, its count is gone and the night is a life night.
-    private func assertRested(since held: Date?, reason: String,
-                              file: StaticString = #filePath, line: UInt = #line) throws {
-        XCTAssertEqual(Set(themeTries.load().keys), ["first"], "First rests", file: file, line: line)
-        XCTAssertNil(state.load().repeatUnreadable, "its count starts over", file: file, line: line)
-        XCTAssertEqual(state.load().repeatUnavailableAt, held, "no new backoff", file: file, line: line)
-        let night = try XCTUnwrap(lastNight, file: file, line: line)
-        XCTAssertEqual(night.outcome, .owed, file: file, line: line)
-        XCTAssertEqual(Array(night.tries.suffix(2)), [reason, Self.rested], file: file, line: line)
-        XCTAssertFalse(row(on: slots[0])?.isRepeat ?? true, "tonight falls back to life", file: file, line: line)
-    }
-
+final class PushSchedulerRepeatUnreadableTests: PushSchedulerTroubleCase {
     // MARK: - Three in a row rest the theme
 
     func testRoundTwoUnreadableThreeTimesRestsTheTheme() async throws {
         roundUnreadable.ids = Set(try twoThemes())
         let scheduler = reading()
-        try await unreadableRun(scheduler, 1, reason: Self.roundTwoUnreadable)
-        try await unreadableRun(scheduler, 2, reason: Self.roundTwoUnreadable)
+        try await troubledRun(scheduler, 1, reason: Self.roundTwoUnreadable)
+        try await troubledRun(scheduler, 2, reason: Self.roundTwoUnreadable)
         let held = state.load().repeatUnavailableAt
 
         await scheduler.appBecameActive()
@@ -89,8 +31,8 @@ final class PushSchedulerRepeatUnreadableTests: PushSchedulerThemeCase {
         library.unreadable = Set(first)
         let scheduler = reading()
         let reason = "First: \(ComposeSession.unreadableMessage)"
-        try await unreadableRun(scheduler, 1, reason: reason)
-        try await unreadableRun(scheduler, 2, reason: reason)
+        try await troubledRun(scheduler, 1, reason: reason)
+        try await troubledRun(scheduler, 2, reason: reason)
         let held = state.load().repeatUnavailableAt
 
         await scheduler.appBecameActive()
@@ -111,8 +53,8 @@ final class PushSchedulerRepeatUnreadableTests: PushSchedulerThemeCase {
         roundUnreadable.ids = Set(first.dropFirst(3))
         let scheduler = reading()
         let reason = "First: photos of only 3 days could be read for round 2"
-        try await unreadableRun(scheduler, 1, reason: reason)
-        try await unreadableRun(scheduler, 2, reason: reason)
+        try await troubledRun(scheduler, 1, reason: reason)
+        try await troubledRun(scheduler, 2, reason: reason)
         let held = state.load().repeatUnavailableAt
 
         await scheduler.appBecameActive()
@@ -126,14 +68,14 @@ final class PushSchedulerRepeatUnreadableTests: PushSchedulerThemeCase {
         let first = try twoThemes()
         roundUnreadable.ids = Set(first)
         let scheduler = reading()
-        try await unreadableRun(scheduler, 1, reason: Self.roundTwoUnreadable)
-        try await unreadableRun(scheduler, 2, reason: Self.roundTwoUnreadable)
+        try await troubledRun(scheduler, 1, reason: Self.roundTwoUnreadable)
+        try await troubledRun(scheduler, 2, reason: Self.roundTwoUnreadable)
 
         roundUnreadable.ids = []
         await scheduler.appBecameActive()
         let pushed = try XCTUnwrap(row(on: slots[0]))
         XCTAssertEqual(pushed.themeId, "first")
-        XCTAssertNil(state.load().repeatUnreadable, "a scheduled push starts the count over")
+        XCTAssertNil(state.load().repeatTroubles, "a scheduled push starts the count over")
 
         // The push is taken back (as if its photos had gone): First may be tried again tonight.
         try ledger.save(ledger.load().map {
@@ -148,43 +90,44 @@ final class PushSchedulerRepeatUnreadableTests: PushSchedulerThemeCase {
         await scheduler.appBecameActive()
         XCTAssertEqual(lastNight?.outcome, .unavailable)
         XCTAssertTrue(themeTries.load().isEmpty, "the first of a new count: First does not rest")
-        XCTAssertEqual(state.load().repeatUnreadable, ["first": 1])
+        XCTAssertEqual(state.load().repeatTroubles, ["first": 1])
     }
 
     func testOutageKeepsTheCount() async throws {
         let first = try twoThemes()
         roundUnreadable.ids = Set(first)
         let scheduler = reading()
-        try await unreadableRun(scheduler, 1, reason: Self.roundTwoUnreadable)
-        try await unreadableRun(scheduler, 2, reason: Self.roundTwoUnreadable)
+        try await troubledRun(scheduler, 1, reason: Self.roundTwoUnreadable)
+        try await troubledRun(scheduler, 2, reason: Self.roundTwoUnreadable)
 
         roundUnreadable.ids = []
         rounds.roundTwoErrors = [ThemeRoundError.server(503)]
         await scheduler.appBecameActive()
         XCTAssertEqual(lastNight?.outcome, .unavailable)
         XCTAssertTrue(themeTries.load().isEmpty)
-        XCTAssertEqual(state.load().repeatUnreadable, ["first": 2], "an outage says nothing of the photos")
+        XCTAssertEqual(state.load().repeatTroubles, ["first": 2], "an outage says nothing of the photos")
 
         clock.advance(PushScheduler.repeatBackoff)
         roundUnreadable.ids = Set(first)
         await scheduler.appBecameActive()
         XCTAssertEqual(Set(themeTries.load().keys), ["first"], "the third unreadable ending in a row")
-        XCTAssertNil(state.load().repeatUnreadable)
+        XCTAssertNil(state.load().repeatTroubles)
         XCTAssertEqual(lastNight?.outcome, .owed)
     }
 
-    /// A rest for another reason (here a refused call) starts the count over.
-    func testRefusalRestartsTheCount() async throws {
+    /// A rest for another reason (here round 2 finds First like a listed
+    /// name) starts the count over.
+    func testJudgmentRestartsTheCount() async throws {
         let first = try twoThemes()
         roundUnreadable.ids = Set(first)
         let scheduler = reading()
-        try await unreadableRun(scheduler, 1, reason: Self.roundTwoUnreadable)
+        try await troubledRun(scheduler, 1, reason: Self.roundTwoUnreadable)
 
         roundUnreadable.ids = []
-        rounds.roundTwoErrors = [ThemeRoundError.badRequest]
+        similar(for: ["First"])
         await scheduler.appBecameActive()
         XCTAssertEqual(Set(themeTries.load().keys), ["first"])
-        XCTAssertNil(state.load().repeatUnreadable)
+        XCTAssertNil(state.load().repeatTroubles)
     }
 
     // MARK: - A read that never answers
@@ -206,7 +149,7 @@ final class PushSchedulerRepeatUnreadableTests: PushSchedulerThemeCase {
         XCTAssertEqual(finished, true, "the run ends", file: file, line: line)
         XCTAssertTrue(rounds.roundTwoRequests.isEmpty, "no photo read, no call", file: file, line: line)
         XCTAssertEqual(nightModes, Array(repeating: false, count: 7), "life nights planned", file: file, line: line)
-        XCTAssertEqual(state.load().repeatUnreadable, ["first": 1], file: file, line: line)
+        XCTAssertEqual(state.load().repeatTroubles, ["first": 1], file: file, line: line)
         XCTAssertNotNil(state.load().repeatUnavailableAt, file: file, line: line)
         XCTAssertEqual(lastNight?.outcome, .unavailable, file: file, line: line)
         XCTAssertEqual(lastNight?.tries.last, Self.roundTwoUnreadable, file: file, line: line)
@@ -224,33 +167,27 @@ final class PushSchedulerRepeatUnreadableTests: PushSchedulerThemeCase {
 
     // MARK: - Stored state
 
+    /// A count saved before errors joined it (as `repeatUnreadable`) still loads.
+    func testCountSavedUnderItsFirstNameLoads() throws {
+        let old = #"{"lastRunLeftDaysUnfilled":false,"outstanding":{},"repeatUnreadable":{"first":2}}"#
+        let decoded = try TriggerMemory.decoder.decode(SchedulerState.self, from: Data(old.utf8))
+        XCTAssertEqual(decoded.repeatTroubles, ["first": 2])
+    }
+
     func testStateSavedBeforeTheCountLoads() throws {
         let old = #"{"lastRunLeftDaysUnfilled":false,"outstanding":{},"repeatUnavailableAt":"2026-11-01T10:00:00Z"}"#
         let decoded = try TriggerMemory.decoder.decode(SchedulerState.self, from: Data(old.utf8))
-        XCTAssertNil(decoded.repeatUnreadable)
+        XCTAssertNil(decoded.repeatTroubles)
         XCTAssertNotNil(decoded.repeatUnavailableAt)
         var state = decoded
-        state.repeatUnreadable = ["first": 2]
+        state.repeatTroubles = ["first": 2]
         let back = try TriggerMemory.decoder.decode(SchedulerState.self, from: TriggerMemory.encoder.encode(state))
         XCTAssertEqual(back, state)
     }
 
     func testClearAllForgetsTheCounts() async throws {
-        try state.update { $0.repeatUnreadable = ["first": 2] }
+        try state.update { $0.repeatTroubles = ["first": 2] }
         await scheduler().clearAll()
-        XCTAssertNil(state.load().repeatUnreadable)
+        XCTAssertNil(state.load().repeatTroubles)
     }
-}
-
-/// A set of photo ids a fake reader can be asked about from any task.
-private final class PhotoSwitch: @unchecked Sendable {
-    private let lock = NSLock()
-    private var stored: Set<String> = []
-
-    var ids: Set<String> {
-        get { lock.withLock { stored } }
-        set { lock.withLock { stored = newValue } }
-    }
-
-    func contains(_ id: String) -> Bool { lock.withLock { stored.contains(id) } }
 }

@@ -59,9 +59,8 @@ extension ThemePushContext {
 
 /// How a round-2 chain ended. `failed` is always the theme ids to cool
 /// down: the candidates skipped under 5 days of candidates, found like a
-/// listed name, left under 5 days by round 2, or whose call was refused
-/// (`refused`) -- never one whose call failed otherwise, and never one
-/// left untried. `tries` holds one reason each.
+/// listed name, or left under 5 days by round 2 -- never one whose call
+/// failed or erred, and never one left untried. `tries` holds one reason each.
 enum ChainOutcome: Sendable {
     /// `photos`: those left after round 2. `tries` and `failed`: the
     /// candidates before it that failed.
@@ -77,17 +76,18 @@ enum ChainOutcome: Sendable {
     /// reason last in `tries`. The scheduler counts these for the row, in a
     /// row (11-30).
     case unreadable(ThemeRow, usages: [RoundUsage], tries: [String], failed: [String])
-    /// The backend refused the call or the model failed on it (`Try.refused`):
-    /// the theme's own failure, so stop for this run with that candidate
-    /// last in `failed` and its reason last in `tries` (R14 a).
-    case refused(usages: [RoundUsage], tries: [String], failed: [String])
+    /// The backend or the model erred on the row's request (`Try.erred`):
+    /// stop for this run like `unavailable`, its reason last in `tries`.
+    /// Not a judgment of the theme: the scheduler counts these for the
+    /// row with the unreadable ones (owner decision C, 12-02).
+    case erred(ThemeRow, usages: [RoundUsage], tries: [String], failed: [String])
     case cancelled
 
     /// The theme ids to cool down, however the chain ended; nil when cancelled.
     var failed: [String]? {
         switch self {
         case .passed(_, _, _, _, let failed), .none(_, _, let failed), .unavailable(_, _, let failed),
-             .unreadable(_, _, _, let failed), .refused(_, _, let failed):
+             .unreadable(_, _, _, let failed), .erred(_, _, _, let failed):
             return failed
         case .cancelled: return nil
         }
@@ -113,17 +113,18 @@ enum ThemeRoundChain {
         case unreadable(String)
         /// The backend refused the theme's request (400: its images) or the
         /// model failed on it for another reason than a timeout (502, billed
-        /// or not): the theme's own failure, not an outage (R14 a).
-        case refused(String)
+        /// or not): an error on that theme's request, not a judgment of it.
+        /// Ends the chain as `unavailable` does, naming the theme.
+        case erred(String)
     }
 
     /// Walks `ranked` in order. A candidate under 5 days of round-2
     /// candidates is skipped with no call; one round 2 finds like a listed
     /// name, or leaves under 5 days, makes way for the next. Those three go
     /// into `failed`, each with its reason in `tries`, however the chain
-    /// ends. A refused call ends the chain with that candidate in `failed`
-    /// too; any other failed call, or no image read, ends it without. At
-    /// most `maxCalls` calls are made; `isCurrent` is asked before each.
+    /// ends. A failed or erred call, or too few images read, ends it
+    /// without that candidate in `failed`. At most `maxCalls` calls are
+    /// made; `isCurrent` is asked before each.
     static func run(_ ranked: [ThemeCandidate], context: ThemePushContext, engine: ThemeEngine,
                     maxCalls: Int = 3, isCurrent: @Sendable () async -> Bool) async -> ChainOutcome {
         var usages: [RoundUsage] = []
@@ -146,7 +147,7 @@ enum ThemeRoundChain {
             switch outcome {
             case .passed(let photos):
                 return .passed(candidate, photos: photos, usages: usages, tries: tries, failed: failed)
-            case .unavailable(let reason), .unreadable(let reason), .refused(let reason):
+            case .unavailable(let reason), .unreadable(let reason), .erred(let reason):
                 tries.append(reason)
                 return stopped(by: outcome, of: row, usages: usages, tries: tries, failed: failed)
             case .similar(let names):
@@ -161,20 +162,21 @@ enum ThemeRoundChain {
     }
 
     /// How the chain ends when `row`'s call `outcome` failed (its reason
-    /// last in `tries`): a refused theme joins `failed`, an unreadable one
-    /// is named, any other failure cools nothing.
+    /// last in `tries`): an unreadable or erred theme is named, any other
+    /// failure only stops. None cools `row`.
     private static func stopped(by outcome: Try, of row: ThemeRow, usages: [RoundUsage], tries: [String],
                                 failed: [String]) -> ChainOutcome {
         switch outcome {
-        case .refused: return .refused(usages: usages, tries: tries, failed: failed + [row.id])
+        case .erred: return .erred(row, usages: usages, tries: tries, failed: failed)
         case .unreadable: return .unreadable(row, usages: usages, tries: tries, failed: failed)
         default: return .unavailable(usages: usages, tries: tries, failed: failed)
         }
     }
 
-    /// A round-2 failure that is the theme's own (R14 a): its images refused
-    /// (400), or the model failing on them other than by timing out.
-    static func isRefusal(_ failure: RoundTwoFailure) -> Bool {
+    /// A round-2 failure that is an error on the theme's own request: its
+    /// images refused (400), or the model failing on them other than by
+    /// timing out (an empty reason too).
+    static func isThemeError(_ failure: RoundTwoFailure) -> Bool {
         switch failure {
         case .call(.badRequest): return true
         case .call(.model(let reason, _)):
@@ -248,7 +250,7 @@ enum ThemeRoundChain {
         case .failure(let failure):
             let reason = "\(row.name): \(failure.text)"
             if case .unreadableImages = failure { return (.unreadable(reason), call.usage) }
-            return (isRefusal(failure) ? .refused(reason) : .unavailable(reason), call.usage)
+            return (isThemeError(failure) ? .erred(reason) : .unavailable(reason), call.usage)
         case .success(let answer):
             guard answer.similarTo.isEmpty else { return (.similar(answer.similarTo), call.usage) }
             let left = RoundTwo.survivors(answer, candidates: call.numbering, aesthetics: context.aesthetics,

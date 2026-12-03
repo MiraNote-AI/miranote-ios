@@ -1,9 +1,10 @@
 import XCTest
 @testable import MiraNoteKit
 
-/// A repeat turn that fails (ruling R14): the theme's own failure rests it,
-/// an outage or an ended sign-in holds every repeat turn back for three
-/// hours, and a push that passed but was not scheduled says so.
+/// A repeat turn that fails (ruling R14; owner decision C, 12-02): an error
+/// on the theme's request, an outage or an ended sign-in holds every repeat
+/// turn back for three hours, and a push that passed but was not scheduled
+/// says so.
 final class PushSchedulerRepeatBackoffTests: PushSchedulerThemeCase {
     /// First ranked above Second; three life pushes delivered: tonight is a
     /// repeat turn. After `freshStores` the themes are carried over.
@@ -17,30 +18,32 @@ final class PushSchedulerRepeatBackoffTests: PushSchedulerThemeCase {
         try deliveredLife(3)
     }
 
-    // MARK: - The theme's own failure (R14 a)
+    // MARK: - An error on the theme's request (owner decision C, 12-02)
 
-    func testComposeRefusalRestsTheThemeAndTheNextRunTriesTheNext() async throws {
+    /// A compose 400, 413 or 422 is an error, not a judgment: no theme
+    /// rests, the turns are held back, and First's trouble count goes up.
+    func testComposeRequestErrorHoldsBackWithoutRest() async throws {
         for error in [ComposeError.badRequest("photos refused"), .server(413), .server(422)] {
             try twoThemes()
             client.pollErrors = [error]
             let scheduler = scheduler()
             await scheduler.appBecameActive()
             XCTAssertEqual(nightModes, Array(repeating: false, count: 7), "\(error)")
-            XCTAssertEqual(Set(themeTries.load().keys), ["first"], "\(error): the refused theme rests")
-            XCTAssertNil(state.load().repeatUnavailableAt, "\(error): not an outage")
-            XCTAssertEqual(log.runs().first?.repeatNights?.map(\.outcome), [.owed], "\(error)")
+            XCTAssertTrue(themeTries.load().isEmpty, "\(error): no theme rests")
+            XCTAssertNotNil(state.load().repeatUnavailableAt, "\(error): held back")
+            XCTAssertEqual(state.load().repeatTroubles, ["first": 1], "\(error)")
+            XCTAssertEqual(log.runs().first?.repeatNights?.map(\.outcome), [.unavailable], "\(error)")
 
             clock.advance(3600)
             await scheduler.appBecameActive()
-            XCTAssertEqual(rounds.roundTwoRequests.map(\.theme.name), ["First", "Second"],
-                           "\(error): one round-2 call for First, then the next candidate")
-            XCTAssertEqual(client.repeatMetas.count, 2, "\(error): one compose for First, one for Second")
-            XCTAssertEqual(row(on: slots[0])?.themeId, "second", "\(error)")
+            XCTAssertEqual(rounds.roundTwoRequests.map(\.theme.name), ["First"], "\(error): held back")
             try freshStores()
         }
     }
 
-    func testRoundTwoRefusalRestsTheThemeAndTheNextRunAsksAnother() async throws {
+    /// A round-2 400 or a model error that is not a timeout is an error,
+    /// not a judgment: the chain ends, no theme rests, the turns are held back.
+    func testRoundTwoRequestErrorHoldsBackWithoutRest() async throws {
         let errors: [ThemeRoundError] = [.badRequest, .model(reason: "model_error", usage: FakeRoundClient.usage)]
         for error in errors {
             try twoThemes()
@@ -50,18 +53,18 @@ final class PushSchedulerRepeatBackoffTests: PushSchedulerThemeCase {
             XCTAssertEqual(nightModes, Array(repeating: false, count: 7), "\(error)")
             XCTAssertEqual(rounds.roundTwoRequests.map(\.theme.name), ["First"], "\(error): the chain ends")
             XCTAssertTrue(client.repeatMetas.isEmpty, "\(error)")
-            XCTAssertEqual(Set(themeTries.load().keys), ["first"], "\(error): the refused theme rests")
-            XCTAssertNil(state.load().repeatUnavailableAt, "\(error): not an outage")
+            XCTAssertTrue(themeTries.load().isEmpty, "\(error): no theme rests")
+            XCTAssertEqual(state.load().repeatUnavailableAt, start, "\(error): held back")
+            XCTAssertEqual(state.load().repeatTroubles, ["first": 1], "\(error)")
             let night = try XCTUnwrap(log.runs().first?.repeatNights?.first)
-            XCTAssertEqual(night.outcome, .owed, "\(error)")
+            XCTAssertEqual(night.outcome, .unavailable, "\(error)")
             XCTAssertEqual(night.calls, 1, "\(error)")
             XCTAssertEqual(night.tries.count, 1, "\(error)")
             XCTAssertTrue(night.tries.first?.hasPrefix("First: round 2 call failed") == true, "\(error)")
 
             clock.advance(3600)
             await scheduler.appBecameActive()
-            XCTAssertEqual(rounds.roundTwoRequests.map(\.theme.name), ["First", "Second"], "\(error)")
-            XCTAssertEqual(row(on: slots[0])?.themeId, "second", "\(error)")
+            XCTAssertEqual(rounds.roundTwoRequests.map(\.theme.name), ["First"], "\(error): held back")
             try freshStores()
         }
     }

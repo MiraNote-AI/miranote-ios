@@ -48,10 +48,12 @@ public struct ScheduleRun: Codable, Equatable, Sendable {
             /// The night already held a repeat push: it stays.
             case kept
             case scheduled
-            /// Round 2 or the compose found no theme, or refused the one tried
-            /// (it rests): a life night, the turn still owed.
+            /// Round 2 or the compose found no theme, or turned down the one
+            /// tried (it rests): a life night, the turn still owed.
             case owed
-            /// Round 2 or the compose could not be reached: a life night, no theme rests.
+            /// Round 2 or the compose could not be reached, could not read
+            /// the theme's photos or erred on its request: a life night, no
+            /// theme rests (until its third such ending in a row: `owed`).
             case unavailable
             /// Round 2 passed but the push could not be scheduled (notifications
             /// refused, the fake AI switched off, the night's life push now

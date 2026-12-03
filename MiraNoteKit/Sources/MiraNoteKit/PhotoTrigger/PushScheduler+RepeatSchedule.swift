@@ -3,16 +3,19 @@ import Foundation
 /// What became of a night's repeat push.
 enum RepeatPushResult: Sendable, Equatable {
     case scheduled
-    /// The compose turned it down, with the backend's message (decision 8),
-    /// or refused the request as malformed or too large (400, 413, 422; R14 a).
+    /// The compose turned it down, with the backend's message (decision 8).
     case rejected(String)
     /// The compose could not be reached, timed out, was rate limited, gave
     /// any other HTTP error (401, 403, 404, 408, 5xx...) or no JSON
     /// (decision 7), or the sign-in had ended (R14 c): no theme rests.
     case unavailable(String)
     /// Too few of the photos could be read (not downloaded yet): counted
-    /// toward resting the theme (`PushScheduler.unreadableTriesBeforeRest`).
+    /// toward resting the theme (`PushScheduler.troubledTriesBeforeRest`).
     case unreadable(String)
+    /// The compose refused the request as malformed, too large or
+    /// unprocessable (400, 413, 422): an error, not a judgment of the
+    /// theme, counted as `unreadable` is (owner decision C, 12-02).
+    case erred(String)
     /// Not saved, not taken by the system, the night's life push now fires
     /// within the hour, or a fake-AI memory with the switch off.
     case notScheduled
@@ -44,7 +47,7 @@ extension PushScheduler {
             case .rejected(let message) where message == ComposeSession.unreadableMessage:
                 return .unreadable(message)
             case .rejected(let message): return .rejected(message)
-            case .stop where Self.isThemeRefusal(box.status): return .rejected(Self.describe(box.attempt))
+            case .stop where Self.isThemeError(box.status): return .erred(Self.describe(box.attempt))
             case .stop: return .unavailable(Self.describe(box.attempt))
             case .pushed: return .notScheduled
             }
@@ -56,13 +59,13 @@ extension PushScheduler {
                                       context: context, generation: mine)
     }
 
-    /// The statuses with which the compose refuses the theme's own request
-    /// (R14 a): malformed, too large, unprocessable.
-    static let themeRefusalStatuses: Set<Int> = [400, 413, 422]
+    /// The statuses with which the compose refuses the theme's own request:
+    /// malformed, too large, unprocessable.
+    static let themeErrorStatuses: Set<Int> = [400, 413, 422]
 
-    /// A compose stopped with `status` failed for the theme's own request.
-    static func isThemeRefusal(_ status: Int?) -> Bool {
-        status.map(themeRefusalStatuses.contains) ?? false
+    /// A compose stopped with `status` erred on the theme's own request.
+    static func isThemeError(_ status: Int?) -> Bool {
+        status.map(themeErrorStatuses.contains) ?? false
     }
 
     // swiftlint:disable function_parameter_count
