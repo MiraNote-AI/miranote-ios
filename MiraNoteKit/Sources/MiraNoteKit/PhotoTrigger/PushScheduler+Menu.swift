@@ -100,9 +100,10 @@ extension PushScheduler {
     /// The debug Themes page's "Block this theme": blocked as "Not this
     /// theme" blocks it, and its scheduled pushes and its small themes'
     /// taken back (`.menuTheme`), both before this returns. No push row is
-    /// marked: no menu choice was made. Returns the replan that plans the
-    /// freed nights again, under way; nil when no push was taken back, or
-    /// in a build with no theme engine.
+    /// marked: no menu choice was made. A push of it that a run in flight
+    /// is scheduling is not written (`scheduleRepeat` reads the block last).
+    /// Returns the replan that plans the freed nights again, under way; nil
+    /// when no push was taken back, or in a build with no theme engine.
     public func blockTheme(_ themeId: String) async -> Task<Void, Never>? {
         guard let engine = deps.themeEngine else { return nil }
         await engine.block(themeId)

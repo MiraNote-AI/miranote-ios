@@ -130,17 +130,18 @@ extension PushScheduler {
     /// taken back frees its night, which the pass plans again.
     func dropBrokenRepeats(assets: Set<String>) async {
         guard let engine = deps.themeEngine else { return }
-        let rows = engine.deps.themes.load()
-        let refused = Set(rows.filter { $0.status == .blocked || $0.status == .sensitive }.map(\.id))
-        let parents = Dictionary(rows.compactMap { row in row.parentId.map { (row.id, $0) } },
-                                 uniquingKeysWith: { first, _ in first })
-        await removeActive(.menuTheme) { entry in
-            guard entry.isRepeat, let id = entry.themeId else { return false }
-            return refused.contains(id) || parents[id].map(refused.contains) == true
-        }
+        let refused = Self.refusedThemes(engine.deps.themes.load())
+        await removeActive(.menuTheme) { $0.isRepeat && $0.themeId.map(refused.contains) == true }
         await removeActive(.missing) {
             $0.isRepeat && $0.photoIds.filter(assets.contains).count < Self.repeatKeptPhotos
         }
+    }
+
+    /// The ids of `rows` whose pushes may not go out: blocked or sensitive,
+    /// or a small theme whose big theme is (decision 4).
+    static func refusedThemes(_ rows: [ThemeRow]) -> Set<String> {
+        let refused = Set(rows.filter { $0.status == .blocked || $0.status == .sensitive }.map(\.id))
+        return refused.union(rows.filter { $0.parentId.map(refused.contains) == true }.map(\.id))
     }
 
     /// The repeat push the night of `slot` holds, if any. One push a

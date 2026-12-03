@@ -17,7 +17,8 @@ enum RepeatPushResult: Sendable, Equatable {
     /// theme, counted as `unreadable` is (owner decision C, 12-02).
     case erred(String)
     /// Not saved, not taken by the system, the night's life push now fires
-    /// within the hour, or a fake-AI memory with the switch off.
+    /// within the hour, a fake-AI memory with the switch off, or the theme
+    /// blocked while it was composed.
     case notScheduled
     /// Cleared or turned off meanwhile: nothing of it is left.
     case cancelled
@@ -98,8 +99,11 @@ extension PushScheduler {
             try? deps.records.remove(pushId)
             return .notScheduled
         }
-        guard stillRunning(mine), fakeAIAllows(composed.memory) else {
-            // Cleared, turned off, or the fake AI switched off while it was being scheduled: take it back.
+        // Read last before the row is written (no wait in between): a theme
+        // blocked while this run composed it has no row yet to take back.
+        guard stillRunning(mine), fakeAIAllows(composed.memory), !themeRefused(theme.themeId) else {
+            // Cleared, turned off, the fake AI switched off or the theme
+            // blocked while it was being scheduled: take it back.
             await deps.notifications.removePending([identifier])
             try? deps.records.remove(pushId)
             return stillRunning(mine) ? .notScheduled : .cancelled
@@ -119,4 +123,10 @@ extension PushScheduler {
         return .scheduled
     }
     // swiftlint:enable function_parameter_count
+
+    /// `themeId` is blocked or sensitive now, or its big theme is.
+    private func themeRefused(_ themeId: String) -> Bool {
+        guard let engine = deps.themeEngine else { return false }
+        return Self.refusedThemes(engine.deps.themes.load()).contains(themeId)
+    }
 }

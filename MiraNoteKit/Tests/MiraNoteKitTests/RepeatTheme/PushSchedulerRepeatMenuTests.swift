@@ -97,6 +97,33 @@ final class PushSchedulerRepeatMenuTests: PushSchedulerThemeCase {
         XCTAssertFalse(active.contains { $0.themeId == "big" || $0.themeId == "kid" })
     }
 
+    /// Blocked on the debug page while a run composes its push: nothing
+    /// is scheduled yet to take back, and the push the compose brings back
+    /// is not written. Tonight goes to life.
+    func testDebugBlockDuringItsComposeLeavesNoPush() async throws {
+        let ids = try seed("t", days: Array(10...19))
+        try themeLibrary.save([big(members: ids)])
+        try deliveredLife(3)
+        let scheduler = scheduler()
+        let client = self.client!
+        let blocked = FlagBox(false)
+        hook.action = { number in
+            guard number == 1 else { return }
+            XCTAssertEqual(client.repeatMetas.count, 1, "the compose is in flight")
+            let replan = await scheduler.blockTheme("big")
+            XCTAssertNil(replan, "nothing to take back yet")
+            blocked.value = true
+        }
+        await scheduler.appBecameActive()
+        XCTAssertTrue(blocked.value, "blocked mid-compose")
+        XCTAssertEqual(themeLibrary.load().first?.status, .blocked)
+        XCTAssertFalse(ledger.load().contains { $0.themeId == "big" }, "no row of the blocked theme")
+        let pushes = notifier.scheduled.filter { $0.themeId == "big" }.map { PushIdentifier.make($0.pushId) }
+        XCTAssertTrue(notifier.pendingIds.isDisjoint(with: pushes), "no notification of it left")
+        XCTAssertEqual(nightModes, Array(repeating: false, count: 7), "tonight goes to life")
+        XCTAssertEqual(log.runs().first?.repeatNights?.map(\.outcome), [.notScheduled])
+    }
+
     func testNotThisDayKeepsRepeatPushWithoutSharedPhoto() async throws {
         let scheduler = try await scheduleTonight()
         let repeatRow = try XCTUnwrap(activeRepeat.first)
