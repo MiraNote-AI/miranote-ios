@@ -118,12 +118,10 @@ final class PaywallUITests: XCTestCase {
         XCTAssertTrue(paywall.waitForNonExistence(timeout: 5))
         XCTAssertEqual(probeMax("plus"), 0)
         XCTAssertTrue(field.exists, "the page is still there to write on")
-        let strip = app.buttons["style.mic"]
-        XCTAssertTrue(limitLine.waitForExistence(timeout: 3),
-                      "the strip says the free limit, not a retry: \(String(describing: strip.value))")
+        XCTAssertTrue(limitLine.waitForExistence(timeout: 3), "the caption says the free limit, not a retry")
     }
 
-    /// #205 F6B: Go in the chat box while writing rewrites through the same
+    /// #205 F6B: Send in the chat box while writing rewrites through the same
     /// text service, so a used-up allowance opens the paywall there too,
     /// and the caption above the rows says the limit once it closes.
     func testGoInTheChatBoxOpensThePaywallAndTheCaptionSaysTheLimit() {
@@ -131,7 +129,7 @@ final class PaywallUITests: XCTestCase {
         let ask = app.descendants(matching: .any)["writing.ask"]
         ask.tap()
         ask.typeText("make it warmer")
-        app.buttons["writing.go"].tap()
+        app.buttons["writing.send"].tap()
 
         XCTAssertTrue(paywall.waitForExistence(timeout: 5), "the used-up allowance opens the paywall")
         app.buttons["paywall.close"].tap()
@@ -181,9 +179,9 @@ final class PaywallUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Start a memory"].waitForExistence(timeout: 8))
         startWriting("noodle shop")
         expand()
-        // The strip's words for a failed rewrite, whichever they are.
+        // The caption's words for a failed rewrite, whichever they are.
         let failed = app.descendants(matching: .any).matching(NSPredicate(
-            format: "value CONTAINS %@ OR value CONTAINS %@", "free limit", "Couldn't rewrite"
+            format: "label CONTAINS %@ OR label CONTAINS %@", "free limit", "Couldn't rewrite"
         )).firstMatch
         XCTAssertTrue(failed.waitForExistence(timeout: 5), "the 429 came back and the action failed")
         XCTAssertFalse(paywall.waitForExistence(timeout: 2), "no paywall")

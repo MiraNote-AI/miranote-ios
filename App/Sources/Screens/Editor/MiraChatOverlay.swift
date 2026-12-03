@@ -3,36 +3,27 @@ import SwiftUI
 
 /// Handoff screen 06, the Mira canvas chat: a frosted scrim over the canvas
 /// and the dock, Mira's panel with the four quick actions, and the question
-/// box at the bottom, riding on the keyboard: the writing chat box's light
-/// pill with its mic (team lead, 2026-11-22, option B) -- hold to talk or
-/// tap to toggle, Go once there are words. The nav pills stay on top:
-/// Canvas (on glass) and Done both close the chat; a draft stays in the
-/// composer.
+/// box at the bottom, riding on the keyboard: the shared Mira composer
+/// (`MiraComposer`) on the writing chat box's light pill -- the mic, and
+/// the round Send once there are words. The nav pills stay on top: Canvas
+/// (on glass) and Done both close the chat; a draft stays in the composer.
 struct MiraChatOverlay: View {
     @Binding var prompt: String
-    var focus: FocusState<Bool>.Binding
-    /// A take is listening: the mic shows it.
-    let listening: Bool
-    /// A press on the mic is in progress, its take maybe still coming up:
-    /// the mic stays (never Go) under the finger.
-    let pressing: Bool
-    /// Listening, the words on their way, or why nothing landed: over the
-    /// box, and the mic's VoiceOver value.
+    @Binding var caret: Int?
+    @Binding var focus: Bool
+    let dictation: ComposerDictation
+    /// Why the last take brought no words, over the box.
     let caption: String?
-    /// A take let go of is still being written down: Go waits for its
-    /// words, which join the box when they land.
-    let writingDown: Bool
+    let canSend: Bool
     var onUndo: () -> Void
     var undoEnabled: Bool
     var onSend: () -> Void
     var onQuickAction: (String) -> Void
     var onClose: () -> Void
-    var onHoldStart: () -> Void
-    var onHoldEnd: () -> Void
-    /// The system took the touch mid-hold: the take ends as if let go (#218).
-    var onHoldCancel: () -> Void
-    /// Starts or ends the take in one activation (assistive technologies).
-    var onToggle: () -> Void
+    var onMic: () -> Void
+    var onCancel: () -> Void
+    var onFinish: () -> Void
+    var onSystemStop: () -> Void
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -57,7 +48,7 @@ struct MiraChatOverlay: View {
                 miraPanel
                     // A tap on the panel lowers the keyboard; the quick
                     // actions still act.
-                    .onTapGesture { focus.wrappedValue = false }
+                    .onTapGesture { focus = false }
                     .padding(.top, 25)
                 Spacer(minLength: 0)
                 questionBox
@@ -67,29 +58,49 @@ struct MiraChatOverlay: View {
 
     // MARK: Question
 
-    /// The writing chat box, asking Mira about the page: Return or Go
-    /// sends; a paste never does.
+    /// The question box, asking Mira about the page: Return or Send sends;
+    /// a paste never does. Grows to four lines, as the Home chat's does.
     private var questionBox: some View {
-        WritingChatBox(
-            ask: $prompt,
-            focus: focus,
-            listening: listening,
-            pressing: pressing,
-            // No waveform: the words land in this field, which keeps the
-            // keyboard while the mic listens.
-            recorder: nil,
-            status: caption ?? "",
-            canGo: !writingDown,
-            asking: false,
-            goNote: writingDown ? String(appCopy: "Writing it down...") : nil,
-            onGo: onSend,
-            onPress: onHoldStart,
-            onRelease: onHoldEnd,
-            onCancel: onHoldCancel,
-            onToggle: onToggle,
-            onEscape: onClose,
-            names: .chat
-        )
+        MiraComposer(
+            dictation: dictation,
+            hasWords: !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+            canSend: canSend,
+            names: .init(mic: "mira.dictation", send: "mira.ask", cancel: "mira.dictation.cancel",
+                         finish: "mira.dictation.finish", listening: "mira.dictation.listening",
+                         writingDown: "mira.dictation.writingDown"),
+            onMic: onMic,
+            onCancel: onCancel,
+            onFinish: onFinish,
+            onSend: onSend,
+            onSystemStop: onSystemStop
+        ) {
+            ChatTextView(
+                text: $prompt,
+                isFocused: $focus,
+                font: Sans.uiFont(size: 17, weight: 500),
+                caret: $caret,
+                identifier: "mira.input",
+                label: String(appCopy: "Ask Mira anything"),
+                // The canvas's dark keyboard, as the writing's.
+                keyboardAppearance: .dark,
+                onSend: { if canSend { onSend() } }
+            )
+            .frame(maxWidth: .infinity, minHeight: ChatTextView.minHeight, alignment: .leading)
+            .overlay(alignment: .leading) {
+                if prompt.isEmpty {
+                    Text(copy: "Ask Mira anything")
+                        .font(.miraComposer)
+                        .foregroundStyle(Palette.muted)
+                        .allowsHitTesting(false)
+                }
+            }
+        }
+        .padding(.leading, 17)
+        .padding(.trailing, 10)
+        .padding(.vertical, 10)
+        .frame(minHeight: 54)
+        .background(GlassCapsule())
+        .accessibilityAction(.escape, onClose)
         .padding(.horizontal, Metrics.chromeInset)
         // As the writing box's caption: over the box, taking no room.
         .overlay(alignment: .top) {

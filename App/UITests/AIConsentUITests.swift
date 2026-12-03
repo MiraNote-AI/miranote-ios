@@ -133,7 +133,7 @@ final class AIConsentUITests: XCTestCase {
         let ask = app.descendants(matching: .any)["writing.ask"]
         ask.tap()
         ask.typeText("make it warmer")
-        app.buttons["writing.go"].tap()
+        app.buttons["writing.send"].tap()
         XCTAssertTrue(sheet.waitForExistence(timeout: 5), "Go asks first")
 
         app.buttons["aiConsent.notNow"].tap()
@@ -142,7 +142,7 @@ final class AIConsentUITests: XCTestCase {
         XCTAssertEqual(aiSent, 0, "Not now: nothing was sent")
         XCTAssertFalse(fieldValueContains("(rewritten -- mock)", timeout: 1))
 
-        app.buttons["writing.go"].tap()
+        app.buttons["writing.send"].tap()
         XCTAssertTrue(sheet.waitForExistence(timeout: 5))
         app.buttons["aiConsent.continue"].tap()
         XCTAssertTrue(fieldValueContains("(rewritten -- mock) noodle shop"), "Continue: the block is rewritten")
@@ -171,17 +171,20 @@ final class AIConsentUITests: XCTestCase {
         XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
         XCTAssertTrue(consentLine.waitForExistence(timeout: 3), "the strip says why")
         XCTAssertEqual(probeMax("micLive"), 0, "Not now: the mic never started")
-        XCTAssertNotEqual(mic.value as? String, "Listening...")
+        XCTAssertTrue(app.micAtRest("style.mic", timeout: 3), "Not now: no take")
 
         mic.tap()
         XCTAssertTrue(sheet.waitForExistence(timeout: 5))
         app.buttons["aiConsent.continue"].tap()
         XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
-        XCTAssertEqual(probeMax("micLive"), 0, "the sheet ended the press: no take yet")
+        // Continue: the tapped take goes on listening.
+        XCTAssertTrue(app.micListening("style.mic").waitForExistence(timeout: 5))
+        app.cancelTake("style.mic")
+        XCTAssertTrue(app.micAtRest("style.mic", timeout: 3))
         // Granted: the next tap records, without asking.
         mic.tap()
-        expectation(for: NSPredicate(format: "value == %@", "Listening..."), evaluatedWith: mic)
-        waitForExpectations(timeout: 5)
+        XCTAssertTrue(app.micListening("style.mic").waitForExistence(timeout: 5))
+        XCTAssertFalse(sheet.exists, "asked once")
     }
 
     func testNotNowOnAStickerSaysWhy() {

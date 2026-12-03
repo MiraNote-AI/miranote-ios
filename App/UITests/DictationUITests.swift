@@ -16,9 +16,9 @@ final class DictationUITests: XCTestCase {
         app = nil
     }
 
-    // Hold to talk (the chat box's mic while writing, #205): pressing
-    // starts the mic, letting go ends the take and the words land.
-    func testHoldingTheStripDictates() {
+    // Tap to dictate (Q1A, the chat box's mic while writing): the field
+    // turns into the take; x keeps nothing.
+    func testCancelKeepsNothing() {
         app.buttons["Start a memory"].tap()
         XCTAssertTrue(app.buttons["mode.text"].waitForExistence(timeout: 5))
         app.buttons["mode.text"].tap()
@@ -26,16 +26,17 @@ final class DictationUITests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.typeText("held")
 
-        app.buttons["style.mic"].press(forDuration: 1.5)
-        let appended = NSPredicate(format: "value CONTAINS %@", "Transcribed voice note (mock)")
-        expectation(for: appended, evaluatedWith: field)
-        waitForExpectations(timeout: 5)
-        XCTAssertNotEqual(app.buttons["style.mic"].value as? String, "Listening...", "letting go ended the take")
+        app.startTake("style.mic")
+        XCTAssertEqual(app.micListening("style.mic").label, "Listening, double-tap to finish")
+        app.cancelTake("style.mic")
+        XCTAssertTrue(app.micAtRest("style.mic", timeout: 3), "x ended the take")
+        sleep(2)
+        XCTAssertEqual(field.value as? String, "held", "nothing of the take landed")
     }
 
-    // A tap leaves the mic listening ("Listening..."), a second tap ends
-    // the take, and the transcript lands in the block being edited
-    // (deterministic mocks under -UITEST).
+    // The check ends the take: "Writing it down..." in the box, then the
+    // transcript lands at the block's caret -- here after the words already
+    // there (deterministic mocks under -UITEST).
     func testDictationListensAndAppendsTranscript() {
         app.buttons["Start a memory"].tap()
         XCTAssertTrue(app.buttons["mode.text"].waitForExistence(timeout: 5))
@@ -44,15 +45,9 @@ final class DictationUITests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.typeText("note")
 
-        // The strip's subtitle reads "Listening..." -- its accessibility
-        // value carries the same words.
-        let mic = app.buttons["style.mic"]
-        mic.tap()
-        expectation(for: NSPredicate(format: "value == %@", "Listening..."), evaluatedWith: mic)
-        waitForExpectations(timeout: 5)
-
-        mic.tap()
-        let appended = NSPredicate(format: "value CONTAINS %@", "Transcribed voice note (mock)")
+        XCTAssertEqual(app.buttons["style.mic"].label, "Dictate")
+        app.take("style.mic")
+        let appended = NSPredicate(format: "value == %@", "note Transcribed voice note (mock)")
         expectation(for: appended, evaluatedWith: field)
         waitForExpectations(timeout: 5)
 

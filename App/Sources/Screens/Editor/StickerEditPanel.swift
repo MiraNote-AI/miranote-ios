@@ -58,7 +58,9 @@ struct StickerEditPanel: View {
         ToolComposer(
             placeholder: "Tell Mira what to change",
             text: $instruction,
-            action: editing ? "Working..." : "Go",
+            // The round Send, a spinner while Mira edits.
+            action: nil,
+            working: editing,
             actionEnabled: !editing && !instruction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
             fieldID: "sticker.ai.instruction",
             actionID: "sticker.ai.run",

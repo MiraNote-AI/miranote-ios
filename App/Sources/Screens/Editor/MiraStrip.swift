@@ -266,9 +266,9 @@ struct MiraBar: View {
     /// The tap opens the selected block's writing, the caret in its chat
     /// box (F6B), not the chat: VoiceOver's hint says which.
     var refinesInPlace = false
-    /// A take let go of in the chat is still being written down: Go waits,
+    /// A take let go of in the chat is still being written down: Send waits,
     /// dimmed, for its words, which join the draft when they land, and
-    /// VoiceOver hears this as Go's value.
+    /// VoiceOver hears this as Send's value.
     var goNote: String?
     var onTap: () -> Void
 
@@ -289,9 +289,9 @@ struct MiraBar: View {
     }
 
     private var inputBar: some View {
-        // Handoff composer: Medium 12 words from x 17 and the Go pill. The
-        // words are the draft left in the chat, or the placeholder.
-        ComposerCapsule(action: "Go", actionID: "mira.go", canAct: canSend, actionNote: goNote, onAct: submit) {
+        // Handoff composer: Medium 12 words from x 17 and the round Send.
+        // The words are the draft left in the chat, or the placeholder.
+        ComposerCapsule(action: nil, actionID: "mira.go", canAct: canSend, actionNote: goNote, onAct: submit) {
             Button(action: onTap) {
                 (prompt.isEmpty ? Text(copy: placeholder) : Text(prompt))
                     .font(.miraComposer)
@@ -315,7 +315,7 @@ struct MiraBar: View {
 
     private func submit() {
         let trimmed = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
+        guard !trimmed.isEmpty, canSend else { return }
         prompt = ""
         coordinator.ask(trimmed, editor: editor)
     }

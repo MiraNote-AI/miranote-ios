@@ -1,7 +1,7 @@
 import XCTest
 
 /// A seeded monkey: random taps, long-presses, drags, tool switches, Done
-/// and Cancel, strip holds, Home and background/foreground -- with the
+/// and Cancel, dictation takes, Home and background/foreground -- with the
 /// slow-service hooks on -- checking the app's invariants after every
 /// event through its -UITEST state probe ("debug.state"):
 /// - no microphone on unless a strip, the recorder or the chat shows it
@@ -78,7 +78,7 @@ final class MonkeyUITests: XCTestCase {
         case 3: tapNamed(["mode.text", "mode.voice", "mode.image", "mode.sticker", "mode.background"])
         case 4: tapNamed(["keyboard.done", "editor.undo", "image.add", "photo.done", "background.back"])
         case 5: typeWords()
-        case 6: holdStrip()
+        case 6: dictate()
         case 7: tapNamed(["recorder.record", "recorder.stop", "recorder.keep", "recorder.discard", "mira.keep"])
         case 8: backgroundAndReturn()
         default:
@@ -175,14 +175,20 @@ final class MonkeyUITests: XCTestCase {
         record("type \"\(text)\"")
     }
 
-    private func holdStrip() {
-        let strips = ["style.mic", "mira.dictation", "chat.voice.hold"]
-        let name = strips[rng.int(0...strips.count - 1)]
-        let strip = app.buttons[name].exists ? app.buttons[name] : app.descendants(matching: .any)[name]
-        guard strip.exists, strip.isHittable else { return }
+    /// A take on one of the mics, finished or cancelled -- or left
+    /// listening for the next event to interrupt.
+    private func dictate() {
+        let mics = ["style.mic", "mira.dictation", "chat.mic"]
+        let name = mics[rng.int(0...mics.count - 1)]
+        let mic = app.buttons[name]
+        guard mic.exists, mic.isHittable, mic.isEnabled else { return }
+        mic.tap()
         let seconds = Double(rng.int(1...25)) / 10
-        strip.press(forDuration: seconds)
-        record("hold \(name) \(seconds) s")
+        Thread.sleep(forTimeInterval: seconds)
+        let end = ["finish", "cancel", "none"][rng.int(0...2)]
+        let finish = name == "chat.mic" ? "chat.voice.\(end)" : "\(name).\(end)"
+        if end != "none", app.buttons[finish].exists { app.buttons[finish].tap() }
+        record("dictate \(name) \(seconds) s, \(end)")
     }
 
     private func backgroundAndReturn() {

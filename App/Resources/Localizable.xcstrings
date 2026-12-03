@@ -2422,18 +2422,6 @@
         }
       }
     },
-    "Ends the dictation." : {
-      "comment" : "VoiceOver hint.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "结束听写。"
-          }
-        }
-      }
-    },
     "Evening" : {
       "comment" : "Photo trigger CONTENT (always Chinese): daypart 17-19.",
       "extractionState" : "manual",
@@ -2960,18 +2948,6 @@
         }
       }
     },
-    "Hold to talk, or tap to start." : {
-      "comment" : "VoiceOver hint.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "按住说话，或轻点开始。"
-          }
-        }
-      }
-    },
     "Home" : {
       "comment" : "Glossary: Home = 首页.",
       "extractionState" : "manual",
@@ -3411,17 +3387,6 @@
         }
       }
     },
-    "Listening..." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在听…"
-          }
-        }
-      }
-    },
     "Loading..." : {
       "comment" : "Photo trigger debug screen (testers only).",
       "extractionState" : "manual",
@@ -3732,17 +3697,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "留白极简"
-          }
-        }
-      }
-    },
-    "Mira Dictation" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mira 听写"
           }
         }
       }

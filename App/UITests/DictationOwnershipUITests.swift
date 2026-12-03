@@ -1,7 +1,7 @@
 import XCTest
 
 /// One audio owner at a time on the canvas, and no mic left on that nobody
-/// sees: the dictation strips, the Voice tool and the Text beat hand over
+/// sees: the dictation mics, the Voice tool and the Text beat hand over
 /// cleanly. A slow mic (`-MIC_START_DELAY`) and a slow transcriber
 /// (`-TRANSCRIBE_DELAY`) open the windows a real device has.
 final class DictationOwnershipUITests: XCTestCase {
@@ -25,7 +25,7 @@ final class DictationOwnershipUITests: XCTestCase {
     }
 
     private var field: XCUIElement { app.descendants(matching: .any)["canvas.textEditor"] }
-    private var strip: XCUIElement { app.descendants(matching: .any)["style.mic"] }
+    private var strip: XCUIElement { app.buttons["style.mic"] }
 
     private func write(_ words: String) {
         app.buttons["mode.text"].tap()
@@ -59,7 +59,7 @@ final class DictationOwnershipUITests: XCTestCase {
         app.buttons["mode.voice"].tap()
         XCTAssertTrue(app.buttons["recorder.record"].waitForExistence(timeout: 5))
         write("caption")
-        strip.press(forDuration: 0.8)
+        app.take("style.mic")
         let landed = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "value CONTAINS %@", "Transcribed"), object: field
         )
@@ -72,7 +72,7 @@ final class DictationOwnershipUITests: XCTestCase {
     func testClosingTheChatWhileItsMicComesUpLeavesNoMicOn() {
         startAMemory(["-MIC_START_DELAY", "1500"])
         app.openMiraChat()
-        app.descendants(matching: .any)["mira.dictation"].tap()
+        app.startTake("mira.dictation")
         app.buttons["Done"].tap()
         waitGone(app.miraInput, "Done closes the chat")
         sleep(2)
@@ -99,7 +99,7 @@ final class DictationOwnershipUITests: XCTestCase {
     func testEndingTheWritingWhileItsMicComesUpLeavesNoMicOn() {
         startAMemory(["-MIC_START_DELAY", "1500"])
         write("caption")
-        strip.tap()
+        app.startTake("style.mic")
         app.buttons["keyboard.done"].tap()
         waitGone(app.buttons["keyboard.done"], "writing ended")
         sleep(2)
@@ -112,7 +112,7 @@ final class DictationOwnershipUITests: XCTestCase {
     func testDoneWhileTranscribingKeepsTheWords() {
         startAMemory(["-TRANSCRIBE_DELAY", "1500"])
         write("Lunch")
-        strip.press(forDuration: 0.8)
+        app.take("style.mic")
         app.buttons["keyboard.done"].tap()
         waitGone(app.buttons["keyboard.done"], "writing ended")
         XCTAssertTrue(dictatedWords.waitForExistence(timeout: 6), "words dictated just before Done are kept")
@@ -125,10 +125,10 @@ final class DictationOwnershipUITests: XCTestCase {
         startAMemory(["-TRANSCRIBE_DELAY", "3000"])
         app.buttons["mode.text"].tap()
         XCTAssertTrue(field.waitForExistence(timeout: 5))
-        strip.press(forDuration: 0.8)
+        app.take("style.mic")
         app.buttons["keyboard.done"].tap()
         XCTAssertTrue(app.buttons["keyboard.done"].exists, "Done waits while the words are on their way")
-        XCTAssertEqual(strip.value as? String, "Writing it down...")
+        XCTAssertTrue(app.micWritingDown("style.mic").exists)
         waitGone(app.buttons["keyboard.done"], "Done completes once the words arrive")
         XCTAssertTrue(dictatedWords.waitForExistence(timeout: 3), "words dictated into the new block are kept")
 
@@ -144,10 +144,10 @@ final class DictationOwnershipUITests: XCTestCase {
         startAMemory(["-TRANSCRIBE_DELAY", "3000"])
         app.buttons["mode.text"].tap()
         XCTAssertTrue(field.waitForExistence(timeout: 5))
-        strip.press(forDuration: 0.8)
+        app.take("style.mic")
         field.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: -1.5)).tap()
         XCTAssertTrue(app.buttons["keyboard.done"].exists, "the tap waits while the words are on their way")
-        XCTAssertEqual(strip.value as? String, "Writing it down...")
+        XCTAssertTrue(app.micWritingDown("style.mic").exists)
         waitGone(app.buttons["keyboard.done"], "the session ends once the words arrive")
         XCTAssertTrue(dictatedWords.waitForExistence(timeout: 3), "the words land in the new block")
         XCTAssertEqual(app.miraComposer.label, "Ask Mira anything", "and nothing is selected")
@@ -162,7 +162,7 @@ final class DictationOwnershipUITests: XCTestCase {
         waitGone(app.buttons["keyboard.done"], "writing ended")
         app.buttons["mode.text"].tap()
         XCTAssertTrue(field.waitForExistence(timeout: 5))
-        strip.press(forDuration: 0.8)
+        app.take("style.mic")
         app.staticTexts["Lunch"].tap()
         XCTAssertTrue(app.buttons["keyboard.done"].exists, "the tap waits while the words are on their way")
         waitGone(app.buttons["keyboard.done"], "the session ends once the words arrive")
@@ -173,17 +173,19 @@ final class DictationOwnershipUITests: XCTestCase {
         XCTAssertEqual(field.value as? String, "Lunch")
     }
 
-    /// Two quick holds, the second while the first is still being written
-    /// down (the natural way to dictate two phrases): both land, no extra
-    /// tap in between.
-    func testTwoQuickHoldsLandTwoPhrases() {
-        startAMemory(["-TRANSCRIBE_DELAY", "4000"])
+    /// Two takes, the mic held while the first is written down: both
+    /// land, the second after the first (Q2A: the mic stays to add more).
+    func testTwoTakesLandTwoPhrases() {
+        startAMemory(["-TRANSCRIBE_DELAY", "2000"])
         write("Lunch")
-        strip.press(forDuration: 0.8)
-        strip.press(forDuration: 0.8)
+        app.take("style.mic")
+        XCTAssertTrue(app.micWritingDown("style.mic").waitForExistence(timeout: 3))
+        XCTAssertFalse(strip.isEnabled, "the mic waits for the first take's words")
+        XCTAssertTrue(app.micAtRest("style.mic", timeout: 8), "the first take's words land")
+        app.take("style.mic")
         let both = "Lunch Transcribed voice note (mock) Transcribed voice note (mock)"
         let landed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", both), object: field)
-        XCTAssertEqual(XCTWaiter().wait(for: [landed], timeout: 12), .completed, "the second hold's words land too")
+        XCTAssertEqual(XCTWaiter().wait(for: [landed], timeout: 12), .completed, "the second take's words land too")
     }
 
     /// A take of an ended session still being written down (held 20 s)
@@ -192,11 +194,11 @@ final class DictationOwnershipUITests: XCTestCase {
     func testAnEndedSessionsSlowTakeNeverDelaysTheNext() {
         startAMemory(["-TRANSCRIBE_FIRST_DELAY", "20000"])
         write("Lunch")
-        strip.press(forDuration: 0.8)
+        app.take("style.mic")
         app.buttons["keyboard.done"].tap()
         XCTAssertTrue(field.waitForNonExistence(timeout: 14))
         write("Dinner")
-        strip.press(forDuration: 0.8)
+        app.take("style.mic")
         let landed = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "value == %@", "Dinner Transcribed voice note (mock)"), object: field
         )
@@ -216,7 +218,7 @@ final class DictationOwnershipUITests: XCTestCase {
             lunch.tap()
             if !field.waitForExistence(timeout: 2) { lunch.tap() }
             XCTAssertTrue(field.waitForExistence(timeout: 5), "the block reopens (\(take))")
-            strip.press(forDuration: 0.8)
+            app.take("style.mic")
             if take == 0 {
                 app.buttons["keyboard.done"].tap()
                 XCTAssertTrue(field.waitForNonExistence(timeout: 14), "Back stops waiting after 10 s")
@@ -230,18 +232,18 @@ final class DictationOwnershipUITests: XCTestCase {
         XCTAssertTrue(once.exists, "the abandoned take landed too")
     }
 
-    /// Meng's probe: a hold across an abandoned take's return, then Back --
+    /// Meng's probe: a take across an abandoned take's return, then Back --
     /// the new words land and no mic is left on.
-    func testAHoldAcrossAnOldTakesReturnThenDoneLeavesNoMicOn() {
+    func testATakeAcrossAnOldTakesReturnThenDoneLeavesNoMicOn() {
         // The first take comes back after 16 s, past Back's 10 s wait.
         startAMemory(["-TRANSCRIBE_DELAY", "6000", "-TRANSCRIBE_FIRST_DELAY", "10000"])
         write("Lunch")
-        strip.press(forDuration: 0.8)
+        app.take("style.mic")
         app.buttons["keyboard.done"].tap()
         XCTAssertTrue(field.waitForNonExistence(timeout: 14))
         write("Dinner")
-        // Typing took a few seconds: the old take returns during the hold.
-        strip.press(forDuration: 6)
+        // Typing took a few seconds: the old take returns during this one.
+        app.take("style.mic", seconds: 6)
         app.buttons["keyboard.done"].tap()
         let done = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"),
                                              object: app.buttons["keyboard.done"])
@@ -250,36 +252,33 @@ final class DictationOwnershipUITests: XCTestCase {
         assertVoiceRecords("the strip's mic did not stay on")
     }
 
-    /// Done while the strip still listens (the tap toggle): the take stops
-    /// and Done waits for its words, like a take already stopped.
+    /// Done while the mic still listens: the take stops and Done waits for
+    /// its words, like a take already finished.
     func testDoneWhileListeningStopsTheTakeAndKeepsItsWords() {
         startAMemory(["-TRANSCRIBE_DELAY", "1500"])
         write("Lunch")
-        strip.tap()
-        let listening = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == 'Listening...'"),
-                                                  object: strip)
-        XCTAssertEqual(XCTWaiter().wait(for: [listening], timeout: 5), .completed)
+        app.startTake("style.mic")
         app.buttons["keyboard.done"].tap()
         waitGone(app.buttons["keyboard.done"], "Done completes once the words land")
         XCTAssertTrue(dictatedWords.waitForExistence(timeout: 3), "the listening take's words are kept")
         assertVoiceRecords("the strip's mic did not stay on")
     }
 
-    /// The Mira strip: a hold across the first take's return, then Done --
-    /// no mic is left on, and both phrases are in the question.
-    func testMiraStripHoldAcrossTheFirstTakesReturnLeavesNoMicOn() {
+    /// The Mira chat: two takes, then Done -- no mic is left on, and both
+    /// phrases are in the question.
+    func testTwoMiraTakesThenDoneLeaveNoMicOn() {
         startAMemory(["-TRANSCRIBE_DELAY", "1500"])
         app.openMiraChat()
-        let miraStrip = app.descendants(matching: .any)["mira.dictation"]
-        miraStrip.press(forDuration: 0.8)
-        miraStrip.press(forDuration: 3)
+        app.take("mira.dictation")
+        XCTAssertTrue(app.micAtRest("mira.dictation", timeout: 6), "the first take's words land")
+        app.take("mira.dictation", seconds: 3)
         let both = NSPredicate(format: "value CONTAINS %@",
                                "Transcribed voice note (mock) Transcribed voice note (mock)")
         let landed = XCTNSPredicateExpectation(predicate: both, object: app.miraInput)
         XCTAssertEqual(XCTWaiter().wait(for: [landed], timeout: 8), .completed, "both phrases land")
         app.buttons["Done"].tap()
         waitGone(app.miraInput, "Done closes the chat")
-        assertVoiceRecords("the Mira strip's mic did not stay on")
+        assertVoiceRecords("the Mira chat's mic did not stay on")
     }
 
     /// Same, but the words do not come within the wait's cap: the session
@@ -289,7 +288,7 @@ final class DictationOwnershipUITests: XCTestCase {
         startAMemory(["-TRANSCRIBE_DELAY", "14000"])
         app.buttons["mode.text"].tap()
         XCTAssertTrue(field.waitForExistence(timeout: 5))
-        strip.press(forDuration: 0.8)
+        app.take("style.mic")
         app.buttons["keyboard.done"].tap()
         let home = app.buttons["nav.leading"]
         // Home is greyed while writing (#205): it comes back as the wait ends.
@@ -317,7 +316,7 @@ final class DictationOwnershipUITests: XCTestCase {
         waitGone(app.buttons["keyboard.done"], "writing ended")
         app.buttons["mode.text"].tap()
         XCTAssertTrue(field.waitForExistence(timeout: 5))
-        strip.press(forDuration: 0.8)
+        app.take("style.mic")
         let lunch = app.staticTexts["Lunch"]
         lunch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97)))
@@ -340,7 +339,7 @@ final class DictationOwnershipUITests: XCTestCase {
         lunch.tap()
         if !field.waitForExistence(timeout: 2) { lunch.tap() }
         XCTAssertTrue(field.waitForExistence(timeout: 5), "the block reopens")
-        strip.press(forDuration: 0.8)
+        app.take("style.mic")
         app.buttons["keyboard.done"].tap()
         XCTAssertTrue(field.waitForNonExistence(timeout: 14), "Back stops waiting after 10 s")
         // Past the take's return.

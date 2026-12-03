@@ -113,6 +113,7 @@ final class StickerEditUITests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()
         field.typeText("make it blue")
+        XCTAssertEqual(app.buttons["sticker.ai.run"].label, "Send", "the round Send, not Go")
         app.buttons["sticker.ai.run"].tap()
         let closed = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "exists == false"), object: field)
