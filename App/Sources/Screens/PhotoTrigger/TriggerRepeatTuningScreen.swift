@@ -27,7 +27,7 @@ struct TriggerRepeatTuningScreen: View {
                             value: $tuning.stepDays, id: "stepDays")
                     stepper(Text("Sibling themes rest \(tuning.siblingDays) days"),
                             value: $tuning.siblingDays, id: "siblingDays")
-                    stepper(Text("A repeat theme every \(tuning.rotationN) pushes"),
+                    stepper(Text("One repeat theme after every \(tuning.rotationN) life pushes"),
                             value: $tuning.rotationN, id: "rotationN")
                     stepper(Text("A failed try waits \(tuning.tryCooldownDays) days"),
                             value: $tuning.tryCooldownDays, id: "tryCooldownDays")

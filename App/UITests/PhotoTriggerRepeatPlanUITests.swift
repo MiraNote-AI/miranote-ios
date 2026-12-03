@@ -52,11 +52,11 @@ final class PhotoTriggerRepeatPlanUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["tuning.screen"].firstMatch.waitForExistence(timeout: 4))
         let rotation = app.steppers["tuning.rotationN"]
         XCTAssertTrue(rotation.waitForExistence(timeout: 4))
-        XCTAssertTrue(app.buttons["tuning.rotationN-Decrement"].label.hasPrefix("A repeat theme every 3 pushes"))
+        XCTAssertTrue(app.buttons["tuning.rotationN-Decrement"].label.hasPrefix("One repeat theme after every 3 life pushes"))
         let decrement = app.buttons["tuning.rotationN-Decrement"]
         decrement.tap()
         decrement.tap()
-        XCTAssertTrue(decrement.label.hasPrefix("A repeat theme every 1 pushes"), decrement.label)
+        XCTAssertTrue(decrement.label.hasPrefix("One repeat theme after every 1 life pushes"), decrement.label)
         XCTAssertTrue(app.buttons["tuning.reset"].isEnabled)
         shot("repeat-tuning")
 
@@ -70,7 +70,7 @@ final class PhotoTriggerRepeatPlanUITests: XCTestCase {
         scrollTo(again)
         again.tap()
         app.buttons["tuning.reset"].tap()
-        XCTAssertTrue(app.buttons["tuning.rotationN-Decrement"].label.hasPrefix("A repeat theme every 3 pushes"))
+        XCTAssertTrue(app.buttons["tuning.rotationN-Decrement"].label.hasPrefix("One repeat theme after every 3 life pushes"))
         app.navigationBars.buttons.firstMatch.tap()
         let back = waitForModes { $0 == [false, false, false, true, false, false, false] }
         XCTAssertEqual(back, [false, false, false, true, false, false, false])

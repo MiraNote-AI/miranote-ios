@@ -562,14 +562,14 @@
         }
       }
     },
-    "A repeat theme every %lld pushes" : {
+    "One repeat theme after every %lld life pushes" : {
       "comment" : "Photo trigger debug screen, repeat plan (testers only).",
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "每 %lld 条推送一次重复主题"
+            "value" : "每推 %lld 条生活片段，推 1 条重复主题"
           }
         }
       }
