@@ -124,6 +124,62 @@ final class PushSchedulerRepeatMenuTests: PushSchedulerThemeCase {
         XCTAssertEqual(log.runs().first?.repeatNights?.map(\.outcome), [.notScheduled])
     }
 
+    /// Every night empty (hidden photos): A takes the repeat turn, then the
+    /// fill pass tries B and C on the first empty nights. B, blocked while
+    /// its compose runs, is not written, and no later night asks round 2 or
+    /// the compose about it again.
+    func testDebugBlockDuringAFillComposeAsksForItOnce() async throws {
+        var rows: [ThemeRow] = []
+        for (index, prefix) in ["a", "b", "c"].enumerated() {
+            let ids = try seed(prefix, days: Array((10 + index * 15)...(21 + index * 15)))
+            rows.append(big(prefix, name: prefix.uppercased(), members: ids))
+        }
+        try themeLibrary.save(rows)
+        library.assetsList = library.assetsList.map {
+            LibraryAsset(id: $0.id, takenAt: $0.takenAt, location: $0.location, isFavorite: $0.isFavorite,
+                         isEdited: $0.isEdited, isScreenshot: $0.isScreenshot, isHidden: true, isVideo: $0.isVideo,
+                         originalFilename: $0.originalFilename, burstId: $0.burstId)
+        }
+        let scheduler = scheduler()
+        let client = self.client!
+        let blocked = FlagBox(false)
+        hook.action = { _ in
+            guard !blocked.value, client.repeatMetas.count == 2 else { return }
+            blocked.value = true
+            _ = await scheduler.blockTheme("b")
+        }
+        await scheduler.appBecameActive()
+        XCTAssertTrue(blocked.value, "B blocked mid-compose")
+        XCTAssertEqual(rounds.roundTwoRequests.map(\.theme.name), ["A", "B", "C"])
+        XCTAssertEqual(client.repeatMetas.count, 3, "one compose each")
+        XCTAssertEqual(activeRepeat.map(\.themeId), ["c", "a"], "C takes the night after B's")
+        let nights = log.runs().first?.repeatNights?.map { "\($0.themeName ?? "-") \($0.outcome)" }
+        XCTAssertEqual(nights, ["B notScheduled", "C scheduled", "A scheduled"])
+    }
+
+    /// Blocked while the run composes tonight's push of another theme, a
+    /// theme is not asked about for the run's next repeat turn.
+    func testDebugBlockDuringARepeatComposeKeepsItFromTheNextTurn() async throws {
+        let first = try seed("f", days: Array(10...21))
+        let second = try seed("s", days: Array(10...17))
+        try themeLibrary.save([big("first", name: "First", members: first),
+                               big("second", name: "Second", members: second)])
+        try deliveredLife(3)
+        let scheduler = scheduler()
+        let client = self.client!
+        let blocked = FlagBox(false)
+        hook.action = { _ in
+            guard !blocked.value, client.repeatMetas.count == 1 else { return }
+            blocked.value = true
+            _ = await scheduler.blockTheme("second")
+        }
+        await scheduler.appBecameActive()
+        XCTAssertTrue(blocked.value, "Second blocked during First's compose")
+        XCTAssertEqual(rounds.roundTwoRequests.map(\.theme.name), ["First"], "Second is not asked about")
+        XCTAssertEqual(client.repeatMetas.count, 1)
+        XCTAssertEqual(activeRepeat.map(\.themeId), ["first"])
+    }
+
     func testNotThisDayKeepsRepeatPushWithoutSharedPhoto() async throws {
         let scheduler = try await scheduleTonight()
         let repeatRow = try XCTUnwrap(activeRepeat.first)

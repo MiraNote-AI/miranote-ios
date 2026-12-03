@@ -221,7 +221,7 @@ extension PushScheduler {
     func repeatTurn(at slot: Date, context base: ThemePushContext, engine: ThemeEngine, tuning: RepeatTuning,
                     generation mine: Int, excluding: Set<String> = []) async -> ScheduleRun.RepeatNight? {
         let context = base.reading(deps.ledger.load())
-        let ranked = candidates(at: slot, context: context, tuning: tuning, excluding: excluding)
+        let ranked = candidates(at: slot, context: context, tuning: tuning, excluding: excluding, engine: engine)
         guard !ranked.isEmpty else { return nil }
         let calls = CallCount()
         let outcome = await ThemeRoundChain.run(ranked, context: context, engine: engine) {
@@ -250,9 +250,12 @@ extension PushScheduler {
 
     /// The themes that can be pushed in `slot`, best first. The pushes that
     /// stand, those scheduled earlier in the run included, hold their
-    /// photos and rest their themes and siblings.
+    /// photos and rest their themes and siblings. The run loads the rows
+    /// once: a theme blocked, made sensitive or retired since (as read now)
+    /// is left out, so a theme blocked during its compose is not asked
+    /// about again on a later night of the run.
     private func candidates(at slot: Date, context: ThemePushContext, tuning: RepeatTuning,
-                            excluding: Set<String>) -> [ThemeCandidate] {
+                            excluding: Set<String>, engine: ThemeEngine) -> [ThemeCandidate] {
         let standing = context.ledger.filter {
             $0.isRepeat && !$0.isDebug && $0.removedAt == nil && $0.removedReason == nil
                 && $0.notDeliveredReason == nil
@@ -262,9 +265,11 @@ extension PushScheduler {
                                             calendar: context.calendar)
         // A photo of a blocked push is never shown again, in a repeat push either (R11).
         let occupied = Set(standing.flatMap(\.photoIds)).union(deps.preferences.load().blockedPhotoIds)
+        let rows = engine.deps.themes.load()
+        let gone = Self.refusedThemes(rows).union(rows.filter { $0.status == .retired }.map(\.id))
         return ThemeCandidates.ranked(
             rows: context.rows, records: context.records, library: context.library,
-            occupied: occupied, excluded: Set(blocked.keys).union(excluding),
+            occupied: occupied, excluded: Set(blocked.keys).union(excluding).union(gone),
             everPushed: Set(standing.compactMap(\.themeId)), at: slot, calendar: context.calendar)
     }
 
