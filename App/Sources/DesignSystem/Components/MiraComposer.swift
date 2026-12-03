@@ -44,6 +44,9 @@ struct MiraComposer<Leading: View, Field: View>: View {
     var level: (() -> Float)?
     /// What Send acts on, for VoiceOver, when it is not obvious.
     var sendHint: String?
+    /// Why Send waits on words that are not this composer's (the writing
+    /// box: the block's own take), for VoiceOver.
+    var sendNote: String?
     var names = Names()
     var onMic: () -> Void
     var onCancel: () -> Void
@@ -181,7 +184,7 @@ struct MiraComposer<Leading: View, Field: View>: View {
         .disabled(!enabled)
         .opacity(enabled || sending ? 1 : 0.35)
         .accessibilityLabel("Send")
-        .accessibilityValue(writingDown ? Text("Writing it down...") : Text(""))
+        .accessibilityValue(writingDown ? Text("Writing it down...") : Text(sendNote ?? ""))
         .accessibilityHint(sendHint.map { Text($0) } ?? Text(""))
         .accessibilityIdentifier(names.send)
         .transition(.opacity)
@@ -223,14 +226,14 @@ struct MiraComposer<Leading: View, Field: View>: View {
 extension MiraComposer where Leading == EmptyView {
     init(
         dictation: ComposerDictation, hasWords: Bool, canSend: Bool, sending: Bool = false,
-        level: (() -> Float)? = nil, sendHint: String? = nil, names: Names = Names(),
+        level: (() -> Float)? = nil, sendHint: String? = nil, sendNote: String? = nil, names: Names = Names(),
         onMic: @escaping () -> Void, onCancel: @escaping () -> Void, onFinish: @escaping () -> Void,
         onSend: @escaping () -> Void, onSystemStop: @escaping () -> Void,
         @ViewBuilder field: @escaping () -> Field
     ) {
         self.init(
             dictation: dictation, hasWords: hasWords, canSend: canSend, sending: sending, level: level,
-            sendHint: sendHint, names: names, onMic: onMic, onCancel: onCancel, onFinish: onFinish,
+            sendHint: sendHint, sendNote: sendNote, names: names, onMic: onMic, onCancel: onCancel, onFinish: onFinish,
             onSend: onSend, onSystemStop: onSystemStop, leading: { EmptyView() }, field: field
         )
     }

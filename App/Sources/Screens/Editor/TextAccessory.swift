@@ -217,6 +217,8 @@ struct WritingChatBox: View {
     /// What Send acts on, for VoiceOver, when it is not the whole block
     /// (#238: words selected in the block).
     var hint: String?
+    /// Why Send waits on the block's own take, for VoiceOver.
+    var sendNote: String?
     var onGo: () -> Void
     var onMic: () -> Void
     var onCancel: () -> Void
@@ -241,6 +243,7 @@ struct WritingChatBox: View {
             sending: asking,
             level: recorder.map { recorder in { recorder.level } },
             sendHint: hint,
+            sendNote: sendNote,
             names: .init(mic: "style.mic", send: "writing.send", cancel: "style.mic.cancel",
                          finish: "style.mic.finish", listening: "style.mic.listening",
                          writingDown: "style.mic.writingDown"),
@@ -289,6 +292,80 @@ struct WritingChatBox: View {
             .accessibilityHint(hint.map { Text($0) } ?? Text(""))
             .accessibilityIdentifier("writing.ask")
             .frame(maxHeight: .infinity)
+    }
+}
+
+/// The mic on the edge of the block being written: its words go into the
+/// page, at the block's caret, as the chat box's mic's go into the box.
+/// Tapped, it takes the shared composer's take: the waveform and the clock
+/// with x and the check, then "Writing it down..." until the words land.
+struct BlockMic: View {
+    let dictation: ComposerDictation
+    /// The live take's recorder, for the waveform's level.
+    let recorder: AudioRecording?
+    var onMic: () -> Void
+    var onCancel: () -> Void
+    var onFinish: () -> Void
+    var onSystemStop: () -> Void
+
+    var body: some View {
+        switch dictation {
+        case .idle:
+            mic
+        case .listening:
+            MiraComposer(
+                dictation: dictation,
+                hasWords: false,
+                canSend: false,
+                level: recorder.map { recorder in { recorder.level } },
+                names: .init(mic: "block.mic", send: "block.send", cancel: "block.mic.cancel",
+                             finish: "block.mic.finish", listening: "block.mic.listening",
+                             writingDown: "block.mic.writingDown"),
+                onMic: onMic,
+                onCancel: onCancel,
+                onFinish: onFinish,
+                onSend: {},
+                onSystemStop: onSystemStop
+            ) {
+                Color.clear
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 10)
+            .frame(width: Self.takeWidth, height: 54)
+            .background(GlassCapsule())
+        case .writingDown:
+            HStack(spacing: 8) {
+                Text(copy: "Writing it down...")
+                    .font(.miraComposer)
+                    .foregroundStyle(Palette.muted)
+                    .padding(.horizontal, 14)
+                    .frame(height: 34)
+                    .background(GlassCapsule())
+                    .accessibilityIdentifier("block.mic.writingDown")
+                mic
+                    .disabled(true)
+                    .opacity(0.35)
+            }
+        }
+    }
+
+    static let takeWidth: CGFloat = 270
+
+    private var mic: some View {
+        Button(action: onMic) {
+            Image("mira.dictation.mic")
+                .renderingMode(.template)
+                .resizable()
+                .frame(width: 16, height: 16)
+                .foregroundStyle(Palette.onInk)
+                .frame(width: 34, height: 34)
+                .background(Circle().fill(Palette.ink))
+                .minimumHitTarget()
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Dictate into page")
+        .accessibilityHint("Your words go into the block at the caret.")
+        .accessibilityIdentifier("block.mic")
     }
 }
 

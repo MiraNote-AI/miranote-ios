@@ -7,7 +7,7 @@ final class DictationCaretUITests: TextSelectionAITestCase {
     func testTheWordsLandAtTheBlocksCaret() {
         writeBlock(lunch)
         select("Lunch", in: lunch)
-        app.take("style.mic")
+        app.take("block.mic")
         let expected = "Lunch Transcribed voice note (mock) with Mei by the river. The ducks were loud."
         XCTAssertTrue(waitForField("==", expected, timeout: 6), "not at the caret: \(fieldValue())")
     }

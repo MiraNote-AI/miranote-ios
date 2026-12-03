@@ -75,7 +75,7 @@ final class TextSessionUITests: XCTestCase {
         XCTAssertTrue(app.buttons["recorder.stop"].waitForExistence(timeout: 5))
 
         tapText("caption")
-        app.buttons["style.mic"].tap()
+        app.buttons["block.mic"].tap()
         // Give a wrongly started transcription time to land.
         let dictated = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "value CONTAINS %@", "Transcribed"), object: field

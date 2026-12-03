@@ -72,13 +72,17 @@ extension CanvasScene {
             WritingChatBox(
                 ask: $writingAsk,
                 focus: $writingAskFocus,
-                dictation: writingDictation,
-                recorder: dictating ? recorder : nil,
-                canGo: !(editingBlock?.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true),
+                dictation: writingDictation(into: .ask),
+                recorder: dictating && dictationInto == .ask ? recorder : nil,
+                // Not while the block's own take is out: the rewrite would
+                // miss its words.
+                canGo: !(editingBlock?.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+                    && writingDictation(into: .block) == .idle,
                 asking: rewriteAsk != nil,
                 hint: selectionCaption == nil ? nil : String(appCopy: "Changes only the selected words."),
+                sendNote: writingDictation(into: .block) == .writingDown ? String(appCopy: "Writing it down...") : nil,
                 onGo: askToRewrite,
-                onMic: tapDictation,
+                onMic: { tapDictation(into: .ask) },
                 // The x: the take ends, nothing kept.
                 onCancel: cancelDictationIfNeeded,
                 onFinish: stopDictation,
@@ -110,11 +114,13 @@ extension CanvasScene {
         .onAppear { TextOpenTiming.markAccessoryShown() }
     }
 
-    /// The take as the chat box shows it: listening from the tap (the mic
-    /// may still be coming up), then its words on their way to the block.
-    var writingDictation: ComposerDictation {
-        if let since = dictationSince, dictating || startingMic == .text { return .listening(since: since) }
-        return writingDown ? .writingDown : .idle
+    /// A writing mic's take as it shows it: listening from the tap (the
+    /// mic may still be coming up), then its words on their way.
+    func writingDictation(into: DictationInto) -> ComposerDictation {
+        if let since = dictationSince, dictating || startingMic == .text {
+            return dictationInto == into ? .listening(since: since) : .idle
+        }
+        return writingDown(into: into) ? .writingDown : .idle
     }
 
     /// The caption over the rows: why nothing landed or a rewrite failed
@@ -129,6 +135,7 @@ extension CanvasScene {
     /// `doneWaitCap`), so they land inside the session -- a take still
     /// listening (the tap toggle) stops and is waited for too.
     func endTextEditing() {
+        dropAskTakes()
         if dictating, editor.editingTextItemID != nil { stopDictation() }
         if writingDown {
             waitForWordsThenEnd()
@@ -243,9 +250,10 @@ extension CanvasScene {
     /// words and the caret in the box, to send again.
     private func askToRewrite() {
         let words = writingAsk.trimmingCharacters(in: .whitespacesAndNewlines)
-        // Not while a take's words are on their way to the block: the
-        // rewrite would miss them.
-        guard !words.isEmpty, rewriteAsk == nil, writingDictation == .idle,
+        // Not while a take's words are on their way: the rewrite would miss
+        // the block's, or go without the box's.
+        guard !words.isEmpty, rewriteAsk == nil, writingDictation(into: .block) == .idle,
+              writingDictation(into: .ask) == .idle,
               let id = editor.editingTextItemID else { return }
         // The words selected when the caret moved to the box (#238).
         let selection = currentWordSelection()
