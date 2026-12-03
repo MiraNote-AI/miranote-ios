@@ -60,6 +60,20 @@ final class HomeViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.collections[0].memories.count, 2)
     }
 
+    /// A page only the autosave filed, left blank (#282): gone from its
+    /// journal, and not in the bin.
+    func testUnfilingTakesThePageOffTheShelfWithoutTheBin() {
+        let log = MemoryCollection(title: "Daily Log")
+        let viewModel = HomeViewModel(collections: [log])
+        let kept = Memory(title: "kept")
+        let autosaved = Memory(title: "autosaved")
+        viewModel.file(kept, inCollection: log.id, orTitled: "Daily Log")
+        viewModel.file(autosaved, inCollection: log.id, orTitled: "Daily Log")
+        viewModel.unfile(autosaved.id)
+        XCTAssertEqual(viewModel.collection(log.id)?.memories.map(\.id), [kept.id])
+        XCTAssertTrue(viewModel.trash.isEmpty, "nothing the writer kept goes to the bin")
+    }
+
     func testAddCollectionAppendsAndIgnoresBlank() {
         let viewModel = HomeViewModel(collections: [])
         viewModel.addCollection(title: "New notebook")
