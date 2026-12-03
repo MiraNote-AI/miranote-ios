@@ -17,8 +17,9 @@ enum RepeatPushResult: Sendable, Equatable {
     /// theme, counted as `unreadable` is (owner decision C, 12-02).
     case erred(String)
     /// Not saved, not taken by the system, the night's life push now fires
-    /// within the hour, a fake-AI memory with the switch off, or the theme
-    /// blocked while it was composed.
+    /// within the hour, a fake-AI memory with the switch off, the theme
+    /// blocked while it was composed, or the slot no longer
+    /// `PushScheduler.repeatSlotLead` ahead.
     case notScheduled
     /// Cleared or turned off meanwhile: nothing of it is left.
     case cancelled
@@ -69,12 +70,18 @@ extension PushScheduler {
         status.map(themeErrorStatuses.contains) ?? false
     }
 
+    /// How far ahead a repeat push's slot must still be when it is written.
+    static let repeatSlotLead: TimeInterval = 60
+
     // swiftlint:disable function_parameter_count
     /// The record, the notification at `slot`, the ledger row, then the
-    /// night's life push taken back.
+    /// night's life push taken back. Nothing when the compose ran so long
+    /// that `slot` is not `repeatSlotLead` ahead any more: its trigger
+    /// would not fire, and a reconcile would mark it delivered.
     private func scheduleComposed(_ composed: ComposeSession.Composed, of theme: RepeatPushInfo, groupKey: String,
                                   slot: Date, context: ThemePushContext,
                                   generation mine: Int) async -> RepeatPushResult {
+        guard slot.timeIntervalSince(deps.now()) >= Self.repeatSlotLead else { return .notScheduled }
         let calendar = context.calendar
         let nearby = QuestionPicker.nearbyTypes(deps.ledger.load(), around: slot, calendar: calendar)
         let (memory, clashed) = QuestionPicker.picking(composed.memory, nearby: nearby)

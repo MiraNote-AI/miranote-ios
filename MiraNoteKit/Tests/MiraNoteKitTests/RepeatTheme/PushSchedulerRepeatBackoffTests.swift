@@ -215,6 +215,36 @@ final class PushSchedulerRepeatBackoffTests: PushSchedulerThemeCase {
         XCTAssertNil(state.load().repeatUnavailableAt, "not an outage")
     }
 
+    /// The compose comes back `late` seconds after its night's slot
+    /// (negative: before it): no record, no notification, no ledger row (a
+    /// reconcile would mark it delivered), and the theme does not rest.
+    private func composeDone(_ late: TimeInterval, file: StaticString = #filePath, line: UInt = #line) async throws {
+        try twoThemes()
+        let slot = try XCTUnwrap(slots.first, file: file, line: line)
+        let clock = self.clock!
+        let moved = FlagBox(false)
+        hook.action = { _ in
+            guard !moved.value else { return }
+            moved.value = true
+            clock.now = slot.addingTimeInterval(late)
+        }
+        await scheduler().appBecameActive()
+        XCTAssertTrue(moved.value, "the compose ran into the slot", file: file, line: line)
+        let night = try XCTUnwrap(log.runs().first?.repeatNights?.first, file: file, line: line)
+        XCTAssertEqual(night.outcome, .notScheduled, file: file, line: line)
+        XCTAssertFalse(ledger.load().contains(where: \.isRepeat), "no repeat row", file: file, line: line)
+        XCTAssertFalse(notifier.scheduled.contains { $0.mode == RepeatComposeMeta.mode }, file: file, line: line)
+        XCTAssertTrue(themeTries.load().isEmpty, "the theme does not rest", file: file, line: line)
+    }
+
+    func testComposeDoneAfterItsSlotSchedulesNothing() async throws {
+        try await composeDone(120)
+    }
+
+    func testComposeDoneUnderAMinuteBeforeItsSlotSchedulesNothing() async throws {
+        try await composeDone(-30)
+    }
+
     // MARK: - The clock set back
 
     /// A backoff stamped later than now (the clock was set back after it)
