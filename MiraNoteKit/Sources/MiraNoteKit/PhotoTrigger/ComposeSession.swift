@@ -10,7 +10,7 @@ import Foundation
 /// as is a poll answered by a server error or a body that is not JSON.
 /// The budget counts the waits, so time spent suspended in the background
 /// does not use it up. A repeat theme's meta goes the same way
-/// (`ComposeRequest`), with its own fewest photos.
+/// (`ComposeRequest`), with its own fewest photos and days.
 struct ComposeSession {
     static let pollInterval: TimeInterval = 5
     static let rateLimitWait: TimeInterval = 10
@@ -120,12 +120,12 @@ struct ComposeSession {
         let photos: [UploadPhoto]
     }
 
-    /// The photos read and `meta` renumbered (P1... again); nil when fewer
-    /// than `Meta.minimumPhotos` could be read.
+    /// The photos read and `meta` renumbered (P1... again); nil when those
+    /// read are not enough to go (`ComposeRequest.isEnough`).
     private func prepared<Meta: ComposeRequest>(_ meta: Meta, photoIds: [String: String]) async -> Ready<Meta>? {
         let read = await uploads(meta.photoNumbers, photoIds: photoIds)
         let kept = meta.keeping(Set(meta.photoNumbers.filter { photoIds[$0].map { read[$0] != nil } ?? false }))
-        guard kept.meta.photoNumbers.count >= Meta.minimumPhotos else { return nil }
+        guard kept.meta.isEnough else { return nil }
         var ids: [String: String] = [:]
         var photos: [UploadPhoto] = []
         for number in kept.meta.photoNumbers {
@@ -296,13 +296,13 @@ struct ComposeSession {
     }
 }
 
-/// A meta `ComposeSession` can send: its photo numbers, the fewest photos
-/// it may go with, and itself with only some photos, numbered P1... again.
+/// A meta `ComposeSession` can send: its photo numbers, whether its photos
+/// are enough to go, and itself with only some photos, numbered P1... again.
 protocol ComposeRequest: Sendable {
     /// "P1"..., in the order sent.
     var photoNumbers: [String] { get }
-    /// Fewer photos read than this: the group does not pass.
-    static var minimumPhotos: Int { get }
+    /// Its photos may go. False once too few were read: the group does not pass.
+    var isEnough: Bool { get }
     /// Only the photos numbered in `read`, in the same order, numbered
     /// P1... again; and each new number's old one.
     func keeping(_ read: Set<String>) -> (meta: Self, numbers: [String: String])
@@ -312,7 +312,7 @@ protocol ComposeRequest: Sendable {
 
 extension ComposeMeta: ComposeRequest {
     var photoNumbers: [String] { photos.map(\.id) }
-    static var minimumPhotos: Int { FragmentGrouper.minimumUnique }
+    var isEnough: Bool { photos.count >= FragmentGrouper.minimumUnique }
 
     func keeping(_ read: Set<String>) -> (meta: ComposeMeta, numbers: [String: String]) {
         let own = Dictionary(photoNumbers.map { ($0, $0) }, uniquingKeysWith: { first, _ in first })

@@ -104,6 +104,22 @@ final class PushSchedulerRepeatUnreadableTests: PushSchedulerThemeCase {
         XCTAssertEqual(row(on: slots[0])?.themeId, "second")
     }
 
+    /// Only 3 of First's 12 days can be read for round 2: no call is paid
+    /// for photos that cannot pass, and the turn counts as unreadable.
+    func testRoundTwoReadOnUnderFiveDaysThreeTimesRestsTheTheme() async throws {
+        let first = try twoThemes()
+        roundUnreadable.ids = Set(first.dropFirst(3))
+        let scheduler = reading()
+        let reason = "First: photos of only 3 days could be read for round 2"
+        try await unreadableRun(scheduler, 1, reason: reason)
+        try await unreadableRun(scheduler, 2, reason: reason)
+        let held = state.load().repeatUnavailableAt
+
+        await scheduler.appBecameActive()
+        try assertRested(since: held, reason: reason)
+        XCTAssertTrue(rounds.roundTwoRequests.isEmpty, "never a call on under 5 days")
+    }
+
     // MARK: - What restarts the count, and what does not
 
     func testScheduledPushRestartsTheCount() async throws {

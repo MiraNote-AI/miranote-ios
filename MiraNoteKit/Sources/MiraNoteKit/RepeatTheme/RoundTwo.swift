@@ -149,14 +149,16 @@ public enum RoundTwo {
 
 /// Why a round-2 try gave no answer to use.
 enum RoundTwoFailure: Error, Equatable {
-    /// None of the candidates could be read.
-    case unreadableImages
+    /// The candidates that could be read span `days` local days, under
+    /// `RoundTwo.minDays`: no call is made (it could not pass).
+    case unreadableImages(days: Int)
     case call(ThemeRoundError)
     case notJSON
 
     var text: String {
         switch self {
-        case .unreadableImages: return "no photo could be read for round 2"
+        case .unreadableImages(let days) where days == 0: return "no photo could be read for round 2"
+        case .unreadableImages(let days): return "photos of only \(days) days could be read for round 2"
         case .call(let error): return "round 2 call failed (\(ThemeEngine.AskFailure.describe(error)))"
         case .notJSON: return "round 2 answer not used (\(RoundOneProblem.notJSON.rawValue))"
         }
@@ -175,15 +177,19 @@ extension ThemeEngine {
     /// The longest all the photo reads of one round-2 call may take together.
     static let roundTwoReadBudget: TimeInterval = 60
 
+    // swiftlint:disable function_parameter_count
     /// Asks round 2 about `theme` (a test push asks afresh: no stored
     /// answer is reused). The candidates that can be read are numbered from
     /// 1 in the order given, as 336 px images with no metadata; the reply
     /// goes in the round log, with `notJSON` when it is not an answer.
     /// `facts` (by photo id) say when and where a photo was taken. A read
     /// that takes over `deps.roundTwoReadTimeout`, or one not done when
-    /// `deps.roundTwoReadBudget` is spent, counts as unreadable.
-    func roundTwo(theme: RoundTwoRequest.Theme, candidates: [String], pushed: [String], blocked: [String],
-                  themeId: String, facts: [String: RoundTwoRequest.PhotoFacts] = [:]) async -> RoundTwoCall {
+    /// `deps.roundTwoReadBudget` is spent, counts as unreadable; the photos
+    /// read must span `RoundTwo.minDays` of `days` (photo id -> local day),
+    /// or nothing is sent (`unreadableImages`).
+    func roundTwo(theme: RoundTwoRequest.Theme, candidates: [String], days: [String: String], pushed: [String],
+                  blocked: [String], themeId: String,
+                  facts: [String: RoundTwoRequest.PhotoFacts] = [:]) async -> RoundTwoCall {
         var numbering: [Int: String] = [:]
         var images: [(n: Int, jpeg: Data)] = []
         let read = deps.imageData
@@ -199,8 +205,9 @@ extension ThemeEngine {
             numbering[number] = id
             images.append((number, jpeg))
         }
-        guard !images.isEmpty else {
-            return RoundTwoCall(numbering: [:], result: .failure(.unreadableImages), usage: nil)
+        let readDays = Set(numbering.values.compactMap { days[$0] }).count
+        guard readDays >= RoundTwo.minDays else {
+            return RoundTwoCall(numbering: [:], result: .failure(.unreadableImages(days: readDays)), usage: nil)
         }
         let photos = images.map { RoundTwoRequest.Photo(n: $0.n, facts: numbering[$0.n].flatMap { facts[$0] }) }
         let request = RoundTwoRequest(theme: theme, photos: photos, pushed: pushed, blocked: blocked)
@@ -221,4 +228,5 @@ extension ThemeEngine {
         return RoundTwoCall(numbering: numbering, result: answer.map { .success($0) } ?? .failure(.notJSON),
                             usage: reply.usage)
     }
+    // swiftlint:enable function_parameter_count
 }

@@ -72,9 +72,10 @@ enum ChainOutcome: Sendable {
     /// candidate is not cooled down (its reason ends `tries`); `failed`
     /// holds those that failed before it.
     case unavailable(usages: [RoundUsage], tries: [String], failed: [String])
-    /// None of the row's candidate photos could be read (not downloaded
-    /// yet): stop for this run like `unavailable`, its reason last in
-    /// `tries`. The scheduler counts these for the row, in a row (11-30).
+    /// Too few of the row's candidate photos could be read (not downloaded
+    /// yet) to span 5 days: stop for this run like `unavailable`, its
+    /// reason last in `tries`. The scheduler counts these for the row, in a
+    /// row (11-30).
     case unreadable(ThemeRow, usages: [RoundUsage], tries: [String], failed: [String])
     /// The backend refused the call or the model failed on it (`Try.refused`):
     /// the theme's own failure, so stop for this run with that candidate
@@ -106,8 +107,9 @@ enum ThemeRoundChain {
         /// The call failed (unreachable, a timeout -- the model's too --, 401,
         /// 429, any other HTTP error) or its answer was not JSON.
         case unavailable(String)
-        /// No candidate image could be read (not downloaded yet): no call
-        /// made. Ends the chain as `unavailable` does, naming the theme.
+        /// Too few candidate images could be read (not downloaded yet) to
+        /// span 5 days: no call made. Ends the chain as `unavailable` does,
+        /// naming the theme.
         case unreadable(String)
         /// The backend refused the theme's request (400: its images) or the
         /// model failed on it for another reason than a timeout (502, billed
@@ -240,12 +242,12 @@ enum ThemeRoundChain {
                                              now: context.now, calendar: context.calendar)
         let call = await engine.roundTwo(
             theme: RoundTwoRequest.Theme(name: row.name, noun: row.noun, samePart: row.samePart),
-            candidates: candidates, pushed: lists.pushed, blocked: lists.blocked, themeId: row.id,
-            facts: photoFacts(row, candidates: candidates, context: context))
+            candidates: candidates, days: context.days, pushed: lists.pushed, blocked: lists.blocked,
+            themeId: row.id, facts: photoFacts(row, candidates: candidates, context: context))
         switch call.result {
         case .failure(let failure):
             let reason = "\(row.name): \(failure.text)"
-            if failure == .unreadableImages { return (.unreadable(reason), call.usage) }
+            if case .unreadableImages = failure { return (.unreadable(reason), call.usage) }
             return (isRefusal(failure) ? .refused(reason) : .unavailable(reason), call.usage)
         case .success(let answer):
             guard answer.similarTo.isEmpty else { return (.similar(answer.similarTo), call.usage) }

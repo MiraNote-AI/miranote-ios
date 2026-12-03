@@ -140,7 +140,14 @@ public struct RepeatComposeMeta: Encodable, Equatable, Sendable {
 
 extension RepeatComposeMeta: ComposeRequest {
     var photoNumbers: [String] { photos.map(\.id) }
-    static var minimumPhotos: Int { PushPhotoPicker.minPhotos }
+
+    /// At least `PushPhotoPicker.minPhotos` photos, over `RoundTwo.minDays`
+    /// local days or more (S10).
+    var isEnough: Bool {
+        // `takenAt` carries the local offset: its date part is the local day.
+        photos.count >= PushPhotoPicker.minPhotos
+            && Set(photos.map { $0.takenAt.prefix(10) }).count >= RoundTwo.minDays
+    }
 
     func keeping(_ read: Set<String>) -> (meta: RepeatComposeMeta, numbers: [String: String]) {
         var numbers: [String: String] = [:]
