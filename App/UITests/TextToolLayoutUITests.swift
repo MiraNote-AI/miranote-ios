@@ -96,13 +96,17 @@ final class TextToolLayoutUITests: TextToolUITestCase {
     /// header keeps Home / Save (greyed). #162's fix must not move these.
     /// PR 4: the slot shows one row, so the text row's Aa key stands in for
     /// the font row's Josefin chip; nothing else moved.
+    /// #280: the chat box is the shared Mira composer, whose mic is a 34 pt
+    /// glyph button (hit area 34x44, as the Home chat's) flush with the box's
+    /// trailing inset, not a 44 pt frame round an ink circle: its frame is
+    /// 10 narrower and starts 10 later; its row (y) is unchanged.
     private static let settledEmptyPage: [String: CGRect] = [
         "canvas.textEditor": CGRect(x: 90.6, y: 237.0, width: 220.9, height: 22.5),
         "keyboard": CGRect(x: 0, y: 583, width: 402, height: 233),
         "keyboard.done": CGRect(x: 12, y: 433, width: 44, height: 44),
         "nav.leading": CGRect(x: 16, y: 59, width: 70, height: 44),
         "style.font": CGRect(x: 60.3, y: 433, width: 44, height: 44),
-        "style.mic": CGRect(x: 332, y: 486, width: 44, height: 44)
+        "style.mic": CGRect(x: 342, y: 486, width: 34, height: 44)
     ]
     private static let settledLowBlock: [String: CGRect] = [
         "canvas.textEditor": CGRect(x: 90.6, y: 136.0, width: 220.9, height: 22.5),
@@ -110,7 +114,7 @@ final class TextToolLayoutUITests: TextToolUITestCase {
         "keyboard.done": CGRect(x: 12, y: 433, width: 44, height: 44),
         "nav.leading": CGRect(x: 16, y: 59, width: 70, height: 44),
         "style.font": CGRect(x: 60.3, y: 433, width: 44, height: 44),
-        "style.mic": CGRect(x: 332, y: 486, width: 44, height: 44)
+        "style.mic": CGRect(x: 342, y: 486, width: 34, height: 44)
     ]
 
     private static let settledIDs = ["canvas.textEditor", "style.mic", "style.font",
