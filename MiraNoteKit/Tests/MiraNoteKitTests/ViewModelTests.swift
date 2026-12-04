@@ -66,12 +66,27 @@ final class HomeViewModelTests: XCTestCase {
         let log = MemoryCollection(title: "Daily Log")
         let viewModel = HomeViewModel(collections: [log])
         let kept = Memory(title: "kept")
-        let autosaved = Memory(title: "autosaved")
+        // The autosave files a new page as a draft never saved.
+        let autosaved = Memory(title: "autosaved", isDraft: true)
         viewModel.file(kept, inCollection: log.id, orTitled: "Daily Log")
         viewModel.file(autosaved, inCollection: log.id, orTitled: "Daily Log")
         viewModel.unfile(autosaved.id)
         XCTAssertEqual(viewModel.collection(log.id)?.memories.map(\.id), [kept.id])
         XCTAssertTrue(viewModel.trash.isEmpty, "nothing the writer kept goes to the bin")
+    }
+
+    /// A page Save filed while its editor was still up (the fold being
+    /// cut), then emptied and left: a star, which unfiling never takes --
+    /// nor a saved page's draft.
+    func testUnfilingNeverTakesASavedPage() {
+        let saved = Memory(title: "Saved")
+        let savedThenChanged = Memory(title: "Saved, then changed", isDraft: true, hasBeenSaved: true)
+        let log = MemoryCollection(title: "Daily Log", memories: [saved, savedThenChanged])
+        let viewModel = HomeViewModel(collections: [log])
+        viewModel.unfile(saved.id)
+        viewModel.unfile(savedThenChanged.id)
+        XCTAssertEqual(viewModel.collection(log.id)?.memories.map(\.id), [saved.id, savedThenChanged.id])
+        XCTAssertTrue(viewModel.trash.isEmpty)
     }
 
     func testAddCollectionAppendsAndIgnoresBlank() {

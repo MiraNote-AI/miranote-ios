@@ -155,10 +155,11 @@ public final class HomeViewModel {
 
     /// Takes a page off the shelf, not to the bin: one only the background
     /// autosave filed, whose canvas was then left blank (#282). Nothing the
-    /// writer chose to keep.
+    /// writer chose to keep: a page once saved (a star) stays, should Save
+    /// have filed it while the editor was still up (its fold being cut).
     public func unfile(_ noteID: Memory.ID) {
         for index in library.collections.indices {
-            library.collections[index].memories.removeAll { $0.id == noteID }
+            library.collections[index].memories.removeAll { $0.id == noteID && $0.isDraft && !$0.hasBeenSaved }
         }
         store.save(library)
     }
