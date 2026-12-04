@@ -20,7 +20,7 @@ struct EditorFlowView: View {
     /// Set only for a page drafted from a push: it is filed only once the
     /// writer touched it (or tapped Done), and `onMadePage` tells the ledger.
     var pushId: String?
-    var onMadePage: (String) -> Void = { _ in }
+    var onMadePage: (String, Memory.ID) -> Void = { _, _ in }
     /// A push draft left as it arrived: nothing of it is filed.
     var onDiscardDraft: () -> Void = {}
 
@@ -52,7 +52,7 @@ struct EditorFlowView: View {
         recorderFactory: @escaping @MainActor () -> AudioRecording = { AudioRecorder() },
         services: ServiceContainer = .mock,
         pushId: String? = nil,
-        onMadePage: @escaping (String) -> Void = { _ in },
+        onMadePage: @escaping (String, Memory.ID) -> Void = { _, _ in },
         onDiscardDraft: @escaping () -> Void = {}
     ) {
         self.pushId = pushId
@@ -91,7 +91,7 @@ struct EditorFlowView: View {
                    let page = editor.autosavedMemory {
                     onAutosave(page)
                     autosaved = true
-                    if let pushId { onMadePage(pushId) }
+                    if let pushId { onMadePage(pushId, page.id) }
                 }
             }
     }
@@ -104,8 +104,9 @@ struct EditorFlowView: View {
         if editor.isBlankPage {
             onExit()
         } else {
-            onComplete(editor.leave(saving: saving), saving)
-            if let pushId { onMadePage(pushId) }
+            let page = editor.leave(saving: saving)
+            onComplete(page, saving)
+            if let pushId { onMadePage(pushId, page.id) }
         }
     }
 
@@ -215,6 +216,10 @@ struct HomeFlow: View {
     /// into (#259). One at a time: a new one takes the old one's place.
     @State private var toast: SaveToast.Message?
     @State private var toastDismiss: Task<Void, Never>?
+    /// A toast due while the app was not active (a fold cut short by
+    /// leaving): it shows, and VoiceOver hears it, once the app is back.
+    @State private var toastOnReturn: SaveToast.Message?
+    @Environment(\.scenePhase) private var scenePhase
     /// The Mira chat the ask bar opened, kept while the user looks at a
     /// page it opened, until the user leaves it for Home (#277).
     @State private var chatVisit: ChatVisit?
@@ -398,7 +403,8 @@ struct HomeFlow: View {
                 triggerEntry: openTriggerGates.showsDebugEntry ? TriggerDebugEntry(controller: trigger) : nil,
                 arrivingStar: arrivingStar.flatMap(viewModel.memory),
                 arrivingFold: arrivingFold,
-                onStarLanded: starLanded
+                onStarLanded: starLanded,
+                covered: route != nil
             )
             .navigationBarHidden(true)
             .navigationDestination(for: MemoryCollection.self) { collection in
@@ -469,6 +475,11 @@ struct HomeFlow: View {
             }
         }
         .overlay(alignment: .bottom) { homeToast }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active, let message = toastOnReturn else { return }
+            toastOnReturn = nil
+            show(message)
+        }
         // The edge swipe pops a page the chat opened without its Back:
         // back to the chat all the same (#277).
         .onChange(of: path.isEmpty) {
@@ -539,7 +550,7 @@ struct HomeFlow: View {
                     recorderFactory: Self.makeRecorder,
                     services: Self.editorServices(base: services),
                     pushId: Self.pushId(of: presented),
-                    onMadePage: { trigger.madePage($0) },
+                    onMadePage: { trigger.madePage($0, pageId: $1) },
                     // The page as drafted: its photo copies are the draft's own.
                     onDiscardDraft: { TriggerDraftMaker.discard(memory) }
                 )
@@ -648,7 +659,8 @@ extension HomeFlow {
 
     /// The push in `router.pending`: its saved record, with the photos still
     /// in the library -- three or more play; fewer, Home stays quietly
-    /// (handoff 7.6, D4). Never regroups, never asks the backend.
+    /// (handoff 7.6, D4). Never regroups, never asks the backend. A push
+    /// that made a page still on the shelf opens that page instead.
     ///
     /// While another cover is up (a page being edited, chat, another
     /// story) the push waits in `router.pending` and opens once that cover
@@ -664,11 +676,24 @@ extension HomeFlow {
         }
         let present = await trigger.photos.existing(Array(record.photoIds.values))
         let numbers = Set(record.photoIds.filter { present.contains($0.value) }.keys)
-        guard let memory = record.memory.replacingMissing(present: numbers) else { return finishPending(pushId) }
+        let memory = record.memory.replacingMissing(present: numbers)
+        let made = await trigger.madePage(of: record.pushId)
+        // Too few photos for a story: Home stays quietly, unless the push
+        // made a page, which keeps copies of its photos.
+        guard memory != nil || made != nil else { return finishPending(pushId) }
         // A cover may have opened, or a newer push arrived, while the library
         // was asked: then this one waits (or gives way) and runs again.
         guard await RootPresentation.waitUntilBare(),
               keeper.mayOpenPush(coverUp: route != nil), router.pending == pushId else { return }
+        // A push already kept opens the page it made, not its story with
+        // Keep again (a second page); a page since deleted lets it be kept
+        // again.
+        if let made, let shelf = viewModel.collections.first(where: { $0.memories.contains { $0.id == made } }) {
+            finishPending(pushId)
+            path.append(NoteRef(collectionID: shelf.id, noteID: made))
+            return
+        }
+        guard let memory else { return finishPending(pushId) }
         route = .trigger(TriggerOpening(pushId: record.pushId, memory: memory, photoIds: record.photoIds,
                                         bucketId: record.bucketId, request: pushId))
     }
@@ -805,8 +830,13 @@ extension HomeFlow {
         arrivingFold = nil
     }
 
-    /// Shows `message` for two seconds, in place of any toast showing.
+    /// Shows `message` for two seconds, in place of any toast showing; with
+    /// the app away, once it is back.
     private func show(_ message: SaveToast.Message) {
+        guard scenePhase == .active else {
+            toastOnReturn = message
+            return
+        }
         toastDismiss?.cancel()
         withAnimation(.spring(duration: 0.3)) { toast = message }
         toastDismiss = Task {

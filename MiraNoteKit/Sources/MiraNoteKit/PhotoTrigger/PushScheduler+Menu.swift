@@ -99,8 +99,20 @@ extension PushScheduler {
         stamp(pushId) { $0.storyFinishedAt = $0.storyFinishedAt ?? $1 }
     }
 
-    public func markMadePage(_ pushId: String) {
-        stamp(pushId) { $0.madePageAt = $0.madePageAt ?? $1 }
+    /// The page the push opens is the latest made from it: autosave and
+    /// Save of the same draft mark the same page, and a page kept again
+    /// (the first deleted, the story played again) takes the first one's
+    /// place. `madePageAt` keeps the first time.
+    public func markMadePage(_ pushId: String, pageId: UUID) {
+        stamp(pushId) { entry, now in
+            entry.madePageAt = entry.madePageAt ?? now
+            entry.madePageId = pageId
+        }
+    }
+
+    /// The page made from the push, if one was.
+    public func madePage(of pushId: String) -> UUID? {
+        deps.ledger.load().first { $0.pushId == pushId }?.madePageId
     }
 
     /// Every ledger row, oldest first (testers' views and UI-test probes).

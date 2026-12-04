@@ -24,7 +24,7 @@ final class StarJarUITests: XCTestCase { // swiftlint:disable:this type_body_len
     private func openJar() {
         let entry = app.buttons["home.starJar"]
         XCTAssertTrue(entry.waitForExistence(timeout: 8))
-        XCTAssertEqual(entry.label, "Star jar")
+        XCTAssertTrue(entry.label.hasPrefix("Star jar, "), "the jar says its stars: \(entry.label)")
         entry.tap()
         XCTAssertTrue(app.staticTexts["Star jar"].waitForExistence(timeout: 5))
     }
@@ -374,7 +374,8 @@ final class StarJarUITests: XCTestCase { // swiftlint:disable:this type_body_len
         XCTAssertEqual(jar.value as? String, "0", "the page folds first: the star is not in yet")
         let landed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"), object: jar)
         XCTAssertEqual(XCTWaiter().wait(for: [landed], timeout: 6), .completed, "the star lands once")
-        XCTAssertEqual(jar.label, "Star jar", "the landing leaves the jar's name alone")
+        let stars = state(of: "home")["headerStars"] as? Int ?? -1
+        XCTAssertEqual(jar.label, "Star jar, \(stars) stars", "the jar's name says its stars, never the landings")
         sleep(2)
         XCTAssertEqual(jar.value as? String, "1", "and only once")
     }
@@ -437,6 +438,27 @@ final class StarJarUITests: XCTestCase { // swiftlint:disable:this type_body_len
         XCTAssertEqual(XCTWaiter().wait(for: [dressed], timeout: 8), .completed,
                        "every star in the header jar wears its dress: \(state(of: "home"))")
         XCTAssertFalse(app.staticTexts["Star jar"].exists, "the jar screen never opened")
+    }
+
+    /// QA 2026-12-01 #3: a crowded jar's missing dresses are not baked
+    /// while the editor is up, where each bake (a page rendered on the main
+    /// actor) kept a Save's fold waiting; Home goes on once it is back.
+    func testHomeBakesNoDressesUnderTheEditor() {
+        relaunch(["-JAR_STARS", "300"])
+        XCTAssertTrue(app.buttons["Start a memory"].waitForExistence(timeout: 8))
+        app.buttons["Start a memory"].tap()
+        XCTAssertTrue(app.buttons["mode.text"].waitForExistence(timeout: 5))
+        sleep(1)
+        let before = state(of: "canvas")["turnBakes"] as? Int ?? -1
+        sleep(3)
+        let after = state(of: "canvas")["turnBakes"] as? Int ?? -1
+        XCTAssertGreaterThanOrEqual(before, 0, "the probe reads")
+        XCTAssertEqual(after, before, "Home baked \(after - before) dresses under the editor")
+        app.buttons["Home"].tap()
+        let resumed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            (self.state(of: "home")["turnBakes"] as? Int ?? 0) > after
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter().wait(for: [resumed], timeout: 8), .completed, "Home dresses its jar again")
     }
 
     func testWeekMonthAndStepping() {

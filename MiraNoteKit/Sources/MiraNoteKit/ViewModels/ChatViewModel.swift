@@ -70,6 +70,15 @@ public final class ChatViewModel {
     @ObservationIgnored var pickBatches: [UUID: UUID] = [:]
     public private(set) var voice: ChatVoiceState = .idle
     public var hint: ChatHint?
+    /// The last reply failed: its message and photos, sent again by
+    /// `retry()`, and the failure reply that offers it.
+    public struct FailedTurn: Sendable {
+        let text: String
+        let images: [Data]
+        public let reply: ChatMessage.ID
+    }
+
+    public private(set) var failedTurn: FailedTurn?
 
     private let service: ChatService
     private let studio: ImageStudioService
@@ -143,6 +152,7 @@ public final class ChatViewModel {
         // One message at a time (the quick chips come here directly): a
         // second one mid-answer would go out without the session.
         guard !trimmed.isEmpty || !images.isEmpty, !isResponding else { return }
+        failedTurn = nil
         let fileNames = images.compactMap { try? imageStore.save($0, id: UUID()) }
         messages.append(ChatMessage(role: .user, text: trimmed, imageFileNames: fileNames))
         isResponding = true
@@ -178,8 +188,24 @@ public final class ChatViewModel {
         } catch {
             let detail = (error as? LocalizedError)?.errorDescription
                 ?? String(appCopy: "Something went wrong. Try again in a moment.")
-            messages.append(ChatMessage(role: .assistant, text: detail))
+            let failure = ChatMessage(role: .assistant, text: detail)
+            messages.append(failure)
+            failedTurn = FailedTurn(text: trimmed, images: images, reply: failure.id)
         }
+    }
+
+    /// Sends the failed message again, in its place: the message and the
+    /// failure reply go, and the message goes out as it was first sent.
+    public func retry() async {
+        guard let failedTurn, !isResponding,
+              let reply = messages.firstIndex(where: { $0.id == failedTurn.reply }), reply > 0 else { return }
+        // A hint from the failed try (a photo Mira could not look at) goes,
+        // as typing would clear it: the photos are looked at again.
+        hint = nil
+        // Its photos go out again, saved anew with the new message.
+        for fileName in messages[reply - 1].imageFileNames { imageStore.delete(fileName: fileName) }
+        messages.removeSubrange((reply - 1)...reply)
+        await send(failedTurn.text, images: failedTurn.images)
     }
 
     /// One "(photo) <description>" line per photo, then the user's words.

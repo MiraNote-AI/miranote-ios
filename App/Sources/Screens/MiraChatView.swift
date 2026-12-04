@@ -114,6 +114,10 @@ struct MiraChatView: View {
                                 draftCard(draft, in: message.id)
                                     .padding(.leading, ChatMetrics.bubbleIndent)
                             }
+                            if message.id == viewModel.failedTurn?.reply {
+                                retryButton
+                                    .padding(.leading, ChatMetrics.bubbleIndent)
+                            }
                             if let pageHits = visit.hits[message.id], !pageHits.isEmpty {
                                 hitsRow(pageHits)
                             }
@@ -157,12 +161,12 @@ struct MiraChatView: View {
                 .foregroundStyle(Palette.ink)
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 10) {
-                    quickChip("Make a healing page", width: 132)
-                    quickChip("Use my photos", width: 104)
+                    quickChip("Make a healing page", width: 132, seam: .bottom)
+                    quickChip("Use my photos", width: 104, seam: .bottom)
                 }
                 HStack(spacing: 10) {
-                    quickChip("Rewrite softer", width: 104)
-                    quickChip("Build a layout", width: 108)
+                    quickChip("Rewrite softer", width: 104, seam: .top)
+                    quickChip("Build a layout", width: 108, seam: .top)
                 }
             }
         }
@@ -175,33 +179,6 @@ struct MiraChatView: View {
                 .fill(Color.white.opacity(0.73))
                 .overlay(RoundedRectangle(cornerRadius: 30).strokeBorder(Color.white.opacity(0.72), lineWidth: 1))
         )
-    }
-
-    /// Sends its label in the app's language: it reads as the user's words.
-    private func quickChip(_ resource: LocalizedStringResource, width: CGFloat) -> some View {
-        let label = String(appCopy: resource)
-        return Button {
-            Task { await viewModel.send(label) }
-        } label: {
-            Text(label)
-                .font(Sans.font(size: 12, weight: 700))
-                .foregroundStyle(Palette.textSecondary)
-                .lineLimit(1)
-                // The handoff's widths fit its 12 pt labels: they grow with
-                // the text size.
-                .frame(width: TextScale.scaled(width), height: TextScale.scaled(24))
-                .background(
-                    Capsule()
-                        .fill(Color.white.opacity(0.78))
-                        .overlay(Capsule().strokeBorder(Color(hex: 0x929292).opacity(0.72), lineWidth: 1))
-                )
-                .padding(.vertical, 10)
-                .contentShape(Rectangle())
-                .padding(.vertical, -10)
-        }
-        .buttonStyle(.plain)
-        .disabled(viewModel.isResponding)
-        .accessibilityIdentifier("chat.quick.\(resource.key)")
     }
 
     /// Search runs for each new user message exactly once.
@@ -235,6 +212,11 @@ struct MiraChatView: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        // One label, on the button itself: the cover's words
+                        // may carry the date too (the caption said it again),
+                        // or may not. A new element around the button would
+                        // leave the button under it as a second one.
+                        .accessibilityLabel(Text(verbatim: hitLabel(hit.memory)))
                         .accessibilityIdentifier("chat.hit.\(hit.memory.title)")
                     }
                 }
@@ -321,6 +303,75 @@ extension MiraChatView {
         #endif
         return FileManager.default.temporaryDirectory.appendingPathComponent(name, isDirectory: true)
     }()
+}
+
+extension MiraChatView {
+    /// A found page's title and date, as VoiceOver hears its cover.
+    func hitLabel(_ memory: Memory) -> String {
+        let title = memory.title.isEmpty ? String(appCopy: "Untitled") : memory.title
+        return title + ", " + CaptionDate.string(for: memory.memoryDate)
+    }
+
+    /// Sends its label in the app's language: it reads as the user's words.
+    /// Its hit area reaches only halfway (3 pt) to the other row across
+    /// `seam`, so the two rows' areas never overlap, and the rest of Apple's
+    /// 44 pt (at least 10 pt) away from it, into the card's empty margin.
+    private func quickChip(_ resource: LocalizedStringResource, width: CGFloat, seam: VerticalEdge) -> some View {
+        let toSeam: CGFloat = 3, away = max(10, 44 - toSeam - TextScale.scaled(24))
+        let above = seam == .top ? toSeam : away, below = seam == .bottom ? toSeam : away
+        let label = String(appCopy: resource)
+        return Button {
+            Task { await viewModel.send(label) }
+        } label: {
+            Text(label)
+                .font(Sans.font(size: 12, weight: 700))
+                .foregroundStyle(Palette.textSecondary)
+                .lineLimit(1)
+                // The handoff's widths fit its 12 pt labels: they grow with
+                // the text size.
+                .frame(width: TextScale.scaled(width), height: TextScale.scaled(24))
+                .background(
+                    Capsule()
+                        .fill(Color.white.opacity(0.78))
+                        .overlay(Capsule().strokeBorder(Color(hex: 0x929292).opacity(0.72), lineWidth: 1))
+                )
+                .padding(.top, above)
+                .padding(.bottom, below)
+                .contentShape(Rectangle())
+                .padding(.top, -above)
+                .padding(.bottom, -below)
+        }
+        .buttonStyle(.plain)
+        .disabled(viewModel.isResponding)
+        .accessibilityIdentifier("chat.quick.\(resource.key)")
+    }
+
+    /// Under a failed reply: sends the same message again, without retyping.
+    var retryButton: some View {
+        // 44 pt to the finger, though the pill is 28: the gaps above and
+        // below it (12 and 22 pt) are wider than the reach.
+        let reach = max(5, (44 - TextScale.scaled(28)) / 2)
+        return Button {
+            Task { await viewModel.retry() }
+        } label: {
+            Text("Try again")
+                .font(Sans.font(size: 12, weight: 700))
+                .foregroundStyle(Palette.ink)
+                .padding(.horizontal, 14)
+                .frame(height: TextScale.scaled(28))
+                .background(
+                    Capsule()
+                        .fill(Color.white.opacity(0.78))
+                        .overlay(Capsule().strokeBorder(Color(hex: 0x929292).opacity(0.72), lineWidth: 1))
+                )
+                .padding(.vertical, reach)
+                .contentShape(Rectangle())
+                .padding(.vertical, -reach)
+        }
+        .buttonStyle(.plain)
+        .disabled(viewModel.isResponding)
+        .accessibilityIdentifier("chat.retry")
+    }
 }
 
 /// Handoff screen 02 measures.
