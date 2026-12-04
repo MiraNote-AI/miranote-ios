@@ -24,6 +24,7 @@ final class VoiceNoteToolTests: XCTestCase {
             .appendingPathComponent("Resources/Assets.xcassets/\(asset).imageset")
         let file = try XCTUnwrap(FileManager.default.contentsOfDirectory(atPath: folder.path)
             .first { $0.hasSuffix(".svg") || $0.hasSuffix(".pdf") })
-        return String(decoding: try Data(contentsOf: folder.appendingPathComponent(file)), as: UTF8.self)
+        let data = try Data(contentsOf: folder.appendingPathComponent(file))
+        return try XCTUnwrap(String(bytes: data, encoding: .utf8), "\(asset) is not UTF-8 text")
     }
 }
