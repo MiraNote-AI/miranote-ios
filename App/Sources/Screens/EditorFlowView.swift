@@ -24,7 +24,8 @@ struct EditorFlowView: View {
     /// writer touched it (or tapped Done), and `onMadePage` tells the ledger.
     var pushId: String?
     var onMadePage: (String, Memory.ID) -> Void = { _, _ in }
-    /// A push draft left as it arrived: nothing of it is filed.
+    /// A push draft that leaves no page -- left as it arrived, or left
+    /// blank (#282): nothing of it is filed, and its photo copies go.
     var onDiscardDraft: () -> Void = {}
 
     @Environment(\.scenePhase) private var scenePhase
@@ -111,6 +112,9 @@ struct EditorFlowView: View {
     private func finish(saving: Bool) {
         if editor.isBlankPage {
             undoAutosave()
+            // A blank push draft is off the shelf (or was never on it):
+            // its photo copies go too, as an untouched one's do.
+            if pushId != nil { onDiscardDraft() }
             onExit()
         } else {
             let page = editor.leave(saving: saving)
@@ -567,8 +571,12 @@ struct HomeFlow: View {
                     services: Self.editorServices(base: services),
                     pushId: Self.pushId(of: presented),
                     onMadePage: { trigger.madePage($0, pageId: $1) },
-                    // The page as drafted: its photo copies are the draft's own.
-                    onDiscardDraft: { TriggerDraftMaker.discard(memory) }
+                    // The page as drafted: its photo copies are the draft's
+                    // own -- kept while the shelf holds the page (a Save
+                    // filed it, the editor still up for its fold).
+                    onDiscardDraft: {
+                        if viewModel.memory(memory.id) == nil { TriggerDraftMaker.discard(memory) }
+                    }
                 )
                 .environment(\.theme, Theme(appearance: .system))
             case .trigger(let opening):
