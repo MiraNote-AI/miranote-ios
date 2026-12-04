@@ -83,7 +83,11 @@ extension CanvasScene {
                 selected: rewrite.map(\.session.selected) ?? .original,
                 pending: rewrite?.session.pending,
                 scoped: rewrite?.scope != nil,
-                enabled: rewriteAsk == nil
+                // Not while the block's own take is out, as Send: a chip
+                // would rewrite the block without its words, which would
+                // then land on the rewrite (#283). The box's take never
+                // holds them: its words are what to ask Mira.
+                enabled: rewriteAsk == nil && writingDictation(into: .block) == .idle
                     && !(block?.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true),
                 onSelect: pickRewrite
             )
