@@ -96,6 +96,24 @@ final class BackgroundAutosaveUITests: XCTestCase {
         XCTAssertFalse(app.buttons["note.background saves these words"].exists, "the deleted words came back")
     }
 
+    // What the background pass is for: a canvas left with its words and
+    // killed while away comes back as a page in Daily Log, a draft. The
+    // guard testBackgroundingFilesTheCanvas was for the plain canvas
+    // before #282 turned it into the emptied-canvas test.
+    func testACanvasBackgroundedThenKilledIsFiled() {
+        relaunch(["-UITEST-FILE-STORE"])
+        app.buttons["Start a memory"].tap()
+        addTextBlock("background saves these words")
+
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 2)
+        relaunch(["-UITEST-FILE-STORE", "-KEEP_SETTINGS"])
+        XCTAssertEqual(dailyLogPages(), 3, "the seeded pages and the canvas")
+        let cover = app.buttons["note.background saves these words"]
+        XCTAssertTrue(cover.exists, "the background pass filed the canvas")
+        XCTAssertEqual(cover.value as? String, "Draft")
+    }
+
     private func relaunch(_ arguments: [String]) {
         app.terminate()
         app.launchArguments = ["-UITEST"] + arguments
