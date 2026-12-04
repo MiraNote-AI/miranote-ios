@@ -194,7 +194,7 @@ final class BlockMicUITests: TextToolUITestCase {
         XCTAssertFalse(app.staticTexts["Couldn't catch those words."].exists, "no words of the page were lost")
         sleep(9)
         XCTAssertTrue(app.staticTexts["we walked"].exists, "the block keeps its words")
-        XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Transcribed")).firstMatch.exists,
-                       "the box's words landed nowhere")
+        let spoken = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Transcribed")).firstMatch
+        XCTAssertFalse(spoken.exists, "the box's words landed nowhere")
     }
 }

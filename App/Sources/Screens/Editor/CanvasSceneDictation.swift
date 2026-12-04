@@ -326,13 +326,13 @@ extension CanvasScene {
         let edge = block.maxX + 6 - screen.minX
         let atRest = dictation == .idle
         let half = atRest ? 22 : BlockMic.takeWidth / 2
-        let x = min(max(atRest ? edge : edge + 17 - half, half + 8), screen.width - half - 8)
+        let across = min(max(atRest ? edge : edge + 17 - half, half + 8), screen.width - half - 8)
         let halfHeight: CGFloat = atRest ? 22 : 27
         let lowest = (toolsTop ?? screen.maxY) - screen.minY - 8 - halfHeight
         let highest = screen.height * 0.1 + halfHeight
-        var y = atRest ? block.midY - screen.minY : block.maxY + 6 + 8 + 27 - screen.minY
-        if !atRest, y > lowest { y = block.minY - 6 - 8 - 27 - screen.minY }
-        y = min(max(y, highest), lowest)
+        var down = atRest ? block.midY - screen.minY : block.maxY + 6 + 8 + 27 - screen.minY
+        if !atRest, down > lowest { down = block.minY - 6 - 8 - 27 - screen.minY }
+        down = min(max(down, highest), lowest)
         return BlockMic(
             dictation: dictation,
             recorder: dictating && dictationInto == .block ? recorder : nil,
@@ -342,6 +342,6 @@ extension CanvasScene {
             onFinish: stopDictation,
             onSystemStop: stopDictationForBackground
         )
-        .position(x: x, y: y)
+        .position(x: across, y: down)
     }
 }

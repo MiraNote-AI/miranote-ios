@@ -200,10 +200,10 @@ struct TextBackKey: View {
 
 /// The Mira chat box while words are written (T1, T2): the shared Mira
 /// composer (`MiraComposer`) on the composer's glass, reading "Ask Mira to
-/// refine...". Its mic dictates into the block (D2A, F8A; kept by the team
-/// lead, 2026-12-02): tap it, then the check, and the words land at the
-/// block's caret. The round Send, once there are words, asks Mira to
-/// rewrite the block (F6B).
+/// refine...". Its mic dictates into the box, as what to ask Mira, never
+/// sent on its own (option B, team lead 2026-12-02); the block's own mic
+/// is `BlockMic`, on the block's edge. The round Send, once there are
+/// words, asks Mira to rewrite the block (F6B).
 struct WritingChatBox: View {
     @Binding var ask: String
     var focus: FocusState<Bool>.Binding
@@ -325,10 +325,9 @@ struct BlockMic: View {
                 onCancel: onCancel,
                 onFinish: onFinish,
                 onSend: {},
-                onSystemStop: onSystemStop
-            ) {
-                Color.clear
-            }
+                onSystemStop: onSystemStop,
+                field: { Color.clear }
+            )
             .padding(.horizontal, 10)
             .padding(.vertical, 10)
             .frame(width: Self.takeWidth, height: 54)
