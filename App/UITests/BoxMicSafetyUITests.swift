@@ -80,15 +80,37 @@ final class BoxMicSafetyUITests: XCTestCase {
     }
 
     /// Takes of both mics, the box's slow to come back: each one's words
-    /// land where its own mic puts them, never in the other's place.
+    /// land where its own mic puts them, never in the other's place: the
+    /// box's come back after the block's take was let go of. Each take's
+    /// words end with how long it recorded: the box's short, the block's
+    /// long.
     func testEachMicsLateWordsLandInItsOwnPlace() {
-        startWriting(["-TIME_TAKES", "-TRANSCRIBE_FIRST_DELAY", "4000"])
-        app.take("style.mic", seconds: 1)
-        app.take("block.mic", seconds: 3)
-        XCTAssertTrue(waitFor(field, "MATCHES", #"Lunch Transcribed voice note \(mock\) \([3-4] s\)"#, timeout: 12),
-                      "the block's take: \(field.value ?? "")")
-        XCTAssertTrue(waitFor(ask, "MATCHES", #"Transcribed voice note \(mock\) \([1-2] s\)"#, timeout: 3),
+        startWriting(["-TIME_TAKES", "-TRANSCRIBE_FIRST_DELAY", "12000"])
+        app.take("style.mic", seconds: 0.5)
+        app.take("block.mic", seconds: 6)
+        let long = #"Lunch Transcribed voice note \(mock\) \(([6-9]|1[0-9]) s\)"#
+        XCTAssertTrue(waitFor(field, "MATCHES", long, timeout: 15), "the block's take: \(field.value ?? "")")
+        XCTAssertTrue(waitFor(ask, "MATCHES", #"Transcribed voice note \(mock\) \([0-3] s\)"#, timeout: 3),
                       "the box's take: \(askValue)")
+    }
+
+    /// Done with the block's take on its way and the box's listening: the
+    /// box's take ends with nothing kept, the writing waits for the block's
+    /// words only, and they land once.
+    func testDoneWithBothMicsTakesOutKeepsOnlyTheBlocksWords() {
+        startWriting(["-TRANSCRIBE_DELAY", "6000"])
+        app.take("block.mic")
+        XCTAssertTrue(app.micWritingDown("block.mic").waitForExistence(timeout: 3))
+        app.startTake("style.mic")
+        app.buttons["keyboard.done"].tap()
+        XCTAssertTrue(app.buttons["keyboard.done"].exists, "Done waits for the block's words")
+        XCTAssertTrue(app.buttons["keyboard.done"].waitForNonExistence(timeout: 10), "and ends once they land")
+        let landed = app.staticTexts["Lunch Transcribed voice note (mock)"]
+        XCTAssertTrue(landed.waitForExistence(timeout: 3), "the block's words landed, once")
+        sleep(4)
+        let probe = app.descendants(matching: .any).matching(identifier: "debug.state").firstMatch
+        XCTAssertTrue(probe.label.contains("\"micLive\":0"), "a mic stayed on: \(probe.label)")
+        XCTAssertTrue(landed.exists, "nothing of the box's take joined them")
     }
 
     /// Done while the box's take listens: the writing ends at once, the mic
