@@ -513,6 +513,7 @@ struct HomeFlow: View {
         }
         #if DEBUG
         .background { ChatPhotoFilesProbe() }
+        .background { ImageFilesProbe() }
         .background { TriggerScheduleProbe(controller: trigger) }
         // Under a cover the scene's own probe shows too; nothing here listens.
         .background(DebugStateProbe {
@@ -627,12 +628,13 @@ extension HomeFlow {
     }
 
     /// UI tests launch with `-UITEST` for a fresh, non-persistent seed each run.
-    /// The trigger's (`-UITEST-TRIGGER`) save to a file of their own, emptied
-    /// at launch unless `-KEEP_SETTINGS`, so a saved draft survives a relaunch.
+    /// The trigger's (`-UITEST-TRIGGER`), and others that kill the app
+    /// (`-UITEST-FILE-STORE`), save to a file of their own, emptied at
+    /// launch unless `-KEEP_SETTINGS`, so a saved draft survives a relaunch.
     private static func makeStore() -> CollectionStore {
         #if DEBUG
         let arguments = ProcessInfo.processInfo.arguments
-        if arguments.contains("-UITEST-TRIGGER") {
+        if arguments.contains("-UITEST-TRIGGER") || arguments.contains("-UITEST-FILE-STORE") {
             let file = FileManager.default.temporaryDirectory.appendingPathComponent("uitest-trigger-collections.json")
             if !arguments.contains("-KEEP_SETTINGS") { try? FileManager.default.removeItem(at: file) }
             return FileCollectionStore(url: file)
