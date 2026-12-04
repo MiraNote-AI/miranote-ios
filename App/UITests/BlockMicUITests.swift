@@ -162,6 +162,24 @@ final class BlockMicUITests: TextToolUITestCase {
         XCTAssertTrue(app.buttons["style.ai.expand"].isEnabled, "while the box's words are on their way")
     }
 
+    /// The box's take, started while the block's is still being written
+    /// down, never hides the block's: its mic still says "Writing it
+    /// down...", and the chips still wait for its words.
+    func testABoxTakeNeverHidesTheBlocksTakeStillBeingWrittenDown() {
+        relaunchWithASlowTranscriber()
+        startWriting("we walked")
+        app.openTextRow("style.ai")
+        app.take("block.mic")
+        XCTAssertTrue(app.micWritingDown("block.mic").waitForExistence(timeout: 3))
+        app.startTake("style.mic")
+        XCTAssertTrue(app.micWritingDown("block.mic").exists, "the block's words are still on their way")
+        XCTAssertFalse(app.buttons["style.ai.expand"].isEnabled, "Expand would rewrite the block without them")
+        app.cancelTake("style.mic")
+        XCTAssertTrue(waitForField("==", "we walked Transcribed voice note (mock)", timeout: 12),
+                      "the block's words land: \(fieldValue())")
+        XCTAssertTrue(waitForEnabled(app.buttons["style.ai.expand"]), "Expand is back once they land")
+    }
+
     /// Done while the box's take is written down: the writing ends at once
     /// -- Done waits for the block's words only -- and the box's words,
     /// which have nowhere to go, are dropped quietly.

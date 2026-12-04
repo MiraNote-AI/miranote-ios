@@ -115,10 +115,12 @@ extension CanvasScene {
     }
 
     /// A writing mic's take as it shows it: listening from the tap (the
-    /// mic may still be coming up), then its words on their way.
+    /// mic may still be coming up), then its words on their way. The other
+    /// mic's live take never hides them: the block's words on their way
+    /// still hold Send and the chips while the box listens.
     func writingDictation(into: DictationInto) -> ComposerDictation {
-        if let since = dictationSince, dictating || startingMic == .text {
-            return dictationInto == into ? .listening(since: since) : .idle
+        if let since = dictationSince, dictating || startingMic == .text, dictationInto == into {
+            return .listening(since: since)
         }
         return writingDown(into: into) ? .writingDown : .idle
     }
