@@ -69,6 +69,7 @@ extension CanvasScene {
             // up must not swap the mic for Go under the finger.
             pressing: miraPress != nil,
             caption: miraCaption,
+            writingDown: miraTakesOut > 0,
             onUndo: editor.undo,
             undoEnabled: editor.canUndo,
             onSend: sendMiraPrompt,
@@ -91,6 +92,13 @@ extension CanvasScene {
         if miraListening { return String(appCopy: "Listening...") }
         if miraTakesOut > 0 { return String(appCopy: "Writing it down...") }
         return miraNotice
+    }
+
+    /// Why the composer's Go waits, the chat closed on a take still being
+    /// written down: its words join the draft when they land, so a send
+    /// before then would leave them behind as a stale draft (#261).
+    var miraGoNote: String? {
+        miraTakesOut > 0 ? String(appCopy: "Writing it down...") : nil
     }
 
     /// The composer at rest, tapped. With one text block selected (21) it
@@ -134,9 +142,11 @@ extension CanvasScene {
         cancelMiraDictation()
     }
 
+    /// Not while a take is still being written down: its words join the
+    /// box when they land, and the question is sent with them.
     func sendMiraPrompt() {
         let words = miraPrompt.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !words.isEmpty, !mira.isWorking else { return }
+        guard !words.isEmpty, !mira.isWorking, miraTakesOut == 0 else { return }
         closeMiraChat()
         miraPrompt = ""
         mira.ask(words, editor: editor)

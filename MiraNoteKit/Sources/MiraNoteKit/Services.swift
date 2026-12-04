@@ -17,19 +17,57 @@ public enum TextTransformMode: String, CaseIterable, Identifiable, Sendable {
 }
 
 public protocol TextTransformService: Sendable {
-    func transform(_ text: String, mode: TextTransformMode) async throws -> String
+    /// `text` transformed as `mode` says. With `around`, `text` is selected
+    /// words and `around` the rest of their block (#238): the answer
+    /// replaces only those words. Only Clean up takes selected words this
+    /// way; the other modes refuse `around` (`SelectedWordsUnsupported`)
+    /// before anything is sent, and Expand's are `expand(inserting:)`.
+    func transform(_ text: String, mode: TextTransformMode, around: TextSurroundings?) async throws -> String
     /// `text` rewritten as the writer's own words ask (`/rewrite`, #205
-    /// F6B: the chat box while writing).
-    func rewrite(_ text: String, instruction: String) async throws -> String
+    /// F6B: the chat box while writing). With `around`, `text` is selected
+    /// words, as for `transform`.
+    func rewrite(_ text: String, instruction: String, around: TextSurroundings?) async throws -> String
+    /// Expand with words selected (#238 E3): one or two sentences about
+    /// them at the insert point. Returns `added`, the exact characters the
+    /// service inserted there, joint spaces and marks included.
+    func expand(inserting insert: ExpandInsert) async throws -> String
 }
 
-/// A block longer than `/rewrite` takes (miranote-api #126: 3000 code
-/// points), so it was not sent: the service would refuse it on every try,
-/// and "try again" would never help.
-public struct RewriteTooLong: Error, LocalizedError, Equatable {
-    public var errorDescription: String? {
-        String(appCopy: "This block is too long for Mira to rewrite.")
+public extension TextTransformService {
+    /// The whole block, as before #238.
+    func transform(_ text: String, mode: TextTransformMode) async throws -> String {
+        try await transform(text, mode: mode, around: nil)
     }
+
+    /// The whole block, as before #238.
+    func rewrite(_ text: String, instruction: String) async throws -> String {
+        try await rewrite(text, instruction: instruction, around: nil)
+    }
+}
+
+/// Words longer than `/rewrite` takes (miranote-api #126: 3000 code
+/// points), so they were not sent: the service would refuse them on every
+/// try, and "try again" would never help. `selection`: they were selected
+/// words (#238), which also go through this cap on Clean up.
+public struct RewriteTooLong: Error, LocalizedError, Equatable {
+    public let selection: Bool
+
+    public init(selection: Bool = false) {
+        self.selection = selection
+    }
+
+    public var errorDescription: String? {
+        selection
+            ? String(appCopy: "The selected words are too long for Mira to rewrite.")
+            : String(appCopy: "This block is too long for Mira to rewrite.")
+    }
+}
+
+/// Polish, Shorten and Expand asked with `around`: they take whole blocks
+/// (#238 design Q2), and Expand's selected words go through
+/// `expand(inserting:)`. Nothing was sent.
+public struct SelectedWordsUnsupported: Error, Equatable {
+    public let mode: TextTransformMode
 }
 
 extension String {
@@ -80,12 +118,17 @@ public protocol StyleTransferService: Sendable {
 
 // MARK: - Mocks (v1 ships these; see spec non-goals)
 
+/// Selected words (#238) are answered distinctly: Clean up and Rewrite
+/// prefix the selection, and Expand inserts " Added by Mira." with the
+/// service's joints. Whole blocks are answered as before.
 public struct MockTextTransformService: TextTransformService {
     public init() {}
 
-    public func transform(_ text: String, mode: TextTransformMode) async throws -> String {
+    public func transform(_ text: String, mode: TextTransformMode, around: TextSurroundings?) async throws -> String {
+        if around != nil, mode != .clean { throw SelectedWordsUnsupported(mode: mode) }
         try await Task.sleep(for: .milliseconds(300))
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if around != nil { return "(cleaned -- mock) " + trimmed }
         switch mode {
         case .clean:
             return trimmed
@@ -98,9 +141,28 @@ public struct MockTextTransformService: TextTransformService {
         }
     }
 
-    public func rewrite(_ text: String, instruction: String) async throws -> String {
+    /// The block, or the selected words, prefixed.
+    public func rewrite(_ text: String, instruction: String, around: TextSurroundings?) async throws -> String {
         try await Task.sleep(for: .milliseconds(300))
         return "(rewritten -- mock) " + text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    public func expand(inserting insert: ExpandInsert) async throws -> String {
+        try await Task.sleep(for: .milliseconds(300))
+        return Self.added(after: insert.head, before: insert.tail)
+    }
+
+    /// " Added by Mira." at the insert point, with the service's joints: one
+    /// space after a sentence end (none after a Chinese or Japanese one),
+    /// its own line after a list or a line with no end mark, and one space
+    /// before words that follow with none.
+    static func added(after head: String, before tail: String) -> String {
+        let sentence = "Added by Mira."
+        let mark = head.last { !$0.isLatinCloser && !$0.isCJKCloser }
+        let left = mark?.isCJKEndMark == true ? "" : mark?.isLatinEndMark == true ? " " : "\n"
+        let next = tail.first
+        let right = next == nil || next?.isWhitespace == true || next?.isCJK == true ? "" : " "
+        return left + sentence + right
     }
 }
 

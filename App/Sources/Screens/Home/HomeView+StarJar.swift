@@ -67,7 +67,9 @@ extension HomeView {
         }
         .buttonStyle(.plain)
         .circleHitTarget()
-        .accessibilityLabel("Star jar")
+        // The count in the label: DEBUG builds keep the value for the
+        // landings UI tests count.
+        .accessibilityLabel(Text("Star jar, \(jarStars.count) stars"))
         .accessibilityIdentifier("home.starJar")
         .onChange(of: covered, initial: true) { coveredPile = covered ? jarPile : nil }
     }

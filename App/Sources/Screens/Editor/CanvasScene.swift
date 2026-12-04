@@ -42,6 +42,11 @@ struct CanvasScene: View {
     /// The last tool-slot level change went deeper: its row rises (D7A).
     @State var slotDeeper = true
     @State var rewrite: RewriteState?
+    /// The words selected in the block when the caret moved to the chat
+    /// box (#238).
+    @State var writingSnapshot = WritingSelectionSnapshot()
+    /// The words a kept version of selected words replaced, for Undo.
+    @State var restoredSelection: RestoredSelection?
     /// The words typed in the chat box while writing (F6B).
     @State var writingAsk = ""
     /// Mira rewriting the block as the chat box asked.
@@ -359,6 +364,14 @@ struct CanvasScene: View {
                     // An input method composing takes Esc back for itself.
                     if editor.editingTextItemID != nil { WritingEscape.follow() }
                 }
+                // The block's selection as the caret leaves it for the chat
+                // box, and its live one again when it comes back (#238).
+                .onReceive(NotificationCenter.default.publisher(for: UITextView.textDidEndEditingNotification)) {
+                    if editor.editingTextItemID != nil { writingSnapshot.fieldEnded($0.object) }
+                }
+                .onReceive(NotificationCenter.default.publisher(for: UITextView.textDidBeginEditingNotification)) {
+                    writingSnapshot.fieldBegan($0.object)
+                }
                 .onReceive(NotificationCenter.default.publisher(for: WritingEscape.pressed)) { _ in
                     if editor.editingTextItemID != nil, colorRequest == nil { endTextEditing() }
                 }
@@ -541,11 +554,14 @@ struct CanvasScene: View {
         }
         .onChange(of: scenePhase) { _, phase in
             // A hold the system interrupted never ends: the mic stops when
-            // the app leaves the foreground, the take kept as if let go.
+            // the app leaves the foreground, the take kept as if let go. A
+            // Voice recording stops as if Stop were pressed: what it
+            // captured goes on the page.
             if phase != .active {
                 leftForeground += 1
                 stopDictationForBackground()
                 stopMiraDictationForBackground()
+                stopRecording()
             }
         }
         .onReceive(
@@ -553,16 +569,18 @@ struct CanvasScene: View {
                 .receive(on: RunLoop.main)
         ) { note in
             // A call, Siri or an alarm takes the audio: the recorder stops
-            // capturing, so a live take ends as if let go (#218). The mic
-            // stays off when the interruption ends. (iOS 16 and later never
-            // send the old `appWasSuspended` reason, so none is filtered.)
+            // capturing, so a live take ends as if let go (#218), and a
+            // Voice recording as if Stop were pressed. The mic stays off
+            // when the interruption ends. (iOS 16 and later never send the
+            // old `appWasSuspended` reason, so none is filtered.)
             let type = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
             guard type == AVAudioSession.InterruptionType.began.rawValue else { return }
             stopDictationForBackground()
             stopMiraDictationForBackground()
+            stopRecording()
         }
         #if DEBUG
-        .onChange(of: dictating || miraListening) { _, live in
+        .onChange(of: dictating || miraListening || voiceRecording) { _, live in
             if live { interruptAudioIfAsked() }
         }
         #endif
@@ -851,6 +869,7 @@ struct CanvasScene: View {
                 editor: editor,
                 prompt: $miraPrompt,
                 placeholder: "Ask Mira to refine...",
+                goNote: miraGoNote,
                 onTap: openMiraChat
             )
         } else {
@@ -929,6 +948,7 @@ struct CanvasScene: View {
                     prompt: $miraPrompt,
                     placeholder: composerPlaceholder,
                     refinesInPlace: blockToRefineInPlace != nil,
+                    goNote: miraGoNote,
                     onTap: tapComposer
                 )
             }
@@ -1607,6 +1627,12 @@ extension CanvasScene {
         return false
     }
 
+    /// The Voice tool's mic is live.
+    var voiceRecording: Bool {
+        if case .recording = recorderState { return true }
+        return false
+    }
+
     func stopRecording() {
         guard let recorder, case .recording(let start) = recorderState else { return }
         Task {
@@ -1667,8 +1693,6 @@ extension CanvasScene {
     /// session and the words on their way, the photo editors, the undo
     /// depth, any import, and every element's frame.
     var debugState: [String: Any] {
-        var voiceRecording = false
-        if case .recording = recorderState { voiceRecording = true }
         return [
             "scene": "canvas",
             "listening": ["text": dictating, "mira": miraListening, "voice": voiceRecording,
@@ -1680,6 +1704,11 @@ extension CanvasScene {
             "photoEditing": editingImageItem?.uuidString ?? "",
             "photoEditors": photoEditors.debugList,
             "undoDepth": editor.undoDepth,
+            // The block's selection, its words' centers on screen, and the
+            // last line VoiceOver heard (#238).
+            "writingSelection": WrittenSelection.debugRange,
+            "writingWords": WrittenSelection.debugWordCenters,
+            "lastAnnouncement": UITestAnnouncement.last,
             "selected": editor.selectedItemID?.uuidString ?? "",
             "importing": importingPicks,
             "photoDragging": photoDrag.drag != nil,
@@ -1707,7 +1736,7 @@ extension CanvasScene {
         guard delay > 0 else { return }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(delay))
-            guard dictating || miraListening else { return }
+            guard dictating || miraListening || voiceRecording else { return }
             NotificationCenter.default.post(
                 name: AVAudioSession.interruptionNotification,
                 object: AVAudioSession.sharedInstance(),

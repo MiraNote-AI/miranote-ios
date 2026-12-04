@@ -218,7 +218,7 @@ final class UITestFailingRecorder: AudioRecording {
 }
 
 /// "slowly" holds the turn long enough to show the working bar; "fail"
-/// throws; anything else replies instantly -- or after `-CHAT_DELAY <ms>`,
+/// throws as the live client does with no network; anything else replies instantly -- or after `-CHAT_DELAY <ms>`,
 /// so a test can act while a canvas ask (a title) is on its way.
 struct UITestScriptedChat: ChatService {
     func reply(
@@ -229,7 +229,7 @@ struct UITestScriptedChat: ChatService {
         if delay > 0 { try await Task.sleep(for: .milliseconds(delay)) }
         let lowered = message.lowercased()
         if lowered.contains("fail") {
-            throw URLError(.notConnectedToInternet)
+            throw BackendError.offline
         }
         if lowered.contains("slowly") {
             try await Task.sleep(for: .seconds(8))
@@ -371,8 +371,9 @@ struct TriggerScheduleProbe: View {
     }
 }
 
-/// -UITEST-TRIGGER only: the ledger as text ("pushId:made" or "pushId:none"
-/// per row, ";"-joined), for a test to see whether a page was made.
+/// -UITEST-TRIGGER only: the ledger as text ("pushId:made:<page>" or
+/// "pushId:none" per row, ";"-joined), for a test to see whether a page was
+/// made, and which.
 struct TriggerLedgerProbe: View {
     let controller: TriggerController
     @State private var text = ""
@@ -387,7 +388,8 @@ struct TriggerLedgerProbe: View {
                 .task {
                     while !Task.isCancelled {
                         let rows = await controller.scheduler.ledgerEntries()
-                        text = rows.map { "\($0.pushId):\($0.madePageAt == nil ? "none" : "made")" }
+                        text = rows.map { "\($0.pushId):\($0.madePageAt == nil ? "none" : "made")"
+                            + ($0.madePageId.map { ":" + $0.uuidString.prefix(8) } ?? "") }
                             .joined(separator: ";")
                         try? await Task.sleep(for: .milliseconds(500))
                     }
