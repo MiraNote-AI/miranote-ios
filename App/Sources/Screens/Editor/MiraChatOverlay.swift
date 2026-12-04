@@ -19,6 +19,9 @@ struct MiraChatOverlay: View {
     /// Listening, the words on their way, or why nothing landed: over the
     /// box, and the mic's VoiceOver value.
     let caption: String?
+    /// A take let go of is still being written down: Go waits for its
+    /// words, which join the box when they land.
+    let writingDown: Bool
     var onUndo: () -> Void
     var undoEnabled: Bool
     var onSend: () -> Void
@@ -76,8 +79,9 @@ struct MiraChatOverlay: View {
             // keyboard while the mic listens.
             recorder: nil,
             status: caption ?? "",
-            canGo: true,
+            canGo: !writingDown,
             asking: false,
+            goNote: writingDown ? String(appCopy: "Writing it down...") : nil,
             onGo: onSend,
             onPress: onHoldStart,
             onRelease: onHoldEnd,

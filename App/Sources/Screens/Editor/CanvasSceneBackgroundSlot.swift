@@ -208,7 +208,12 @@ private struct BackgroundRowView: View {
                     CuratedSetCard(set: set, worn: id == worn)
                         .frame(width: 44)
                         .contentShape(Rectangle())
-                        .accessibilityLabel(CuratedSetLook.look(for: set).displayLabel)
+                        // One label for the card: on a container it would
+                        // label each part (a photo band and "Aa" read the
+                        // name twice).
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(CuratedSetLook.look(for: set).spokenLabel
+                            ?? CuratedSetLook.look(for: set).displayLabel)
                 }
             }
         )

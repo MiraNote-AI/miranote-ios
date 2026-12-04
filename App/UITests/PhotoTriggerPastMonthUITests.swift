@@ -67,6 +67,19 @@ extension PhotoTriggerUITests {
         assertTheToastNamesTheMonth("i259-past-month-toast")
     }
 
+    /// QA 2026-12-01 #5: leaving the app mid-fold cuts it short; the toast
+    /// (and its VoiceOver line) waits for the app to be back, rather than
+    /// showing and going while nobody sees it.
+    func testAPastMonthToastWaitsForTheAppToComeBack() {
+        savePastMonthPush()
+        // The fold under way, well before it docks (1.8 s).
+        Thread.sleep(forTimeInterval: 0.8)
+        XCUIDevice.shared.press(.home)
+        sleep(3)
+        app.activate()
+        assertTheToastNamesTheMonth("i259-past-month-toast-on-return")
+    }
+
     /// Under Reduce Motion the page fades to its star, which fades out
     /// where it is; the same toast follows.
     func testAPastMonthPushSaveNamesItsMonthUnderReduceMotion() {

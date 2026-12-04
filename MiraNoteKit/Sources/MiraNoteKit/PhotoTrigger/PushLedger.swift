@@ -43,6 +43,8 @@ public struct LedgerEntry: Codable, Equatable, Sendable {
     public var openedAt: Date?
     public var storyFinishedAt: Date?
     public var madePageAt: Date?
+    /// The page made from it; nil in entries written before it was kept.
+    public var madePageId: UUID?
     public var menuAction: MenuAction?
     public var menuActionAt: Date?
     public var removedReason: RemovalReason?
