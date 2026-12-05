@@ -15,19 +15,23 @@ struct EditorFlowView: View {
     /// draft and a saved page left unchanged as saved (#137); once Save or
     /// Home has filed the page, it files nothing.
     var onAutosave: (Memory) -> Void = { _ in }
+    /// The page the autosave filed was left blank (#282): the autosave is
+    /// taken back -- a page it made goes, a page it changed is as it was.
+    var onUndoAutosave: (Memory.ID) -> Void = { _ in }
     var recorderFactory: @MainActor () -> AudioRecording = { AudioRecorder() }
     var services: ServiceContainer = .mock
     /// Set only for a page drafted from a push: it is filed only once the
     /// writer touched it (or tapped Done), and `onMadePage` tells the ledger.
     var pushId: String?
     var onMadePage: (String, Memory.ID) -> Void = { _, _ in }
-    /// A push draft left as it arrived: nothing of it is filed.
+    /// A push draft that leaves no page -- left as it arrived, or left
+    /// blank (#282): nothing of it is filed, and its photo copies go.
     var onDiscardDraft: () -> Void = {}
 
     @Environment(\.scenePhase) private var scenePhase
     @State private var editor: CanvasViewModel
     /// The page was filed while the app was away: from then on leaving
-    /// files it again, whatever it holds.
+    /// files it again, and leaving it blank takes that filing back.
     @State private var autosaved = false
     @State private var mira: MiraCanvasCoordinator
     @State private var scene: FlowScene = .canvas
@@ -49,6 +53,7 @@ struct EditorFlowView: View {
         onExit: @escaping () -> Void = {},
         onComplete: @escaping (Memory, _ saved: Bool) -> Void = { _, _ in },
         onAutosave: @escaping (Memory) -> Void = { _ in },
+        onUndoAutosave: @escaping (Memory.ID) -> Void = { _ in },
         recorderFactory: @escaping @MainActor () -> AudioRecording = { AudioRecorder() },
         services: ServiceContainer = .mock,
         pushId: String? = nil,
@@ -61,6 +66,7 @@ struct EditorFlowView: View {
         self.onExit = onExit
         self.onComplete = onComplete
         self.onAutosave = onAutosave
+        self.onUndoAutosave = onUndoAutosave
         self.recorderFactory = recorderFactory
         self.services = services
         // A fresh memory starts BLANK (v2.1) and unsaved (#137); the
@@ -86,9 +92,12 @@ struct EditorFlowView: View {
                 // app being jettisoned. file() replaces by id, so the later
                 // Done/Home filing never duplicates this one.
                 // An untouched push draft is not worth keeping: nothing of the
-                // writer's is lost by leaving it unsaved.
-                if scenePhase == .background && !editor.isBlankPage && !isUntouchedPushDraft,
-                   let page = editor.autosavedMemory {
+                // writer's is lost by leaving it unsaved. A page emptied since
+                // its autosave must not come back after an app death either.
+                guard scenePhase == .background else { return }
+                if editor.isBlankPage {
+                    undoAutosave()
+                } else if !isUntouchedPushDraft, let page = editor.autosavedMemory {
                     onAutosave(page)
                     autosaved = true
                     if let pushId { onMadePage(pushId, page.id) }
@@ -102,12 +111,24 @@ struct EditorFlowView: View {
     /// entries in the journal. Only Save files it saved (#137).
     private func finish(saving: Bool) {
         if editor.isBlankPage {
+            undoAutosave()
+            // A blank push draft is off the shelf (or was never on it):
+            // its photo copies go too, as an untouched one's do.
+            if pushId != nil { onDiscardDraft() }
             onExit()
         } else {
             let page = editor.leave(saving: saving)
             onComplete(page, saving)
             if let pushId { onMadePage(pushId, page.id) }
         }
+    }
+
+    /// A page the background autosave filed, emptied since (#282): it
+    /// leaves no page with what the writer removed.
+    private func undoAutosave() {
+        guard autosaved else { return }
+        autosaved = false
+        onUndoAutosave(editor.memory.id)
     }
 
     /// A push draft as it arrived (`CanvasViewModel.isAsArrived`) and
@@ -518,6 +539,7 @@ struct HomeFlow: View {
         }
         #if DEBUG
         .background { ChatPhotoFilesProbe() }
+        .background { ImageFilesProbe() }
         .background { TriggerScheduleProbe(controller: trigger) }
         // Under a cover the scene's own probe shows too; nothing here listens.
         .background(DebugStateProbe {
@@ -540,6 +562,7 @@ struct HomeFlow: View {
                         if saved { self.saved(memory, wasStar: false) } else { leaveEditor() }
                     },
                     onAutosave: { viewModel.file($0, inCollection: journal, orTitled: Self.inbox) },
+                    onUndoAutosave: { viewModel.unfile($0) },
                     recorderFactory: Self.makeRecorder,
                     services: Self.editorServices(base: services)
                 )
@@ -557,12 +580,25 @@ struct HomeFlow: View {
                         if saved { self.saved(edited, wasStar: memory.hasBeenSaved) } else { leaveEditor() }
                     },
                     onAutosave: { viewModel.file($0, underCollectionTitled: Self.inbox) },
+                    // A page from the shelf goes back as it opened; a draft
+                    // was never on it.
+                    onUndoAutosave: { id in
+                        if case .editMemory = presented {
+                            viewModel.file(memory, underCollectionTitled: Self.inbox)
+                        } else {
+                            viewModel.unfile(id)
+                        }
+                    },
                     recorderFactory: Self.makeRecorder,
                     services: Self.editorServices(base: services),
                     pushId: Self.pushId(of: presented),
                     onMadePage: { trigger.madePage($0, pageId: $1) },
-                    // The page as drafted: its photo copies are the draft's own.
-                    onDiscardDraft: { TriggerDraftMaker.discard(memory) }
+                    // The page as drafted: its photo copies are the draft's
+                    // own -- kept while the shelf holds the page (a Save
+                    // filed it, the editor still up for its fold).
+                    onDiscardDraft: {
+                        if viewModel.memory(memory.id) == nil { TriggerDraftMaker.discard(memory) }
+                    }
                 )
                 .environment(\.theme, Theme(appearance: .system))
             case .trigger(let opening):
@@ -630,12 +666,13 @@ extension HomeFlow {
     }
 
     /// UI tests launch with `-UITEST` for a fresh, non-persistent seed each run.
-    /// The trigger's (`-UITEST-TRIGGER`) save to a file of their own, emptied
-    /// at launch unless `-KEEP_SETTINGS`, so a saved draft survives a relaunch.
+    /// The trigger's (`-UITEST-TRIGGER`), and others that kill the app
+    /// (`-UITEST-FILE-STORE`), save to a file of their own, emptied at
+    /// launch unless `-KEEP_SETTINGS`, so a saved draft survives a relaunch.
     private static func makeStore() -> CollectionStore {
         #if DEBUG
         let arguments = ProcessInfo.processInfo.arguments
-        if arguments.contains("-UITEST-TRIGGER") {
+        if arguments.contains("-UITEST-TRIGGER") || arguments.contains("-UITEST-FILE-STORE") {
             let file = FileManager.default.temporaryDirectory.appendingPathComponent("uitest-trigger-collections.json")
             if !arguments.contains("-KEEP_SETTINGS") { try? FileManager.default.removeItem(at: file) }
             return FileCollectionStore(url: file)

@@ -153,6 +153,17 @@ public final class HomeViewModel {
         store.save(library)
     }
 
+    /// Takes a page off the shelf, not to the bin: one only the background
+    /// autosave filed, whose canvas was then left blank (#282). Nothing the
+    /// writer chose to keep: a page once saved (a star) stays, should Save
+    /// have filed it while the editor was still up (its fold being cut).
+    public func unfile(_ noteID: Memory.ID) {
+        for index in library.collections.indices {
+            library.collections[index].memories.removeAll { $0.id == noteID && $0.isDraft && !$0.hasBeenSaved }
+        }
+        store.save(library)
+    }
+
     /// The page's "about" date is user-editable (v2.1): backfilled pages
     /// land in the month they are about, not the month they were made.
     public func setMemoryDate(

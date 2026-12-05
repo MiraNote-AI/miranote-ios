@@ -271,10 +271,11 @@ final class MiraNoteUITests: XCTestCase {
         )
     }
 
-    // Backgrounding files the canvas so an app death cannot eat it: the
-    // page exists even after the canvas is emptied and abandoned, which
-    // only the background pass can explain.
-    func testBackgroundingFilesTheCanvas() {
+    // Backgrounding files the canvas so an app death cannot eat it
+    // (PhotoTriggerDraftSaveUITests R4 kills the app to prove it); a
+    // canvas emptied after that and left files nothing (#282): the page
+    // with the deleted words does not come back.
+    func testACanvasEmptiedAfterBackgroundingFilesNothing() {
         app.buttons["Start a memory"].tap()
         XCTAssertTrue(app.buttons["mode.text"].waitForExistence(timeout: 5))
         app.buttons["mode.text"].tap()
@@ -299,10 +300,11 @@ final class MiraNoteUITests: XCTestCase {
         app.buttons["Home"].tap()
         XCTAssertTrue(app.buttons["Start a memory"].waitForExistence(timeout: 5))
         app.buttons["collection.Daily Log"].tap()
-        XCTAssertTrue(
-            app.buttons["note.background saves these words"].waitForExistence(timeout: 5),
-            "the background hop filed the page before the canvas was emptied"
-        )
+        let filed = NSPredicate(format: "identifier BEGINSWITH 'note.' AND identifier != 'note.add'")
+        let covers = app.buttons.matching(filed)
+        XCTAssertTrue(covers.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(covers.count, 2, "Daily Log stays at its seeded 2 notes")
+        XCTAssertFalse(app.buttons["note.background saves these words"].exists, "the deleted words came back")
     }
 
     // Mira's light markdown renders as styling; asterisks never reach

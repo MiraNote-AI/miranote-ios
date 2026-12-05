@@ -58,8 +58,43 @@ final class TriggerDraftDiscardTests: XCTestCase {
         XCTAssertEqual(files.count, 3)
         XCTAssertTrue(files.allSatisfy(store.exists))
 
-        TriggerDraftMaker.discard(draft.page, store: store)
+        TriggerDraftMaker.discard(draft.page, store: store, favorites: favorites())
         XCTAssertFalse(files.contains(where: store.exists), "the draft's photo copies are gone")
         XCTAssertTrue(store.exists(fileName: other), "another page's image stays")
+    }
+
+    /// A photo of the draft saved to Favorites stays: the shelf shows it,
+    /// and places it on other pages, by its file -- as the bin's purge
+    /// keeps it (`HomeViewModel.forgetPurgedMedia`).
+    func testDiscardKeepsAPhotoSavedToFavorites() async throws {
+        let store = ImageFileStore(directory: folder)
+        let draft = await TriggerDraftMaker.make(memory(), photoIds: ["P1": "a", "P2": "b", "P3": "c"],
+                                                 photos: Photos(), store: store)
+        let files = fileNames(draft.page)
+        let favorites = favorites()
+        favorites.add(GeneratedSticker(prompt: "Photo P2", symbolName: "photo", fileName: files[1], kind: .image))
+
+        TriggerDraftMaker.discard(draft.page, store: store, favorites: favorites)
+        XCTAssertTrue(store.exists(fileName: files[1]), "the favorite's photo stays")
+        XCTAssertFalse(store.exists(fileName: files[0]))
+        XCTAssertFalse(store.exists(fileName: files[2]))
+    }
+
+    /// Favorites that cannot be read may hold any of the photos: none is
+    /// deleted.
+    func testDiscardDeletesNothingWhenFavoritesAreUnreadable() async throws {
+        let store = ImageFileStore(directory: folder)
+        let draft = await TriggerDraftMaker.make(memory(), photoIds: ["P1": "a", "P2": "b", "P3": "c"],
+                                                 photos: Photos(), store: store)
+        let files = fileNames(draft.page)
+        let url = folder.appendingPathComponent("favorites.json")
+        try Data("not json".utf8).write(to: url)
+
+        TriggerDraftMaker.discard(draft.page, store: store, favorites: StickerFavoritesStore(url: url))
+        XCTAssertTrue(files.allSatisfy(store.exists))
+    }
+
+    private func favorites() -> StickerFavoritesStore {
+        StickerFavoritesStore(url: folder.appendingPathComponent("favorites.json"))
     }
 }
