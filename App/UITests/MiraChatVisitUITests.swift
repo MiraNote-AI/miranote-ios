@@ -49,18 +49,38 @@ final class MiraChatVisitUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["noodle shop"].exists, "the ask bar opens a new chat")
     }
 
-    // #277: the edge swipe from a page the chat found goes back to the
-    // chat too, not to Home.
-    func testSwipingBackFromAFoundPageReturnsToTheChat() {
+    // #277, #293: the edge swipe from a page the chat found goes back to
+    // the chat as Back does: Home never shows on the way, neither under
+    // the dragged page nor before the chat is up.
+    func testSwipingBackFromAFoundPageReturnsToTheChatWithoutShowingHome() {
         app.askFromHome("noodle shop")
         let hit = app.buttons["chat.hit.Lunch by the river"]
         XCTAssertTrue(hit.waitForExistence(timeout: 8))
         hit.tap()
-        XCTAssertTrue(app.buttons["reading.back"].waitForExistence(timeout: 8))
+        let back = app.buttons["reading.back"]
+        XCTAssertTrue(back.waitForExistence(timeout: 8))
+        let shownBefore = app.settledHomeFrames()
+        XCTAssertGreaterThan(shownBefore, 0, "the app counts Home's frames (it showed at launch)")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5))
             .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
+        // What a test can look at once the swipe is done: Home's own
+        // content is never hittable.
+        var homeSeen: [String] = []
+        let start = Date()
+        while Date().timeIntervalSince(start) < 2 {
+            for element in [app.buttons["Start a memory"], app.homeAsk] where element.exists && element.isHittable {
+                homeSeen.append(String(format: "%@ at %.2fs", element.identifier, Date().timeIntervalSince(start)))
+            }
+        }
+        XCTAssertEqual(homeSeen, [], "Home is never hittable after the swipe")
         XCTAssertTrue(app.buttons["chat.home"].waitForExistence(timeout: 5), "the swipe returns to the chat")
         XCTAssertTrue(app.staticTexts["noodle shop"].exists, "with its messages")
+        // And during it, frame by frame, as the app counts them.
+        XCTAssertEqual(app.settledHomeFrames(), shownBefore, "Home never showed during the swipe")
+
+        app.buttons["chat.home"].tap()
+        XCTAssertTrue(app.homeAsk.waitForExistence(timeout: 5), "the chat's Home pill goes home")
+        XCTAssertFalse(back.exists, "the page went from under the chat")
     }
 
     // #277: the editor a chat draft opened goes back to the chat from its
@@ -136,5 +156,23 @@ final class MiraChatVisitUITests: XCTestCase {
         app.chatField.typeText(words)
         app.buttons["chat.send"].tap()
         XCTAssertTrue(app.staticTexts[words].waitForExistence(timeout: 5))
+    }
+}
+
+extension XCUIApplication {
+    /// The app's debug probes, as JSON: any scene's carries the
+    /// launch-wide counts.
+    private var debugStates: [[String: Any]] {
+        descendants(matching: .any).matching(identifier: "debug.state").allElementsBoundByIndex.compactMap { probe in
+            guard let data = probe.label.data(using: .utf8) else { return nil }
+            return try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        }
+    }
+
+    /// Frames Home has shown since launch (`HomeShowing`), once the probes
+    /// have caught up with the screen (they redraw every 0.25 s).
+    func settledHomeFrames() -> Int {
+        Thread.sleep(forTimeInterval: 0.6)
+        return debugStates.compactMap { $0["homeFrames"] as? Int }.max() ?? -1
     }
 }

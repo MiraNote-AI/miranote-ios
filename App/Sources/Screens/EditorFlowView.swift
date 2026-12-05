@@ -457,6 +457,9 @@ struct HomeFlow: View {
                         photoSaver: Self.makePhotoSaver()
                     )
                     .navigationBarHidden(true)
+                    // Back to the chat that opened it: the edge swipe too,
+                    // not UIKit's pop onto Home (#293).
+                    .edgeSwipe(ref.fromChat ? backToChat : nil)
                 }
             }
             .navigationDestination(for: StarJarRoute.self) { _ in
@@ -511,7 +514,8 @@ struct HomeFlow: View {
             toastOnReturn = nil
             show(message)
         }
-        // The edge swipe pops a page the chat opened without its Back:
+        // A page the chat opened that goes some other way than its Back or
+        // its edge swipe (both `backToChat`, #293), popped by UIKit itself:
         // back to the chat all the same (#277).
         .onChange(of: path.isEmpty) {
             if path.isEmpty, chatVisit != nil, route == nil { route = .chat }
@@ -813,8 +817,9 @@ extension HomeFlow {
         chatVisit = nil
     }
 
-    /// Reading's Back to the chat that opened the page: the chat comes up
-    /// over it, then Reading goes from under it, so Home never shows.
+    /// Reading's Back, and its edge swipe, to the chat that opened the
+    /// page: the chat comes up over it, then Reading goes from under it, so
+    /// Home never shows.
     private func backToChat() {
         route = .chat
         Task { @MainActor in
