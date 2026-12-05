@@ -28,6 +28,8 @@ extension CanvasScene {
             recorder: dictating && dictationInto == .block ? recorder : nil,
             // While the box's take listens, the block's mic waits.
             held: writingDictation(into: .ask).isListening,
+            // The caption, when it is about this mic's take (#292).
+            note: dictationHintMic == .block ? dictationHint : nil,
             onMic: { tapDictation(into: .block) },
             // The x: the take ends, nothing kept.
             onCancel: cancelDictationIfNeeded,

@@ -35,7 +35,7 @@ extension CanvasScene {
         // over (or its finish would transcribe the take into the block).
         // An armed Voice tool holds nothing yet.
         if case .recording = recorderState {
-            dictationHint = String(appCopy: "Stop the voice recording first.")
+            showHint(String(appCopy: "Stop the voice recording first."), about: into)
             return
         }
         guard !dictating, recorder == nil else { return }
@@ -44,6 +44,15 @@ extension CanvasScene {
         // is hidden, and the block's words land at the block's caret.
         writingAskFocus = false
         startDictation()
+    }
+
+    /// The caption over the rows says why, and VoiceOver hears it as the
+    /// value of the mic it is about (#292): a take's on its own mic; a
+    /// rewrite's (the free limit among them) on the box's, the Mira
+    /// composer whose Send asks for rewrites.
+    func showHint(_ hint: String, about mic: DictationInto) {
+        dictationHint = hint
+        dictationHintMic = mic
     }
 
     /// Ends a dictation that lost its editing session (keyboard dismissed,
@@ -117,6 +126,7 @@ extension CanvasScene {
     func startDictation() {
         guard recorder == nil else { return }
         dictationHint = nil
+        let into = dictationInto
         let newRecorder = recorderFactory()
         recorder = newRecorder
         startingMic = .text
@@ -134,11 +144,11 @@ extension CanvasScene {
                 dictating = true
             } catch {
                 // The sheet's Not now lets go of the mic: it still says why.
-                if error is AIConsentError { dictationHint = error.localizedDescription }
+                if error is AIConsentError { showHint(error.localizedDescription, about: into) }
                 guard holdsMic(newRecorder) else { return }
                 startingMic = nil
                 recorder = nil
-                dictationHint = error.localizedDescription
+                showHint(error.localizedDescription, about: into)
                 endDeferredWriting()
             }
         }
@@ -176,7 +186,7 @@ extension CanvasScene {
         }
         let earlier = lastTake
         lastTake = Task {
-            let words = await transcribe(recorder, for: id)
+            let words = await transcribe(recorder, for: id, into: into)
             await earlier?.value
             let queued = pendingTakes.contains(take)
             pendingTakes.removeAll { $0 == take }
@@ -196,23 +206,25 @@ extension CanvasScene {
     }
 
     /// The take's words, or nil with the caption saying why -- a silent
-    /// return looked like a dead feature.
-    private func transcribe(_ recorder: AudioRecording, for id: CanvasItem.ID?) async -> String? {
+    /// return looked like a dead feature -- by the take's own mic.
+    private func transcribe(
+        _ recorder: AudioRecording, for id: CanvasItem.ID?, into: DictationInto
+    ) async -> String? {
         guard let data = try? await recorder.stop(), !data.isEmpty else {
-            dictationHint = String(appCopy: "I couldn't catch any words -- try again?")
+            showHint(String(appCopy: "I couldn't catch any words -- try again?"), about: into)
             return nil
         }
         guard id != nil else {
-            dictationHint = String(appCopy: "Tap a text block first, then dictate.")
+            showHint(String(appCopy: "Tap a text block first, then dictate."), about: into)
             return nil
         }
         guard let transcript = await transcribeAcrossATripAway(data) else {
-            dictationHint = String(appCopy: "Couldn't reach the transcriber -- try again?")
+            showHint(String(appCopy: "Couldn't reach the transcriber -- try again?"), about: into)
             return nil
         }
         let words = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !words.isEmpty else {
-            dictationHint = String(appCopy: "I couldn't catch any words -- try again?")
+            showHint(String(appCopy: "I couldn't catch any words -- try again?"), about: into)
             return nil
         }
         return words

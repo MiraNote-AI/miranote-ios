@@ -135,6 +135,9 @@ final class PaywallUITests: XCTestCase {
         app.buttons["paywall.close"].tap()
         XCTAssertTrue(paywall.waitForNonExistence(timeout: 5))
         XCTAssertTrue(limitLine.waitForExistence(timeout: 3), "the caption says the free limit, not a retry")
+        let mic = app.buttons["style.mic"].value as? String ?? ""
+        XCTAssertTrue(mic.hasPrefix("You've reached the free limit for this."),
+                      "VoiceOver hears it on the box's mic (#292): '\(mic)'")
         XCTAssertTrue(fieldValueContains("noodle shop"), "the block keeps its words")
         XCTAssertEqual(ask.value as? String, "make it warmer", "the ask stays, to send again")
     }

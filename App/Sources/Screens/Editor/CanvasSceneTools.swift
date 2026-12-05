@@ -83,6 +83,8 @@ extension CanvasScene {
                 sendNote: writingDictation(into: .block) == .writingDown ? String(appCopy: "Writing it down...") : nil,
                 // While the block's take listens, the box's mic waits.
                 micHeld: writingDictation(into: .block).isListening,
+                // The caption, when it is about the box's mic (#292).
+                micNote: dictationHintMic == .ask ? dictationHint : nil,
                 onGo: askToRewrite,
                 onMic: { tapDictation(into: .ask) },
                 // The x: the take ends, nothing kept.
@@ -247,8 +249,8 @@ extension CanvasScene {
                 guard var now = rewrite, now.original.id == id else { return }
                 now.session.fail(choice, of: source)
                 rewrite = now
-                dictationHint = AIConsentError.message(for: error)
-                    ?? String(appCopy: "Couldn't rewrite -- try again?")
+                showHint(AIConsentError.message(for: error)
+                    ?? String(appCopy: "Couldn't rewrite -- try again?"), about: .ask)
             }
         }
     }
@@ -294,8 +296,8 @@ extension CanvasScene {
                 guard !Task.isCancelled else { return }
                 rewriteAsk = nil
                 guard rewrite?.original.id == id else { return }
-                dictationHint = AIConsentError.message(for: error)
-                    ?? String(appCopy: "Couldn't rewrite -- try again?")
+                showHint(AIConsentError.message(for: error)
+                    ?? String(appCopy: "Couldn't rewrite -- try again?"), about: .ask)
             }
         }
     }

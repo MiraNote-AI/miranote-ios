@@ -56,6 +56,9 @@ struct MiraComposer<Leading: View, Field: View>: View {
     /// Another mic's take is listening (or coming up): this one is held,
     /// dimmed, until that take is finished (the writing box, #292).
     var micHeld = false
+    /// Why the mic's last take brought no words, while the surface's
+    /// caption says so: VoiceOver hears it as the mic's value (#292).
+    var micNote: String?
     var names = Names()
     var onMic: () -> Void
     var onCancel: () -> Void
@@ -168,6 +171,7 @@ struct MiraComposer<Leading: View, Field: View>: View {
         .disabled(micWaits)
         .opacity(micWaits ? 0.35 : 1)
         .accessibilityLabel("Dictate")
+        .accessibilityValue(micNote ?? "")
         .accessibilityHint("Your words go into the field to edit before sending.")
         .accessibilityIdentifier(names.mic)
     }
@@ -237,15 +241,15 @@ extension MiraComposer where Leading == EmptyView {
     init(
         dictation: ComposerDictation, hasWords: Bool, canSend: Bool, sending: Bool = false,
         level: (() -> Float)? = nil, sendHint: String? = nil, sendNote: String? = nil, micHeld: Bool = false,
-        names: Names = Names(),
+        micNote: String? = nil, names: Names = Names(),
         onMic: @escaping () -> Void, onCancel: @escaping () -> Void, onFinish: @escaping () -> Void,
         onSend: @escaping () -> Void, onSystemStop: @escaping () -> Void,
         @ViewBuilder field: @escaping () -> Field
     ) {
         self.init(
             dictation: dictation, hasWords: hasWords, canSend: canSend, sending: sending, level: level,
-            sendHint: sendHint, sendNote: sendNote, micHeld: micHeld, names: names, onMic: onMic,
-            onCancel: onCancel, onFinish: onFinish, onSend: onSend, onSystemStop: onSystemStop,
+            sendHint: sendHint, sendNote: sendNote, micHeld: micHeld, micNote: micNote, names: names,
+            onMic: onMic, onCancel: onCancel, onFinish: onFinish, onSend: onSend, onSystemStop: onSystemStop,
             leading: { EmptyView() }, field: field
         )
     }

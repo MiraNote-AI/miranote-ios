@@ -14,16 +14,22 @@ public struct ChatHint: Equatable, Sendable {
     public let text: String
     /// The fix is in iOS Settings (microphone access was turned off).
     public let opensSettings: Bool
+    /// Why the mic's take brought no words: the mic says it to VoiceOver
+    /// too (#292). A photo's hint is not the mic's.
+    public let aboutATake: Bool
 
-    public init(text: String, opensSettings: Bool = false) {
+    public init(text: String, opensSettings: Bool = false, aboutATake: Bool = false) {
         self.text = text
         self.opensSettings = opensSettings
+        self.aboutATake = aboutATake
     }
 
     // Computed, so each hint reads in the language chosen when it shows.
-    public static var noWords: ChatHint { ChatHint(text: String(appCopy: "I couldn't catch any words -- try again?")) }
+    public static var noWords: ChatHint {
+        ChatHint(text: String(appCopy: "I couldn't catch any words -- try again?"), aboutATake: true)
+    }
     public static var transcriberUnreachable: ChatHint {
-        ChatHint(text: String(appCopy: "Couldn't reach the transcriber -- try again?"))
+        ChatHint(text: String(appCopy: "Couldn't reach the transcriber -- try again?"), aboutATake: true)
     }
     public static var photoUnseen: ChatHint {
         ChatHint(text: String(appCopy: "Mira couldn't look at that photo -- she answered from your words."))
@@ -293,7 +299,8 @@ public final class ChatViewModel {
             } catch {
                 hint = ChatHint(
                     text: (error as? LocalizedError)?.errorDescription ?? error.localizedDescription,
-                    opensSettings: (error as? RecordingError) == .microphonePermissionDenied
+                    opensSettings: (error as? RecordingError) == .microphonePermissionDenied,
+                    aboutATake: true
                 )
                 // Only this take ends here: one cancelled and started again
                 // meanwhile is a newer take, recording on its own mic.
