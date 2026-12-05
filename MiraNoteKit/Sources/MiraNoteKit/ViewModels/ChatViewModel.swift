@@ -176,12 +176,17 @@ public final class ChatViewModel {
         // Pages are searched with words the user said or a photo showed --
         // never with the app's own "could not look at" line.
         let query = trimmed.isEmpty ? summaries.filter { !$0.isEmpty }.joined(separator: "\n") : trimmed
+        let notes = query.isEmpty ? [] : notesForMessage(query)
         do {
-            let reply = try await service.reply(
-                to: outgoing,
-                sessionID: sessionID,
-                notes: query.isEmpty ? [] : notesForMessage(query)
-            )
+            let reply: ChatReply
+            do {
+                reply = try await service.reply(to: outgoing, sessionID: sessionID, notes: notes)
+            } catch let error as BackendError where sessionID != nil && Self.isUnknownSession(error) {
+                // The server forgot the session (idle TTL or a restart,
+                // #281): start a new one with this message, once.
+                sessionID = nil
+                reply = try await service.reply(to: outgoing, sessionID: nil, notes: notes)
+            }
             sessionID = reply.sessionID
             messages.append(ChatMessage(
                 role: .assistant,
@@ -209,6 +214,14 @@ public final class ChatViewModel {
         for fileName in messages[reply - 1].imageFileNames { imageStore.delete(fileName: fileName) }
         messages.removeSubrange((reply - 1)...reply)
         await send(failedTurn.text, images: failedTurn.images)
+    }
+
+    /// The chat server's 404 for a session it no longer holds.
+    private static func isUnknownSession(_ error: BackendError) -> Bool {
+        guard case .server(status: 404, let detail) = error,
+              let data = detail?.data(using: .utf8),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return false }
+        return object["detail"] as? String == "unknown session_id"
     }
 
     /// One "(photo) <description>" line per photo, then the user's words.

@@ -17,10 +17,11 @@ final class ChatRetryTests: XCTestCase {
 
     override func tearDown() {
         try? FileManager.default.removeItem(at: imageDirectory)
+        StubURLProtocol.handler = nil
         super.tearDown()
     }
 
-    private func makeViewModel(_ chat: TurnScript) -> ChatViewModel {
+    private func makeViewModel(_ chat: ChatService) -> ChatViewModel {
         ChatViewModel(
             service: chat, studio: MockImageStudioService(), transcription: MockVoiceTranscriptionService(),
             makeRecorder: { MockAudioRecorder() }, imageStore: ImageFileStore(directory: imageDirectory),
@@ -39,6 +40,94 @@ final class ChatRetryTests: XCTestCase {
         XCTAssertEqual(sent, ["noodle shop", "noodle shop"])
         XCTAssertEqual(viewModel.messages.map(\.text), ["noodle shop", offline])
         XCTAssertEqual(viewModel.failedTurn?.reply, viewModel.messages.last?.id, "Try again under the new failure")
+    }
+
+    /// The server forgot the session (TTL or restart, #281): the message
+    /// goes out again once, in a new session, and gets its reply.
+    func testAnUnknownSessionStartsANewOneAndTheMessageIsAnswered() async {
+        let chat = TurnScript([.answer, .unknownSession, .answer, .answer])
+        let viewModel = makeViewModel(chat)
+        await viewModel.send("hello")
+        await viewModel.send("still there?")
+        await viewModel.send("and now")
+        let sent = await chat.sent
+        XCTAssertEqual(sent, ["hello", "still there?", "still there?", "and now"])
+        let sessions = await chat.sessions
+        XCTAssertEqual(sessions, [nil, "s", nil, "s"], "the resend starts a session; the next turn carries it")
+        XCTAssertEqual(viewModel.messages.map(\.text), ["hello", "ok", "still there?", "ok", "and now", "ok"])
+        XCTAssertNil(viewModel.failedTurn)
+    }
+
+    /// One new session per message, no loop: a second unknown-session
+    /// answer is a failed turn with Try again.
+    func testAnUnknownSessionIsResentOnlyOnce() async {
+        let chat = TurnScript([.answer, .unknownSession, .unknownSession])
+        let viewModel = makeViewModel(chat)
+        await viewModel.send("hello")
+        await viewModel.send("still there?")
+        let sent = await chat.sent
+        XCTAssertEqual(sent, ["hello", "still there?", "still there?"])
+        let sessions = await chat.sessions
+        XCTAssertEqual(sessions, [nil, "s", nil], "the resend went out with no session")
+        XCTAssertEqual(viewModel.failedTurn?.reply, viewModel.messages.last?.id)
+    }
+
+    /// Any other 404 (a wrong route, the tunnel's page) is not a lost
+    /// session: no resend.
+    func testAnotherNotFoundIsNotResent() async {
+        let chat = TurnScript([.answer, .notFound])
+        let viewModel = makeViewModel(chat)
+        await viewModel.send("hello")
+        await viewModel.send("still there?")
+        let sent = await chat.sent
+        XCTAssertEqual(sent, ["hello", "still there?"])
+        XCTAssertNotNil(viewModel.failedTurn)
+    }
+
+    /// The resend failed too (here offline): Try again does not send the
+    /// forgotten session again, and the session it starts carries on.
+    func testTryAgainAfterAFailedResendStartsANewSession() async {
+        let chat = TurnScript([.answer, .unknownSession, .offline, .answer, .answer])
+        let viewModel = makeViewModel(chat)
+        await viewModel.send("hello")
+        await viewModel.send("still there?")
+        XCTAssertEqual(viewModel.failedTurn?.reply, viewModel.messages.last?.id, "Try again under the failure")
+        await viewModel.retry()
+        await viewModel.send("and now")
+        let sent = await chat.sent
+        XCTAssertEqual(sent, ["hello", "still there?", "still there?", "still there?", "and now"])
+        let sessions = await chat.sessions
+        XCTAssertEqual(sessions, [nil, "s", nil, nil, "s"], "Try again starts a session; the next turn carries it")
+        XCTAssertEqual(viewModel.messages.map(\.text), ["hello", "ok", "still there?", "ok", "and now", "ok"])
+        XCTAssertNil(viewModel.failedTurn)
+    }
+
+    /// Through the HTTP client: the chat server's 404 as FastAPI writes it
+    /// is the one the app starts a new session on.
+    func testTheServersOwn404OverHTTPStartsANewSession() async {
+        let wire = WireSessions()
+        StubURLProtocol.handler = { request in
+            let body = (try? JSONSerialization.jsonObject(with: request.capturedBody ?? Data())) as? [String: Any]
+            let session = body?["session_id"] as? String
+            let count = wire.record(session)
+            let answer = session == "s1"
+                ? (404, #"{"detail":"unknown session_id"}"#)
+                : (200, #"{"session_id":"s\#(count)","reply":"Reply \#(count).","tool_trace":[]}"#)
+            let response = HTTPURLResponse(url: request.url!, statusCode: answer.0, httpVersion: nil,
+                                           headerFields: ["Content-Type": "application/json"])!
+            return (response, Data(answer.1.utf8))
+        }
+        let viewModel = makeViewModel(LiveChatService(
+            baseURL: URL(string: "http://localhost:8003")!,
+            client: HTTPClient(session: StubURLProtocol.makeSession(), betaToken: nil, userTokens: nil)
+        ))
+        await viewModel.send("hello")
+        await viewModel.send("still there?")
+        await viewModel.send("and now")
+        XCTAssertEqual(wire.sessions, [nil, "s1", nil, "s3"], "the resend starts s3; the next turn carries it")
+        XCTAssertEqual(viewModel.messages.map(\.text),
+                       ["hello", "Reply 1.", "still there?", "Reply 3.", "and now", "Reply 4."])
+        XCTAssertNil(viewModel.failedTurn)
     }
 
     /// A message sent after the failure takes Try again away; a later
@@ -143,7 +232,7 @@ private final class BlindOnceStudio: ImageStudioService, @unchecked Sendable {
 
 /// Answers each reply as scripted, in order; then answers.
 private actor TurnScript: ChatService {
-    enum Turn { case offline, answer, slowAnswer }
+    enum Turn { case offline, answer, slowAnswer, unknownSession, notFound }
 
     private var turns: [Turn]
     private(set) var sent: [String] = []
@@ -163,11 +252,31 @@ private actor TurnScript: ChatService {
         switch turn {
         case .offline:
             throw BackendError.offline
+        case .unknownSession:
+            throw BackendError.server(status: 404, detail: #"{"detail":"unknown session_id"}"#)
+        case .notFound:
+            throw BackendError.server(status: 404, detail: #"{"detail":"Not Found"}"#)
         case .slowAnswer:
             try? await Task.sleep(for: .milliseconds(300))
             return ChatReply(text: "ok", sessionID: "s")
         case .answer:
             return ChatReply(text: "ok", sessionID: "s")
+        }
+    }
+}
+
+/// The session ids the stubbed chat server saw, in order.
+private final class WireSessions: @unchecked Sendable {
+    private let lock = NSLock()
+    private var seen: [String?] = []
+
+    var sessions: [String?] { lock.withLock { seen } }
+
+    /// Records one request; returns how many there have been.
+    func record(_ session: String?) -> Int {
+        lock.withLock {
+            seen.append(session)
+            return seen.count
         }
     }
 }
