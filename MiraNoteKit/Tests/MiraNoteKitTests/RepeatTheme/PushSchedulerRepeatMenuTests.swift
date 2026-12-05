@@ -62,6 +62,47 @@ final class PushSchedulerRepeatMenuTests: PushSchedulerThemeCase {
         XCTAssertFalse(active.contains { $0.themeId == "big" || $0.themeId == "kid" })
     }
 
+    /// Decision 8, as for "Not this day": an install whose gate is closed (or
+    /// not resolved yet) blocks the theme and takes back its pushes, but
+    /// never reruns, so no photo leaves the phone.
+    func testNotThisThemeWithoutReplanBlocksAndTakesBackButDoesNotRun() async throws {
+        let scheduler = try await scheduleTonight()
+        let pushed = try XCTUnwrap(activeRepeat.first)
+        let runs = log.runs().count
+        let submitted = client.submitted.count
+        let roundTwos = rounds.roundTwoRequests.count
+        let scheduled = notifier.scheduled.count
+
+        await scheduler.menu(.notThisTheme, pushId: pushed.pushId, replan: false)
+
+        XCTAssertEqual(themeLibrary.load().first { $0.id == "big" }?.status, .blocked)
+        let row = try XCTUnwrap(ledger.load().first { $0.pushId == pushed.pushId })
+        XCTAssertEqual(row.removedReason, .menuTheme)
+        XCTAssertEqual(row.menuAction, .notThisTheme)
+        XCTAssertTrue(notifier.removedPending.contains(row.identifier))
+        XCTAssertEqual(log.runs().count, runs, "no run")
+        XCTAssertEqual(client.submitted.count, submitted, "nothing sent to the compose")
+        XCTAssertEqual(rounds.roundTwoRequests.count, roundTwos, "no round 2")
+        XCTAssertEqual(notifier.scheduled.count, scheduled, "nothing scheduled")
+        XCTAssertFalse(active.contains { zone.calendar.isDate($0.scheduledFor, inSameDayAs: slots[0]) },
+                       "tonight stays empty until a run may plan it")
+    }
+
+    /// The story's own call takes the same `replan`.
+    func testNotThisThemeCallWithoutReplanDoesNotRun() async throws {
+        let scheduler = try await scheduleTonight()
+        let pushed = try XCTUnwrap(activeRepeat.first)
+        let runs = log.runs().count
+
+        let blocking = await scheduler.notThisTheme(pushed.pushId, replan: false)
+        XCTAssertNotNil(blocking, "there is a theme to block")
+        await blocking?.value
+
+        XCTAssertEqual(themeLibrary.load().first { $0.id == "big" }?.status, .blocked)
+        XCTAssertEqual(ledger.load().first { $0.pushId == pushed.pushId }?.removedReason, .menuTheme)
+        XCTAssertEqual(log.runs().count, runs, "no run")
+    }
+
     /// Blocking a theme on the debug Themes page takes its pushes back at once, as "Not this theme" does.
     func testDebugBlockTakesBackTheThemesScheduledPushes() async throws {
         let scheduler = try await scheduleTonight()

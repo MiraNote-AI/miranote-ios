@@ -18,7 +18,7 @@ extension PushScheduler {
     /// "Not this theme" (a repeat push) blocks the theme instead (`notThisTheme`).
     public func menu(_ action: MenuAction, pushId: String, replan: Bool = true) async {
         guard action != .notThisTheme else {
-            await notThisTheme(pushId)?.value
+            await notThisTheme(pushId, replan: replan)?.value
             return
         }
         await blockDayOrBucket(action, pushId: pushId, replan: replan)
@@ -68,14 +68,16 @@ extension PushScheduler {
     /// records the choice. Every scheduled push of that theme, and of its
     /// small themes when it is a big one (decision 4), is taken back
     /// (`.menuTheme`), matched by theme id so a renamed theme is still
-    /// caught, and the nights are planned again.
+    /// caught, and the nights are planned again -- unless `replan` is false
+    /// (an install that may not schedule, decision 8), as for "not this
+    /// day": then the freed nights stay unfilled, no run, no upload.
     ///
     /// Returns at once the block under way, or nil when there is nothing to
     /// block -- no theme on the push, or no theme engine in this build: then
     /// nothing changes, the row is left unmarked and the story says nothing
     /// (it must not claim "won't be pushed again"). The block is written at
     /// once, a theme run in flight or not, and that run keeps it.
-    public func notThisTheme(_ pushId: String) -> Task<Void, Never>? {
+    public func notThisTheme(_ pushId: String, replan: Bool = true) -> Task<Void, Never>? {
         let entry = deps.ledger.load().first { $0.pushId == pushId }
         guard let themeId = entry?.themeId ?? deps.records.load(pushId)?.themeId else {
             menuLog.notice("Not this theme: the push names no theme; nothing blocked")
@@ -93,7 +95,7 @@ extension PushScheduler {
                 $0.menuActionAt = now
             }
             await takeBackTheme(themeId, engine: engine)
-            await request(.replan)
+            if replan { await request(.replan) }
         }
     }
 

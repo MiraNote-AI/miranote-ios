@@ -257,9 +257,18 @@ final class TriggerController {
 
     /// The story's "Not this theme": true when the push names a theme this
     /// build can block (the block goes on after); false, nothing changed and
-    /// the story closes quietly. Phase 1 has no plan to redo.
+    /// the story closes quietly.
     func notThisTheme(_ pushId: String) async -> Bool {
-        await scheduler.notThisTheme(pushId) != nil
+        await blockTheme(ofPush: pushId) != nil
+    }
+
+    /// "Not this theme"'s block, under way: the theme blocked and its pushes
+    /// taken back, then -- only where this install may schedule
+    /// automatically (decision 8), as `menu` does -- the nights replanned.
+    /// Gates not resolved: no replan. Nil when there is nothing to block.
+    func blockTheme(ofPush pushId: String) async -> Task<Void, Never>? {
+        let replan = await openGates()?.schedulesAutomatically ?? false
+        return await scheduler.notThisTheme(pushId, replan: replan)
     }
 
     /// The switch went off with the app open: the scheduler takes back what
