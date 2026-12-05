@@ -102,7 +102,9 @@ enum ThemeRoundChain {
     enum Try: Sendable {
         case passed(photos: [String])
         case similar([RoundTwoAnswer.Similar])
-        /// Fewer than 5 days left after the answer.
+        /// Fewer than 5 days left after the answer on reads not cut by the
+        /// budget or a suspension of the app (those end `unreadable` and
+        /// `unavailable`).
         case short(String)
         /// The call failed (unreachable, a timeout -- the model's too --, 401,
         /// 429, any other HTTP error) or its answer was not JSON; or a

@@ -62,6 +62,31 @@ final class PushSchedulerRepeatSuspendedTests: PushSchedulerTroubleCase {
         XCTAssertEqual(lastNight?.tries.last, Self.roundTwoUnreadable)
     }
 
+    /// The app is suspended in the middle of one of round 2's reads, which
+    /// gives nothing on resume; the budget is not spent and the call goes
+    /// on the 11 days read. An answer leaving under 5 days is an outage,
+    /// not a judgment that rests First: the lost photo may be what is missing.
+    func testShortAnswerAfterOneReadLostToASuspensionHoldsBackWithoutCounting() async throws {
+        let first = try twoThemes()
+        let suspended = PhotoSwitch()
+        suspended.ids = [first[0]]
+        let clock = self.clock!
+        let scheduler = makeScheduler(themeEngine: engine(imageData: { id in
+            guard suspended.contains(id) else { return PushSchedulerThemeCase.bigJPEG }
+            suspended.ids = []
+            clock.advance(Self.suspension)
+            return nil
+        }))
+        rounds.roundTwoReply = { request, _ in
+            FakeRoundClient.roundTwoAnswer(request, notBelonging: Set(5...max(5, request.photos.count)))
+        }
+        let began = clock.now
+        await scheduler.appBecameActive()
+        XCTAssertEqual(rounds.roundTwoRequests.first?.photos.count, 11, "every day but the lost one")
+        try assertHeldBackUncounted(
+            since: began, reason: "First: 4 days left after round 2 on the photos read before the app was suspended")
+    }
+
     /// The app is suspended after round 2's first read, and on resume the
     /// read budget is spent: the call goes on the 6 days read, and the
     /// answer leaving under 5 days is an outage, not an unreadable ending.
