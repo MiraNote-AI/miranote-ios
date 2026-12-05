@@ -1,0 +1,91 @@
+import XCTest
+
+/// The Mira chat's visit when its covers swap on a slow device, when
+/// something else opens in between, or when there is no chat (#293).
+final class MiraChatVisitGuardUITests: XCTestCase {
+    private var app: XCUIApplication!
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        app = XCUIApplication()
+    }
+
+    override func tearDownWithError() throws {
+        app = nil
+    }
+
+    private func launch(_ arguments: String...) {
+        app.launchArguments = ["-UITEST"] + arguments
+        app.launch()
+    }
+
+    private var startAMemory: XCUIElement { app.buttons["Start a memory"] }
+
+    private func assertHomeUsable(_ message: String, file: StaticString = #filePath, line: UInt = #line) {
+        let usable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: startAMemory)
+        XCTAssertEqual(XCTWaiter().wait(for: [usable], timeout: 5), .completed, message, file: file, line: line)
+    }
+
+    // On a slow device the chat takes longer to come up than any fixed
+    // wait: Reading goes from under it only once it is all the way up, so
+    // Home never shows under the rising chat.
+    func testBackFromAFoundPageOnASlowDeviceNeverShowsHome() {
+        launch("-ANIMATION_SPEED", "0.2")
+        app.askFromHome("noodle shop")
+        let hit = app.buttons["chat.hit.Lunch by the river"]
+        XCTAssertTrue(hit.waitForExistence(timeout: 15))
+        hit.tap()
+        let back = app.buttons["reading.back"]
+        XCTAssertTrue(back.waitForExistence(timeout: 15))
+        let shownBefore = app.settledHomeFrames()
+        XCTAssertGreaterThan(shownBefore, 0, "the app counts Home's frames (it showed at launch)")
+        back.tap()
+        XCTAssertTrue(app.buttons["chat.home"].waitForExistence(timeout: 15), "Back returns to the chat")
+        XCTAssertTrue(app.staticTexts["noodle shop"].exists, "with its messages")
+        XCTAssertEqual(app.settledHomeFrames(), shownBefore, "Home never showed while the chat came up")
+
+        app.buttons["chat.home"].tap()
+        XCTAssertTrue(app.homeAsk.waitForExistence(timeout: 15), "the chat's Home pill goes home")
+        XCTAssertFalse(back.exists, "the page went from under the chat")
+    }
+
+    // An editor the chat opened is left, and before the chat is back
+    // another cover opens (a push story, "Start a memory"): it stays, not
+    // swapped for the chat.
+    func testACoverOpenedAsTheChatsEditorGoesIsNotSwappedForTheChat() {
+        launch("-COVER_IN_CHAT_GAP")
+        app.askFromHome("draft me a noodle page")
+        let card = app.buttons["chat.draft.open"]
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        card.tap()
+        XCTAssertTrue(app.staticTexts["Drafted by Mira"].waitForExistence(timeout: 5))
+        app.buttons["nav.leading"].tap()
+
+        let blankPage = app.buttons["mode.text"]
+        XCTAssertTrue(blankPage.waitForExistence(timeout: 5), "the other cover opens: a blank page")
+        XCTAssertFalse(app.staticTexts["Drafted by Mira"].exists, "not the chat's page")
+        XCTAssertFalse(app.buttons["chat.home"].waitForExistence(timeout: 2), "the chat does not take its place")
+        XCTAssertTrue(blankPage.isHittable, "the blank page is still up")
+    }
+
+    // The chat's cover with no chat to show (no tap reaches it) closes
+    // itself: Home is not left under an empty cover.
+    func testAChatCoverWithNoChatClosesItself() {
+        launch("-STRAY_CHAT", "cover")
+        Thread.sleep(forTimeInterval: 1)
+        assertHomeUsable("the empty cover went")
+        startAMemory.tap()
+        XCTAssertTrue(app.buttons["mode.text"].waitForExistence(timeout: 5), "Home works")
+    }
+
+    // A page that goes back to a chat there is none of (no tap reaches
+    // it): its Back is a plain Back, to Home, not to an empty cover.
+    func testBackFromAChatPageWithNoChatGoesHome() {
+        launch("-STRAY_CHAT", "page")
+        let back = app.buttons["reading.back"]
+        XCTAssertTrue(back.waitForExistence(timeout: 8))
+        back.tap()
+        assertHomeUsable("Back went to Home")
+        XCTAssertFalse(back.exists)
+    }
+}

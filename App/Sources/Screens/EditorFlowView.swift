@@ -249,6 +249,13 @@ struct HomeFlow: View {
     /// The Mira chat the ask bar opened, kept while the user looks at a
     /// page it opened, until the user leaves it for Home (#277).
     @State private var chatVisit: ChatVisit?
+    /// An editor the chat opened was left without Save: the chat comes
+    /// back once the editor's cover is gone (#293).
+    @State private var chatReturns = false
+    /// The path as Back from a page the chat opened found it: that page
+    /// goes from under the chat once the chat is up, if it is still the
+    /// path's last (#293).
+    @State private var pageUnderChat: NavigationPath?
 
     /// Where a newly finished memory is filed by default.
     private static let inbox = "Daily Log"
@@ -542,6 +549,7 @@ struct HomeFlow: View {
             await openPendingPush()
         }
         #if DEBUG
+        .task { openStrayChat() }
         .background { ChatPhotoFilesProbe() }
         .background { ImageFilesProbe() }
         .background { TriggerScheduleProbe(controller: trigger) }
@@ -550,7 +558,7 @@ struct HomeFlow: View {
             ["scene": "home", "listening": [String: Bool](), "starArriving": arrivingStar != nil]
         })
         #endif
-        .fullScreenCover(item: $route, onDismiss: showPendingToast) { presented in
+        .fullScreenCover(item: $route, onDismiss: coverGone) { presented in
             switch presented {
             case .editor, .editorIn:
                 let journal = presented.journal
@@ -650,6 +658,11 @@ struct HomeFlow: View {
                         }
                     )
                     .environment(\.theme, Theme(appearance: .system))
+                    .onCoverUp(chatCameUp)
+                } else {
+                    // No chat to show (no way here leaves one): the cover
+                    // closes as soon as it is up, not left empty (#293).
+                    Color.clear.onCoverUp { if chatIsUp, chatVisit == nil { route = nil } }
                 }
             }
         }
@@ -815,31 +828,71 @@ extension HomeFlow {
     private func endChatVisit() {
         chatVisit?.viewModel.discardSentPhotos()
         chatVisit = nil
+        chatReturns = false
     }
 
     /// Reading's Back, and its edge swipe, to the chat that opened the
-    /// page: the chat comes up over it, then Reading goes from under it, so
-    /// Home never shows.
+    /// page: the chat comes up over it, and Reading goes from under it once
+    /// the chat is all the way up (`chatCameUp`), so Home never shows. With
+    /// no chat to go back to, a plain Back (#293).
     private func backToChat() {
-        route = .chat
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(500))
-            var instant = Transaction()
-            instant.disablesAnimations = true
-            withTransaction(instant) { path.removeLast() }
+        guard chatVisit != nil else {
+            if !path.isEmpty { path.removeLast() }
+            return
         }
+        pageUnderChat = path
+        route = .chat
     }
 
-    /// An editor goes without Save: one the chat opened goes back to it,
-    /// once its cover is gone; any other to the screen under it.
+    /// An editor goes without Save: one the chat opened goes back to it
+    /// once its cover is gone (`coverGone`); any other to the screen under
+    /// it.
     private func leaveEditor() {
         route = nil
-        guard chatVisit != nil, path.isEmpty else { return }
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(300))
-            route = .chat
-        }
+        chatReturns = chatVisit != nil && path.isEmpty
     }
+
+    /// A cover is gone: a toast due shows. After an editor the chat
+    /// opened, the chat comes back -- only onto Home with nothing opened
+    /// over it meanwhile: a cover or a page opened then stays (#293).
+    private func coverGone() {
+        showPendingToast()
+        guard chatReturns else { return }
+        chatReturns = false
+        #if DEBUG
+        ChatVisitHooks.coverInTheGap(homeIsBare: route == nil) { route = .editor }
+        #endif
+        if route == nil, path.isEmpty, chatVisit != nil { route = .chat }
+    }
+
+    /// The chat's cover is up: the page it opened goes from under it,
+    /// unless the path has changed since Back (#293).
+    private func chatCameUp() {
+        guard let under = pageUnderChat else { return }
+        pageUnderChat = nil
+        guard path == under, !path.isEmpty else { return }
+        var instant = Transaction()
+        instant.disablesAnimations = true
+        withTransaction(instant) { path.removeLast() }
+    }
+
+    /// Whether the chat's cover is the one up (or coming up).
+    private var chatIsUp: Bool {
+        if case .chat = route { return true }
+        return false
+    }
+
+    #if DEBUG
+    /// UI tests' chat with no visit (`ChatVisitHooks.atLaunch`): its cover,
+    /// or a page that goes back to it.
+    private func openStrayChat() {
+        ChatVisitHooks.atLaunch(openCover: { route = .chat }, openPage: {
+            guard let shelf = viewModel.collections.first(where: { !$0.memories.isEmpty }),
+                  let page = shelf.memories.first else { return }
+            path.append(NoteRef(collectionID: shelf.id, noteID: page.id, fromChat: true))
+        })
+    }
+    #endif
 }
 
 /// Home's toasts, "Kept as draft" (#137), another month's star jar
