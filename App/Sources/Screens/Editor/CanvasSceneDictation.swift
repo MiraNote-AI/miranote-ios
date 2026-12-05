@@ -14,6 +14,18 @@ enum DictationInto {
     case ask
 }
 
+/// Where the writer is, as `CanvasScene.writerPlace` reads it: the box's
+/// words, landing, take the caret only if it is unchanged since the take
+/// was let go of (#292).
+struct WriterPlace: Equatable {
+    let caret: CanvasItem.ID?
+    let inBox: Bool
+    let block: TextBlock?
+    let selection: NSRange?
+    let row: TextTool?
+    let blockTake: ComposerDictation
+}
+
 extension CanvasScene {
     /// A writing mic, tapped: it goes live, its words for `into`. A take
     /// already finished and being written down is not live: a tap records
@@ -153,6 +165,9 @@ extension CanvasScene {
         pendingTakes.append(take)
         let into = dictationInto
         if into == .ask { askTakes.insert(take) }
+        // Where the writer is as the box's take is let go of: its words
+        // take the caret only if the writer is still there (#292).
+        let place = into == .ask ? writerPlace : nil
         // The writing's end waited for this take to be let go of: its words
         // get the whole wait from here.
         if doneWaiting != nil {
@@ -170,7 +185,7 @@ extension CanvasScene {
             if let words {
                 switch into {
                 case .block: append(words, to: id)
-                case .ask: ask(words)
+                case .ask: ask(words, withTheCaret: writerPlace == place)
                 }
             }
             // The last take on its way lets go of the block (and Done).
@@ -285,12 +300,30 @@ extension CanvasScene {
         if !caught { flashHint(String(appCopy: "Couldn't catch those words.")) }
     }
 
-    /// The words join the chat box's, after them, the caret back in the
-    /// box to edit them before Send.
-    private func ask(_ words: String) {
+    /// The words join the chat box's, after them. With the caret, it moves
+    /// into the box to edit them before Send; without it, the caret stays
+    /// where the writer is and the words wait in the box (#292).
+    private func ask(_ words: String, withTheCaret: Bool) {
         guard let landed = DictatedWords.insert(words, into: writingAsk, at: nil) else { return }
         writingAsk = landed.text
-        writingAskFocus = true
+        if withTheCaret { writingAskFocus = true }
+    }
+
+    /// Where the writer is while writing: which field has the caret, the
+    /// block (its words and style), its selection, the open row, and the
+    /// block mic's take. Typing, a tap in the block, a tool or the block
+    /// mic all change it. The app's own move of the caret back to the
+    /// block, as the box's take starts, comes before the take is let go
+    /// of, so it never reads as the writer's.
+    private var writerPlace: WriterPlace {
+        WriterPlace(
+            caret: textFocus,
+            inBox: writingAskFocus,
+            block: editingBlock,
+            selection: WrittenSelection.field.flatMap { WrittenSelection.selection(of: $0)?.range },
+            row: textRow,
+            blockTake: writingDictation(into: .block)
+        )
     }
 
     /// The words land at the block's caret (after its last word when its
