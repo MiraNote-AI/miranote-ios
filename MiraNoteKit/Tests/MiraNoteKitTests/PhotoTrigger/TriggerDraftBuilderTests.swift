@@ -101,6 +101,9 @@ final class TriggerDraftBuilderTests: XCTestCase {
                                              imageFiles: files(9), detailFont: "Lora", now: made)
         XCTAssertEqual(page.memoryDate, made)
         XCTAssertEqual(images(page).count, 9)
+        // Unsaved, as a life fragment's page is: its first Save makes it a star (#257).
+        XCTAssertTrue(page.isDraft)
+        XCTAssertFalse(page.hasBeenSaved)
     }
 
     /// A life fragment keeps its shooting day, whenever the page is made.
