@@ -188,8 +188,12 @@ final class TextSlotUITests: TextToolUITestCase {
         XCTAssertEqual(block()["color"] as? String, "#293322")
         XCTAssertFalse(forest.isSelected, "the ink is not Forest")
 
-        app.buttons["style.color.#8B5662"].tap()
-        waitForBlock("color", "#8B5662", "a tapped dot applies")
+        // A dot on screen: to reach one past the edge, XCUITest drags the
+        // row first, and the dot that drag rests on applies too.
+        let rosewood = app.buttons["style.color.#9B7A70"]
+        XCTAssertTrue(rosewood.isHittable, "Rosewood is on screen: the tap needs no drag")
+        rosewood.tap()
+        waitForBlock("color", "#9B7A70", "a tapped dot applies")
         app.buttons["editor.undo"].tap()
         waitForBlock("color", "#293322", "undo takes it back")
         sleep(1)
