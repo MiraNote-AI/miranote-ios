@@ -85,6 +85,52 @@ final class MiraChatVisitUITests: XCTestCase {
         XCTAssertEqual(app.buttons.matching(identifier: "note.Drafted by Mira").count, 1, "one page, kept once")
     }
 
+    // #277 with #282: the card opens a page the chat already kept as a page
+    // from the shelf. Emptied after a background autosave and left, it stays
+    // on the shelf as it opened: the autosave is taken back to that page,
+    // not off the shelf.
+    func testAKeptChatPageEmptiedAfterAnAutosaveStaysOnTheShelf() {
+        app.askFromHome("draft me a noodle page")
+        let card = app.buttons["chat.draft.open"]
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        card.tap()
+        XCTAssertTrue(app.staticTexts["Drafted by Mira"].waitForExistence(timeout: 5))
+        app.buttons["nav.leading"].tap()
+        XCTAssertTrue(app.buttons["chat.home"].waitForExistence(timeout: 5), "kept, and back in the chat")
+
+        card.tap()
+        XCTAssertTrue(app.staticTexts["Drafted by Mira"].waitForExistence(timeout: 5), "the kept page opens")
+        // Away and back: the background autosave files the page as it is.
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 1)
+        app.activate()
+        for words in ["warm broth, golden light", "Drafted by Mira"] { deleteBlock(words) }
+        app.buttons["nav.leading"].tap()
+        XCTAssertTrue(app.buttons["chat.home"].waitForExistence(timeout: 5), "the emptied page goes back to the chat")
+
+        app.buttons["chat.home"].tap()
+        app.buttons["collection.Daily Log"].tap()
+        let page = app.buttons["note.Drafted by Mira"]
+        XCTAssertTrue(page.waitForExistence(timeout: 5), "the kept page stays on the shelf")
+        XCTAssertEqual(app.buttons.matching(identifier: "note.Drafted by Mira").count, 1, "once")
+        page.tap()
+        app.buttons["reading.edit"].tap()
+        XCTAssertTrue(app.staticTexts["warm broth, golden light"].waitForExistence(timeout: 5), "as it opened")
+    }
+
+    /// Deletes the text block showing `words` from its long-press menu.
+    private func deleteBlock(_ words: String) {
+        let block = app.staticTexts[words]
+        XCTAssertTrue(block.waitForExistence(timeout: 8))
+        // A tap below the block first, then the long press for its menu.
+        block.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .withOffset(CGVector(dx: 0, dy: 300)).tap()
+        block.press(forDuration: 0.9)
+        XCTAssertTrue(app.buttons["Delete"].waitForExistence(timeout: 5))
+        app.buttons["Delete"].tap()
+        XCTAssertTrue(block.waitForNonExistence(timeout: 5))
+    }
+
     private func sendInChat(_ words: String) {
         app.chatField.tap()
         app.chatField.typeText(words)
