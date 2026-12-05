@@ -8588,7 +8588,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你说的话会写进这一块的光标处。"
+            "value" : "你说的话会写进这段文字的光标处。"
           }
         }
       }
