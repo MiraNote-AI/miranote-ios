@@ -461,6 +461,30 @@ final class StarJarUITests: XCTestCase { // swiftlint:disable:this type_body_len
         XCTAssertEqual(XCTWaiter().wait(for: [resumed], timeout: 8), .completed, "Home dresses its jar again")
     }
 
+    /// QA 2026-12-01 #3: with a crowded jar a Save's fold starts at once:
+    /// Home does not draw its jar again under the editor (300 stars held
+    /// the main thread about a quarter of a second), and the fold's first
+    /// frame draws the pile from its still, not star by star.
+    func testACrowdedJarsFoldStartsWithoutDrawingItsStars() {
+        relaunch(["-JAR_STARS", "300"])
+        let jar = app.buttons["home.starJar"]
+        XCTAssertTrue(jar.waitForExistence(timeout: 8))
+        app.buttons["Start a memory"].tap()
+        XCTAssertTrue(app.buttons["mode.text"].waitForExistence(timeout: 5))
+        app.buttons["mode.text"].tap()
+        let field = app.descendants(matching: .any)["canvas.textEditor"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.typeText("A happy picnic")
+        app.buttons["keyboard.done"].tap()
+        app.buttons["Save"].tap()
+        let landed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"), object: jar)
+        XCTAssertEqual(XCTWaiter().wait(for: [landed], timeout: 8), .completed, "the star lands")
+        let home = state(of: "home")
+        XCTAssertEqual(home["coveredDraws"] as? Int, 0, "the header jar was drawn under the editor: \(home)")
+        XCTAssertEqual(home["foldFirstStill"] as? Bool, true, "the fold's first frame drew the stars one by one")
+        XCTAssertEqual(home["headerStars"] as? Int, 307, "the header jar shows the new star with the 306 before it")
+    }
+
     func testWeekMonthAndStepping() {
         openJar()
         let period = app.staticTexts["jar.period"]
