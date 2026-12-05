@@ -118,6 +118,49 @@ final class RecorderAndDeleteUITests: XCTestCase {
         assertTheTakeWasKept()
     }
 
+    // Leaving the app files the take with the page (#268); Revert back in
+    // the app empties the canvas, and Home then files nothing (#282).
+    func testARevertedTakeLeavesNoAutosavedPage() {
+        startRecording()
+        sleep(1)
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        app.activate()
+        assertTheTakeWasKept()
+        app.buttons["recorder.revert"].tap()
+        XCTAssertTrue(app.buttons["mode.voice"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["tap to play"].exists, "Revert took the clip off the canvas")
+
+        app.buttons["Home"].tap()
+        XCTAssertTrue(app.buttons["Start a memory"].waitForExistence(timeout: 5))
+        app.buttons["collection.Daily Log"].tap()
+        let filed = NSPredicate(format: "identifier BEGINSWITH 'note.' AND identifier != 'note.add'")
+        let covers = app.buttons.matching(filed)
+        XCTAssertTrue(covers.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(covers.count, 2, "Daily Log stays at its seeded 2 notes")
+    }
+
+    // Kept on return instead, the take leaves the page the autosave
+    // filed: only a canvas left blank takes the autosave back (#282).
+    func testAKeptTakeKeepsItsAutosavedPage() {
+        startRecording()
+        sleep(1)
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        app.activate()
+        assertTheTakeWasKept()
+        app.buttons["recorder.keep"].tap()
+
+        app.buttons["Home"].tap()
+        XCTAssertTrue(app.buttons["Start a memory"].waitForExistence(timeout: 5))
+        app.buttons["collection.Daily Log"].tap()
+        let filed = NSPredicate(format: "identifier BEGINSWITH 'note.' AND identifier != 'note.add'")
+        let covers = app.buttons.matching(filed)
+        XCTAssertTrue(covers.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(covers.count, 3, "the take's page joins the seeded 2 notes")
+        XCTAssertTrue(app.buttons["note.New memory"].exists)
+    }
+
     private func assertTheTakeWasKept(file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(app.buttons["recorder.keep"].waitForExistence(timeout: 5), "the take was not ended",
                       file: file, line: line)

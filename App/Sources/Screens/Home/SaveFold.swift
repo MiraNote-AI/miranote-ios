@@ -34,8 +34,17 @@ struct SaveFold: View {
     @Environment(\.theme) private var theme
     /// The pile but the new star and the stars its landing pushes, drawn
     /// once: star by star every frame, a month of 36 stars took the fold
-    /// from 17 to about 51 ms a frame (simulator), 66 stars to 87.
-    @State private var still: Image?
+    /// from 17 to about 51 ms a frame (simulator), 66 stars to 87. The
+    /// Save draws it as the page is cut (`SaveFold.still`), ready for the
+    /// fold's first frame; the fold draws it again only for another pile.
+    let ready: Still?
+    @State private var redrawn: Still?
+
+    /// The still and the pile it was drawn from.
+    struct Still {
+        let ids: [Memory.ID]
+        let image: Image
+    }
 
     /// Where the editor shows its page's top: 42 pt below the safe area
     /// (measured in the editor, its nav row and gap).
@@ -49,7 +58,7 @@ struct SaveFold: View {
         // Read here, not only in the canvas: the still's arrival redraws
         // the fold with it. Read in the canvas alone, the fold kept drawing
         // star by star until Home redrew at the landing.
-        let still = still
+        let still = (redrawn ?? ready)?.image
         return GeometryReader { proxy in
             TimelineView(.animation) { timeline in
                 let t = CGFloat(StarClock.ms(since: start, at: timeline.date))
@@ -57,6 +66,9 @@ struct SaveFold: View {
                                   clear: clear)
                 ZStack(alignment: .topLeading) {
                     Canvas { context, _ in
+                        #if DEBUG
+                        StarJarProbe.foldFrame(start, still: still != nil)
+                        #endif
                         if reduceMotion {
                             drawFade(in: context, stage: stage, at: t, still: still)
                         } else {
@@ -72,8 +84,17 @@ struct SaveFold: View {
         .allowsHitTesting(false)
         .accessibilityHidden(true)
         .task(id: pile.stars.map(\.id)) {
-            self.still = pile.still(except: newStar) { !nudged($0) }
+            let ids = pile.stars.map(\.id)
+            guard (redrawn ?? ready)?.ids != ids else { return }
+            redrawn = await Self.still(of: pile, newStar: newStar)
         }
+    }
+
+    /// The still for `pile` with `newStar` landing in it.
+    static func still(of pile: JarPile, newStar: Memory.ID) async -> Still? {
+        let landing = pile.stars.first { $0.id == newStar }
+        let image = await pile.still(except: newStar) { !nudged($0, by: landing) }
+        return image.map { Still(ids: pile.stars.map(\.id), image: $0) }
     }
 
     /// The prototype's 402 x 874 screen fitted to this one.
@@ -348,6 +369,10 @@ extension SaveFold {
 extension SaveFold {
     /// Near enough to the landing to be pushed aside by it.
     fileprivate func nudged(_ star: JarPile.Star) -> Bool {
+        Self.nudged(star, by: landing)
+    }
+
+    fileprivate static func nudged(_ star: JarPile.Star, by landing: JarPile.Star?) -> Bool {
         guard let landing else { return false }
         return hypot(star.center.x - landing.center.x, star.center.y - landing.center.y) < 30
     }

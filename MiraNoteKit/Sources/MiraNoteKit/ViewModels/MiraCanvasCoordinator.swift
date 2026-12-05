@@ -360,13 +360,16 @@ public final class MiraCanvasCoordinator {
             // AI consent first (#151): reading the sheet is not the wait.
             try await chat.askToSend()
             let limit = intent.isSlowImageWork ? imageTimeout : timeout
-            let outcome = try await withTimeout(limit) { [text, chat, sessionID, imageStudio] in
-                try await intent.perform(
+            let (outcome, forgotten) = try await withTimeout(limit) { [text, chat, sessionID, imageStudio] in
+                try await intent.performRenewingSession(
                     text: text, chat: chat, sessionID: sessionID, imageStudio: imageStudio
                 )
             }
             indicator.cancel()
             guard !Task.isCancelled, turnGeneration == generation else { return }
+            // Only a reply carries the new session on; a turn that edited
+            // the page starts the next one fresh, never in the dead one.
+            if forgotten { sessionID = nil }
             settle(outcome, editor: editor)
         } catch is CancellationError {
             // stop() already reset the phase.

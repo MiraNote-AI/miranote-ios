@@ -1430,6 +1430,18 @@
         }
       }
     },
+    "Cancel dictation" : {
+      "comment" : "VoiceOver label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消听写"
+          }
+        }
+      }
+    },
     "Cannot reach the backend" : {
       "comment" : "Photo trigger failure: the photo-collections backend is down or unreachable.",
       "extractionState" : "manual",
@@ -2352,6 +2364,30 @@
         }
       }
     },
+    "Dictate" : {
+      "comment" : "VoiceOver label of the composer's mic: speech to text into the field.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "听写"
+          }
+        }
+      }
+    },
+    "Dictate into page" : {
+      "comment" : "VoiceOver label of the mic on the edge of the text block being written.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "听写到页面"
+          }
+        }
+      }
+    },
     "Discard recording" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2602,18 +2638,6 @@
         }
       }
     },
-    "Ends the dictation." : {
-      "comment" : "VoiceOver hint.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "结束听写。"
-          }
-        }
-      }
-    },
     "Evening" : {
       "comment" : "Photo trigger CONTENT (always Chinese): daypart 17-19.",
       "extractionState" : "manual",
@@ -2822,6 +2846,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "胶片"
+          }
+        }
+      }
+    },
+    "Finish dictation" : {
+      "comment" : "VoiceOver label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "结束听写"
           }
         }
       }
@@ -3164,29 +3200,6 @@
         }
       }
     },
-    "Hold to talk" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "按住说话"
-          }
-        }
-      }
-    },
-    "Hold to talk, or tap to start." : {
-      "comment" : "VoiceOver hint.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "按住说话，或轻点开始。"
-          }
-        }
-      }
-    },
     "Home" : {
       "comment" : "Glossary: Home = 首页.",
       "extractionState" : "manual",
@@ -3448,18 +3461,6 @@
         }
       }
     },
-    "Keyboard" : {
-      "comment" : "VoiceOver.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "键盘"
-          }
-        }
-      }
-    },
     "Language" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3686,13 +3687,14 @@
         }
       }
     },
-    "Listening..." : {
+    "Listening, double-tap to finish" : {
+      "comment" : "VoiceOver label of the live dictation waveform.",
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在听…"
+            "value" : "正在听，轻点两下结束"
           }
         }
       }
@@ -4019,17 +4021,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "留白极简"
-          }
-        }
-      }
-    },
-    "Mira Dictation" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mira 听写"
           }
         }
       }
@@ -6231,18 +6222,6 @@
         }
       }
     },
-    "Recording" : {
-      "comment" : "VoiceOver.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "录音中"
-          }
-        }
-      }
-    },
     "Recording here" : {
       "comment" : "VoiceOver: where the take will land.",
       "extractionState" : "manual",
@@ -6285,28 +6264,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在画布外松手"
-          }
-        }
-      }
-    },
-    "Release to cancel" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "松开取消"
-          }
-        }
-      }
-    },
-    "Release to finish, slide up to cancel" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "松开结束，上滑取消"
           }
         }
       }
@@ -6766,7 +6723,7 @@
       }
     },
     "Saved to your star jar" : {
-      "comment" : "Star jar: VoiceOver hears this when a saved page's star lands in the jar.",
+      "comment" : "Star jar: VoiceOver hears this when a saved page's star lands in the jar; a toast shows it after a page's first Save away from Home.",
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
@@ -7431,17 +7388,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "停止"
-          }
-        }
-      }
-    },
-    "Stop and transcribe" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "停止并转写"
           }
         }
       }
@@ -8521,17 +8467,6 @@
         }
       }
     },
-    "Transcribing..." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在转写…"
-          }
-        }
-      }
-    },
     "Tried %lld groups and none passed. You can press \"Try a group outside the schedule\" again" : {
       "comment" : "Photo trigger progress: fewer than three groups existed and every one was turned down.",
       "extractionState" : "manual",
@@ -8813,26 +8748,14 @@
         }
       }
     },
-    "Voice" : {
-      "comment" : "Tool name: record a sound for the page.",
+    "Voice note" : {
+      "comment" : "The tool that records a sound and places it on the page (waveform icon).",
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "声音"
-          }
-        }
-      }
-    },
-    "Voice input" : {
-      "comment" : "VoiceOver.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "语音输入"
+            "value" : "语音笔记"
           }
         }
       }
@@ -9486,14 +9409,26 @@
         }
       }
     },
-    "Your words go into the message field to edit before sending." : {
+    "Your words go into the block at the caret." : {
+      "comment" : "VoiceOver hint of the mic on the edge of the text block being written.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你说的话会写进这一块的光标处。"
+          }
+        }
+      }
+    },
+    "Your words go into the field to edit before sending." : {
       "comment" : "VoiceOver hint.",
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你说的话会先填进输入框，发送前可以修改。"
+            "value" : "说的话会先放进输入框，可以修改后再发送。"
           }
         }
       }

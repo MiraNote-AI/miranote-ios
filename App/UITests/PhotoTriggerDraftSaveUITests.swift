@@ -168,6 +168,76 @@ extension PhotoTriggerUITests {
         XCTAssertTrue(app.buttons["note.\(groupADate)"].waitForExistence(timeout: 5), "the page was filed")
     }
 
+    /// #282: a draft the background autosave filed (the ledger says a page
+    /// was made), emptied and left, leaves no page, and its photo copies
+    /// go as an untouched draft's do. As after its page is deleted (#273),
+    /// the push plays its story again, and Keep makes a new draft with
+    /// copies of its own. Five photos missing: three on the draft, fewer
+    /// to empty.
+    func testAPushDraftEmptiedAfterTheBackgroundLeavesNoPage() {
+        launch()
+        pushAndWait()
+        let files = imageFiles
+        openLatestPush(["-TRIGGER-MISSING", "5"])
+        skipToEnding(photos: 3).tap()
+        XCTAssertTrue(app.buttons["Save"].waitForExistence(timeout: 10), "the canvas opened")
+        // A touch: no longer as it arrived, so the background pass files it.
+        deleteOnCanvas(app.staticTexts[groupADate])
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 2)
+        app.activate()
+        let photos = app.descendants(matching: .any).matching(identifier: "element.image")
+        XCTAssertTrue(photos.firstMatch.waitForExistence(timeout: 8), "back on the draft")
+        for _ in 0..<3 { deleteOnCanvas(photos.firstMatch) }
+        deleteOnCanvas(app.staticTexts["A quiet light on the table"])
+        XCTAssertFalse(photos.firstMatch.exists)
+
+        app.buttons["Home"].tap()
+        XCTAssertTrue(app.buttons["Start a memory"].waitForExistence(timeout: 6))
+        waitForLedger(made: true)
+        let log = app.buttons["collection.Daily Log"]
+        XCTAssertTrue(log.waitForExistence(timeout: 6))
+        log.tap()
+        let filed = NSPredicate(format: "identifier BEGINSWITH 'note.' AND identifier != 'note.add'")
+        let covers = app.buttons.matching(filed)
+        XCTAssertTrue(covers.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(covers.count, 2, "Daily Log keeps only its seeded pages")
+        waitForImageFiles(files, "the draft's photo copies are gone")
+
+        openLatestPush(["-TRIGGER-MISSING", "5"])
+        skipToEnding(photos: 3).tap()
+        XCTAssertTrue(app.buttons["Save"].waitForExistence(timeout: 10), "kept again from its story")
+        app.buttons["Save"].tap()
+        XCTAssertTrue(app.buttons["Start a memory"].waitForExistence(timeout: 6))
+        waitForImageFiles(files + 3, "the new page has copies of its own")
+    }
+
+    /// The image files the pages' store holds (`debug.imageFiles`), read
+    /// on Home.
+    private var imageFiles: Int {
+        let probe = app.descendants(matching: .any)["debug.imageFiles"].firstMatch
+        XCTAssertTrue(probe.waitForExistence(timeout: 8))
+        return Int(probe.label) ?? -1
+    }
+
+    private func waitForImageFiles(_ count: Int, _ message: String, file: StaticString = #filePath,
+                                   line: UInt = #line) {
+        let probe = app.descendants(matching: .any)["debug.imageFiles"].firstMatch
+        XCTAssertTrue(probe.waitForExistence(timeout: 8), file: file, line: line)
+        let counted = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "\(count)"),
+                                                object: probe)
+        XCTAssertEqual(XCTWaiter().wait(for: [counted], timeout: 5), .completed,
+                       "\(message): \(probe.label) files, \(count) expected", file: file, line: line)
+    }
+
+    private func deleteOnCanvas(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(element.waitForExistence(timeout: 5), file: file, line: line)
+        element.press(forDuration: 0.9)
+        let delete = app.buttons["Delete"]
+        XCTAssertTrue(delete.waitForExistence(timeout: 5), file: file, line: line)
+        delete.tap()
+    }
+
     /// Like any page changed and left with Home (#137): kept as a draft.
     func testEditedPushDraftIsFiledOnBack() {
         openDraft()

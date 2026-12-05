@@ -9,7 +9,7 @@ extension XCUIApplication {
     /// placeholder.
     var miraComposer: XCUIElement { buttons["mira.composer"] }
 
-    /// The chat's question field (one line; Return sends).
+    /// The chat's question field (a text view; Return sends).
     var miraInput: XCUIElement { descendants(matching: .any)["mira.input"].firstMatch }
 
     /// Pastes `text` into `field` through the system edit menu, as a person
@@ -60,5 +60,40 @@ extension XCUIApplication {
         openMiraChat(file: file, line: line)
         miraInput.tap()
         miraInput.typeText(words + "\n")
+    }
+
+    // MARK: Dictation (tap the mic, then the check or x)
+
+    /// The composer's take, by its mic's identifier: `style.mic` (the
+    /// writing box) or `mira.dictation` (the canvas chat).
+    func micListening(_ mic: String) -> XCUIElement { descendants(matching: .any)["\(mic).listening"] }
+    func micWritingDown(_ mic: String) -> XCUIElement { descendants(matching: .any)["\(mic).writingDown"] }
+
+    /// Taps the mic: the take listens until the check or x.
+    func startTake(_ mic: String, file: StaticString = #filePath, line: UInt = #line) {
+        let button = buttons[mic]
+        XCTAssertTrue(button.waitForExistence(timeout: 5), "the mic is up", file: file, line: line)
+        button.tap()
+        XCTAssertTrue(buttons["\(mic).finish"].waitForExistence(timeout: 5), "the take listens", file: file, line: line)
+    }
+
+    func finishTake(_ mic: String) { buttons["\(mic).finish"].tap() }
+    func cancelTake(_ mic: String) { buttons["\(mic).cancel"].tap() }
+
+    /// A take `seconds` long, finished with the check.
+    func take(_ mic: String, seconds: TimeInterval = 0.8, file: StaticString = #filePath, line: UInt = #line) {
+        startTake(mic, file: file, line: line)
+        Thread.sleep(forTimeInterval: seconds)
+        finishTake(mic)
+    }
+
+    /// The mic is at rest: no take listening or being written down.
+    func micAtRest(_ mic: String, timeout: TimeInterval) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        repeat {
+            if !micListening(mic).exists, !micWritingDown(mic).exists, buttons[mic].exists { return true }
+            usleep(100_000)
+        } while Date() < deadline
+        return false
     }
 }

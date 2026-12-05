@@ -155,3 +155,15 @@ public struct LiveChatService: ChatService {
         )
     }
 }
+
+extension BackendError {
+    /// The chat server's 404 for a session it no longer holds (idle TTL or
+    /// a restart, #281): the turn goes out again, once, in a new session.
+    /// Any other 404 (a wrong route, the tunnel's page) is not this.
+    var isUnknownSession: Bool {
+        guard case .server(status: 404, let detail) = self,
+              let data = detail?.data(using: .utf8),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return false }
+        return object["detail"] as? String == "unknown session_id"
+    }
+}

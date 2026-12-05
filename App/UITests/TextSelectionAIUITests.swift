@@ -6,7 +6,7 @@ import XCTest
 class TextSelectionAITestCase: TextToolUITestCase {
     var field: XCUIElement { any("canvas.textEditor") }
     var ask: XCUIElement { app.descendants(matching: .any)["writing.ask"] }
-    var go: XCUIElement { app.buttons["writing.go"] }
+    var go: XCUIElement { app.buttons["writing.send"] }
 
     let walk = "we walked until the lights came on"
     let lunch = "Lunch with Mei by the river. The ducks were loud."

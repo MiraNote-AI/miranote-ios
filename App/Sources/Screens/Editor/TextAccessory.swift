@@ -198,193 +198,177 @@ struct TextBackKey: View {
     }
 }
 
-/// The Mira chat box while words are written (T1, T2): the composer's glass
-/// reading "Ask Mira to refine...". Its trailing button is the mic while
-/// the box is empty, Go once there are words (F7A). The mic dictates into
-/// the block (D2A, F8A) -- hold to talk, or tap to start and tap again to
-/// end; while it is live the box shows a waveform and "Listening...". Go
-/// asks Mira to rewrite the block (F6B). The Mira canvas chat asks from
-/// the same box, with its own words and names (`Names.chat`).
+/// The Mira chat box while words are written (T1, T2): the shared Mira
+/// composer (`MiraComposer`) on the composer's glass, reading "Ask Mira to
+/// refine...". Its mic dictates into the box, as what to ask Mira, never
+/// sent on its own (option B, team lead 2026-12-02); the block's own mic
+/// is `BlockMic`, on the block's edge. The round Send, once there are
+/// words, asks Mira to rewrite the block (F6B).
 struct WritingChatBox: View {
-    /// The box's placeholder, the identifiers tests find it by, and its field.
-    struct Names {
-        var prompt = "Ask Mira to refine..."
-        var field = "writing.ask"
-        var go = "writing.go"
-        var mic = "style.mic"
-        /// A one-line field whose Go key is the system Return, not the
-        /// block's kind of field (the Mira chat: no block to write in).
-        var oneLineField = false
-
-        /// The Mira canvas chat's question box.
-        static let chat = Names(prompt: "Ask Mira anything", field: "mira.input", go: "mira.ask", mic: "mira.dictation",
-                                oneLineField: true)
-    }
-
     @Binding var ask: String
     var focus: FocusState<Bool>.Binding
-    let listening: Bool
-    /// A press on the mic is in progress, its take maybe still coming up:
-    /// the mic stays (never Go) under the finger, though it shows live
-    /// only once it listens (the Mira chat, whose words land in the box).
-    var pressing = false
-    /// The live take's recorder, for the waveform; nil keeps the field
-    /// while the mic listens (the Mira chat, whose words land in it).
+    let dictation: ComposerDictation
+    /// The live take's recorder, for the waveform's level.
     let recorder: AudioRecording?
-    /// What the mic is doing or why nothing landed, for VoiceOver and tests.
-    let status: String
-    /// The block has words for Mira to rewrite (the Mira chat: always).
+    /// The block has words for Mira to rewrite.
     let canGo: Bool
     /// Mira is rewriting the block as asked.
     let asking: Bool
-    /// Why Go waits, for VoiceOver (the Mira chat: a take still being
-    /// written down).
-    var goNote: String?
-    /// What Go acts on, for VoiceOver, when it is not the whole block
+    /// What Send acts on, for VoiceOver, when it is not the whole block
     /// (#238: words selected in the block).
     var hint: String?
+    /// Why Send waits on the block's own take, for VoiceOver.
+    var sendNote: String?
     var onGo: () -> Void
-    var onPress: () -> Void
-    var onRelease: () -> Void
+    var onMic: () -> Void
     var onCancel: () -> Void
-    /// Starts or ends the take in one activation (assistive technologies).
-    var onToggle: () -> Void
-    /// VoiceOver's two-finger scrub on the mic or Go: the writing ends (the
-    /// field's own escape is `WritingEscape`'s); the Mira chat closes.
+    var onFinish: () -> Void
+    var onSystemStop: () -> Void
+    /// VoiceOver's two-finger scrub on the mic or Send: the writing ends
+    /// (the field's own escape is `WritingEscape`'s).
     var onEscape: () -> Void
-    var names = Names()
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private static let prompt = "Ask Mira to refine..."
 
     private var hasWords: Bool { !ask.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
+    /// Send, Return included, waits for the words on their way.
+    private var canSend: Bool { canGo && !asking && dictation == .idle }
+
     var body: some View {
-        HStack(spacing: 8) {
-            if listening, let recorder {
-                LiveWaveform(recorder: recorder, tint: Tokens.forest, scale: 0.5)
-                Text(copy: "Listening...")
-                    .font(.miraComposer)
-                    .foregroundStyle(Tokens.forest)
-                    .lineLimit(1)
-                    // The mic's value says so.
-                    .accessibilityHidden(true)
-                Spacer(minLength: 0)
-            } else if names.oneLineField {
-                // The Mira chat's field, as its capsule's was: one line,
-                // whose Go key is the system Return (onSubmit), so a paste
-                // never sends -- a lone line break included, which the
-                // block's kind of field below cannot tell from the key.
-                // No block's keyboard to keep: the chat opens on its own.
-                TextField("", text: $ask, prompt: Text(copy: names.prompt).foregroundStyle(Palette.muted))
-                    .font(.miraComposer)
-                    .foregroundStyle(Palette.ink)
-                    .tint(Palette.forest)
-                    .submitLabel(.go)
-                    .focused(focus)
-                    .onSubmit { if hasWords, canGo, !asking { onGo() } }
-                    .environment(\.colorScheme, .dark)
-                    .accessibilityLabel(Text(copy: names.prompt))
-                    .accessibilityIdentifier(names.field)
-            } else {
-                // The block's kind of field, so the block's dark keyboard
-                // stays dark as the caret moves here (#162: never swapped).
-                // One line: Return sends, as Go does, and keeps the caret;
-                // a paste never sends (#236).
-                TextField("", text: $ask, prompt: Text(copy: names.prompt).foregroundStyle(Palette.muted),
-                          axis: .vertical)
-                    .lineLimit(1)
-                    .font(.miraComposer)
-                    .foregroundStyle(Palette.ink)
-                    .tint(Palette.forest)
-                    .submitLabel(.go)
-                    .focused(focus)
-                    .onChange(of: ask) { before, words in
-                        guard words.contains(where: \.isNewline) else { return }
-                        // The Go key sends (`WritingAskReturn`). Any other line
-                        // break -- a paste's -- is words: a space, as the Mira
-                        // chat's one-line field makes it.
-                        guard let asked = WritingAskReturn.goKey(words, before: before) else {
-                            ask = String(words.map { $0.isNewline ? " " : $0 })
-                            return
-                        }
-                        ask = asked
-                        if hasWords, canGo, !asking { onGo() }
-                    }
-                    .environment(\.colorScheme, .dark)
-                    .accessibilityLabel(Text(copy: names.prompt))
-                    .accessibilityHint(hint.map { Text($0) } ?? Text(""))
-                    .accessibilityIdentifier(names.field)
-            }
-            if hasWords, !listening, !pressing {
-                go
-            } else {
-                mic
-            }
+        MiraComposer(
+            dictation: dictation,
+            hasWords: hasWords,
+            canSend: canSend,
+            sending: asking,
+            level: recorder.map { recorder in { recorder.level } },
+            sendHint: hint,
+            sendNote: sendNote,
+            names: .init(mic: "style.mic", send: "writing.send", cancel: "style.mic.cancel",
+                         finish: "style.mic.finish", listening: "style.mic.listening",
+                         writingDown: "style.mic.writingDown"),
+            onMic: onMic,
+            onCancel: onCancel,
+            onFinish: onFinish,
+            onSend: onGo,
+            onSystemStop: onSystemStop
+        ) {
+            field
         }
         .padding(.leading, 17)
         .padding(.trailing, 10)
+        // The mic and Send centred in the box, clear of the keyboard's top.
+        .padding(.vertical, 10)
         .frame(height: 54)
         .background(GlassCapsule())
-        // The mic and Go; a text field's view never reaches it.
+        // The mic and Send; a text field's view never reaches it.
         .accessibilityAction(.escape, onEscape)
     }
 
-    /// The composer's ink Go pill; a spinner while Mira rewrites.
-    private var go: some View {
-        Button(action: onGo) {
-            ZStack {
-                if asking {
-                    ProgressView()
-                        .controlSize(.small)
-                        .tint(Palette.onInk)
-                } else {
-                    Text(copy: "Go")
-                        .font(.miraComposerAction)
-                        .foregroundStyle(Palette.onInk)
+    /// The block's kind of field, so the block's dark keyboard stays dark
+    /// as the caret moves here (#162: never swapped). One line: Return
+    /// sends, as Send does, and keeps the caret; a paste never sends (#236).
+    private var field: some View {
+        TextField("", text: $ask, prompt: Text(copy: Self.prompt).foregroundStyle(Palette.muted), axis: .vertical)
+            .lineLimit(1)
+            .font(.miraComposer)
+            .foregroundStyle(Palette.ink)
+            .tint(Palette.forest)
+            .submitLabel(.send)
+            .focused(focus)
+            .onChange(of: ask) { before, words in
+                guard words.contains(where: \.isNewline) else { return }
+                // The Return key sends (`WritingAskReturn`). Any other line
+                // break -- a paste's -- is words: a space.
+                guard let asked = WritingAskReturn.goKey(words, before: before) else {
+                    ask = String(words.map { $0.isNewline ? " " : $0 })
+                    return
                 }
+                ask = asked
+                if hasWords, canSend { onGo() }
             }
-            .padding(.horizontal, 14)
-            .frame(minWidth: 52)
-            .frame(height: 34)
-            .background(Capsule().fill(Palette.ink))
-            .minimumHitTarget()
-        }
-        .buttonStyle(.plain)
-        .disabled(!canGo || asking)
-        // As the Polish row with nothing to rewrite.
-        .opacity(canGo ? 1 : 0.6)
-        .accessibilityLabel(Text(copy: "Go"))
-        .accessibilityValue(goNote ?? "")
-        .accessibilityIdentifier(names.go)
-    }
-
-    private var mic: some View {
-        Image("mira.dictation.mic")
-            .renderingMode(.template)
-            .resizable()
-            .frame(width: 16, height: 16)
-            .foregroundStyle(Palette.onInk)
-            .frame(width: 34, height: 34)
-            .background(Circle().fill(listening ? Tokens.forest : Palette.ink))
-            // Only the pulse repeats, never the fill; under Reduce Motion
-            // the forest fill alone says it is live.
-            .animation(listening ? .easeInOut(duration: 0.6).repeatForever() : .default) {
-                $0.scaleEffect(listening && !reduceMotion ? 1.1 : 1)
-            }
-            .frame(width: 44, height: 44)
-            .contentShape(Rectangle())
-            .holdToTalk(onPress: onPress, onRelease: onRelease, onCancel: onCancel)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Mira Dictation")
-            .accessibilityValue(status)
-            .accessibilityHint(listening ? Text("Ends the dictation.") : Text("Hold to talk, or tap to start."))
-            .accessibilityAddTraits(.isButton)
-            .accessibilityAction { onToggle() }
-            .accessibilityIdentifier(names.mic)
+            .environment(\.colorScheme, .dark)
+            .accessibilityLabel(Text(copy: Self.prompt))
+            .accessibilityHint(hint.map { Text($0) } ?? Text(""))
+            .accessibilityIdentifier("writing.ask")
+            .frame(maxHeight: .infinity)
     }
 }
 
-/// When a change to the writing chat box is its Go key, not a paste
+/// The mic on the edge of the block being written: its words go into the
+/// page, at the block's caret, as the chat box's mic's go into the box.
+/// Tapped, it takes the shared composer's take: the waveform and the clock
+/// with x and the check, then "Writing it down..." until the words land.
+struct BlockMic: View {
+    let dictation: ComposerDictation
+    /// The live take's recorder, for the waveform's level.
+    let recorder: AudioRecording?
+    var onMic: () -> Void
+    var onCancel: () -> Void
+    var onFinish: () -> Void
+    var onSystemStop: () -> Void
+
+    var body: some View {
+        switch dictation {
+        case .idle:
+            mic
+        case .listening:
+            MiraComposer(
+                dictation: dictation,
+                hasWords: false,
+                canSend: false,
+                level: recorder.map { recorder in { recorder.level } },
+                names: .init(mic: "block.mic", send: "block.send", cancel: "block.mic.cancel",
+                             finish: "block.mic.finish", listening: "block.mic.listening",
+                             writingDown: "block.mic.writingDown"),
+                onMic: onMic,
+                onCancel: onCancel,
+                onFinish: onFinish,
+                onSend: {},
+                onSystemStop: onSystemStop,
+                field: { Color.clear }
+            )
+            .padding(.horizontal, 10)
+            .padding(.vertical, 10)
+            .frame(width: Self.takeWidth, height: 54)
+            .background(GlassCapsule())
+        case .writingDown:
+            HStack(spacing: 8) {
+                Text(copy: "Writing it down...")
+                    .font(.miraComposer)
+                    .foregroundStyle(Palette.muted)
+                    .padding(.horizontal, 14)
+                    .frame(height: 34)
+                    .background(GlassCapsule())
+                    .accessibilityIdentifier("block.mic.writingDown")
+                mic
+                    .disabled(true)
+                    .opacity(0.35)
+            }
+        }
+    }
+
+    static let takeWidth: CGFloat = 270
+
+    private var mic: some View {
+        Button(action: onMic) {
+            Image("mira.dictation.mic")
+                .renderingMode(.template)
+                .resizable()
+                .frame(width: 16, height: 16)
+                .foregroundStyle(Palette.onInk)
+                .frame(width: 34, height: 34)
+                .background(Circle().fill(Palette.ink))
+                .minimumHitTarget()
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Dictate into page")
+        .accessibilityHint("Your words go into the block at the caret.")
+        .accessibilityIdentifier("block.mic")
+    }
+}
+
+/// When a change to the writing chat box is its Return key, not a paste
 /// (#236). The key puts one line break where the caret was and leaves the
 /// words after it. The last word before it may change in the same change:
 /// the key takes a pending autocorrection, and letters typed just before it

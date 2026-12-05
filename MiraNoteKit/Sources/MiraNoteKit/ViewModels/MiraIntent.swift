@@ -378,3 +378,22 @@ enum MiraIntent {
     }
 
 }
+
+extension MiraIntent {
+    /// `perform`, sent again once in a new session when the server forgot
+    /// `sessionID` (idle TTL or a restart, #289); `forgotten` says it was.
+    /// Only a canvas turn sends the session: no other work runs twice.
+    func performRenewingSession(
+        text: TextTransformService,
+        chat: ChatService,
+        sessionID: String?,
+        imageStudio: ImageStudioService
+    ) async throws -> (outcome: MiraOutcome, forgotten: Bool) {
+        do {
+            return (try await perform(text: text, chat: chat, sessionID: sessionID, imageStudio: imageStudio), false)
+        } catch let error as BackendError where sessionID != nil && error.isUnknownSession {
+            guard case .canvasTurn = self else { throw error }
+            return (try await perform(text: text, chat: chat, sessionID: nil, imageStudio: imageStudio), true)
+        }
+    }
+}

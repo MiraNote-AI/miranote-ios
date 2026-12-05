@@ -63,13 +63,11 @@ extension CanvasScene {
     var miraChat: some View {
         MiraChatOverlay(
             prompt: $miraPrompt,
+            caret: $miraCaret,
             focus: $miraFocus,
-            listening: miraListening,
-            // An earlier take's words landing while this press's mic comes
-            // up must not swap the mic for Go under the finger.
-            pressing: miraPress != nil,
-            caption: miraCaption,
-            writingDown: miraTakesOut > 0,
+            dictation: miraDictation,
+            caption: miraNotice,
+            canSend: miraCanSend,
             onUndo: editor.undo,
             undoEnabled: editor.canUndo,
             onSend: sendMiraPrompt,
@@ -78,23 +76,27 @@ extension CanvasScene {
                 mira.askQuickAction(action, editor: editor)
             },
             onClose: closeMiraChat,
-            onHoldStart: pressMiraDictation,
-            onHoldEnd: releaseMiraDictation,
-            onHoldCancel: stopMiraDictationForBackground,
-            onToggle: { miraListening ? finishMiraDictation() : startMiraDictation() }
+            onMic: tapMiraMic,
+            onCancel: cancelMiraDictation,
+            onFinish: finishMiraDictation,
+            onSystemStop: stopMiraDictationForBackground
         )
     }
 
-    /// Over the question box: a take listening (it says so before earlier
-    /// ones still being written down), the words on their way, or why
-    /// nothing landed.
-    var miraCaption: String? {
-        if miraListening { return String(appCopy: "Listening...") }
-        if miraTakesOut > 0 { return String(appCopy: "Writing it down...") }
-        return miraNotice
+    /// The take as the question box shows it: listening from the tap (the
+    /// mic may still be coming up), then its words on their way.
+    var miraDictation: ComposerDictation {
+        if let since = miraSince, miraListening || startingMic == .mira { return .listening(since: since) }
+        return miraTakesOut > 0 ? .writingDown : .idle
     }
 
-    /// Why the composer's Go waits, the chat closed on a take still being
+    /// Send waits while a take is out: the question would go without the
+    /// spoken words, which would land later as a stale draft (#261).
+    var miraCanSend: Bool {
+        !mira.isWorking && miraDictation == .idle
+    }
+
+    /// Why the composer's Send waits, the chat closed on a take still being
     /// written down: its words join the draft when they land, so a send
     /// before then would leave them behind as a stale draft (#261).
     var miraGoNote: String? {
@@ -104,7 +106,7 @@ extension CanvasScene {
     /// The composer at rest, tapped. With one text block selected (21) it
     /// reads "Ask Mira to refine...", the writing chat box's words, and does
     /// what they say: the block's writing opens again, as a tap on the block
-    /// opens it, with the caret in that box, where Go rewrites the block
+    /// opens it, with the caret in that box, where Send rewrites the block
     /// (F6B) -- while Mira is idle. Anything else, her card showing among
     /// them, opens the chat (P2). TestFlight 1.0(14).
     func tapComposer() {
@@ -127,12 +129,14 @@ extension CanvasScene {
         return id
     }
 
-    /// Tapping the composer opens the chat with the keyboard up.
+    /// Tapping the composer opens the chat with the keyboard up -- unless a
+    /// take is still being written down: the box shows it, the field hidden
+    /// under it, and the keyboard comes up as its words land.
     func openMiraChat() {
         guard !mira.isWorking else { return }
         miraNotice = nil
         miraChatOpen = true
-        Task { @MainActor in miraFocus = true }
+        Task { @MainActor in if miraDictation == .idle { miraFocus = true } }
     }
 
     /// Canvas, Done or a tap on the scrim: the draft stays in the composer.
@@ -146,29 +150,20 @@ extension CanvasScene {
     /// box when they land, and the question is sent with them.
     func sendMiraPrompt() {
         let words = miraPrompt.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !words.isEmpty, !mira.isWorking, miraTakesOut == 0 else { return }
+        guard !words.isEmpty, miraCanSend else { return }
         closeMiraChat()
         miraPrompt = ""
         mira.ask(words, editor: editor)
     }
 
-    // MARK: Mira Dictation (hold to talk)
+    // MARK: Mira Dictation
 
-    /// Touch down on the chat's mic: it goes live unless it already is (a
-    /// take being written down is not live: a press records a new one).
-    func pressMiraDictation() {
-        let live = miraListening
-        miraPress = (start: .now, wasLive: live)
-        if !live { startMiraDictation() }
-    }
-
-    /// Release: a hold ends the take (hold to talk); a quick tap leaves the
-    /// mic listening until the next tap -- the way VoiceOver, Voice Control
-    /// and Switch Control activate it -- and a tap on a live mic ends it.
-    func releaseMiraDictation() {
-        guard let press = miraPress else { return }
-        miraPress = nil
-        if press.wasLive || Date.now.timeIntervalSince(press.start) >= 0.35 { finishMiraDictation() }
+    /// The mic, tapped: the keyboard goes down and the mic goes live; the
+    /// take's words will land where the caret was.
+    func tapMiraMic() {
+        miraTakeCaret = miraCaret
+        miraFocus = false
+        startMiraDictation()
     }
 
     /// The mic goes live. One audio owner at a time -- not while the Voice
@@ -179,6 +174,7 @@ extension CanvasScene {
         let newRecorder = recorderFactory()
         recorder = newRecorder
         startingMic = .mira
+        miraSince = .now
         Task {
             do {
                 // AI consent before the mic, not after the take (#151).
@@ -192,11 +188,10 @@ extension CanvasScene {
                 startingMic = nil
                 miraNotice = nil
                 miraListening = true
-                // A hold let go before the mic came up: finish right away.
+                // Finished before the mic came up: finish right away.
                 if miraFinishWhenLive { finishMiraDictation() }
             } catch {
-                // The sheet cancels the press, which lets go of the mic:
-                // Not now still says why.
+                // The sheet's Not now lets go of the mic: it still says why.
                 if error is AIConsentError { miraNotice = error.localizedDescription }
                 guard holdsMic(newRecorder) else { return }
                 startingMic = nil
@@ -206,8 +201,8 @@ extension CanvasScene {
         }
     }
 
-    /// The take ends: the recorder is let go of (the mic is free for the
-    /// next take) and the words land in the question for editing, never
+    /// The check: the recorder is let go of (the mic is free for the next
+    /// take) and the words land at the question's caret for editing, never
     /// sent.
     func finishMiraDictation() {
         guard miraListening, let recorder else {
@@ -225,8 +220,14 @@ extension CanvasScene {
             // Takes land in the order spoken, whichever is written down first.
             await earlier?.value
             miraTakesOut -= 1
-            guard let words else { return }
-            miraPrompt = miraPrompt.isEmpty ? words : miraPrompt + " " + words
+            guard let words, let landed = DictatedWords.insert(words, into: miraPrompt, at: miraTakeCaret) else {
+                return
+            }
+            miraPrompt = landed.text
+            miraCaret = landed.caret
+            // A later take lands after these words.
+            miraTakeCaret = landed.caret
+            if miraChatOpen { miraFocus = true }
         }
     }
 
@@ -245,17 +246,16 @@ extension CanvasScene {
             miraNotice = String(appCopy: "I couldn't catch any words -- try again?")
             return nil
         }
-        // An earlier take's notice stays: a new hold clears it as its mic
+        // An earlier take's notice stays: a new take clears it as its mic
         // comes up.
         return words
     }
 
-    /// The system ends the take -- the app leaves the foreground (#150),
-    /// takes the touch, or interrupts the audio (#218): a live take ends as
-    /// if let go, so its words land in the question (or the caption says why
-    /// not); a mic still coming up has recorded nothing and is cancelled.
+    /// The system ends the take -- the app leaves the foreground (#150) or
+    /// the audio is interrupted (#218): a live take ends as if finished, so
+    /// its words land in the question (or the caption says why not); a mic
+    /// still coming up has recorded nothing and is cancelled.
     func stopMiraDictationForBackground() {
-        miraPress = nil
         guard miraListening else {
             cancelMiraDictation()
             return
@@ -266,10 +266,9 @@ extension CanvasScene {
         }
     }
 
-    /// The chat closed mid-take: stop the mic quietly, keep nothing --
-    /// also one still coming up, which stops once it is.
+    /// The x, or the chat closed mid-take: stop the mic quietly, keep
+    /// nothing -- also one still coming up, which stops once it is.
     func cancelMiraDictation() {
-        miraPress = nil
         miraFinishWhenLive = false
         if startingMic == .mira {
             startingMic = nil

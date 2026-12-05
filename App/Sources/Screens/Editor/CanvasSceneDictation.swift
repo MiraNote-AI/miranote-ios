@@ -3,38 +3,41 @@ import MiraNoteKit
 import SwiftUI
 import UIKit
 
-// MARK: - Dictation (hold to talk)
+// MARK: - Dictation
+
+/// Where a writing take's words go.
+enum DictationInto {
+    /// The block being written, at its caret: the mic on its edge.
+    case block
+    /// The chat box, as what to ask Mira: the box's own mic. Never sent
+    /// on its own.
+    case ask
+}
 
 extension CanvasScene {
-    /// Touch down on the chat box's mic: it goes live unless it already is.
-    /// A take already let go of and being written down is not live: a press
-    /// then records a new take.
-    func pressDictation() {
-        // A live voice take owns the recorder slot: the mic never takes
-        // it over (or its release would transcribe the take into the block).
+    /// A writing mic, tapped: it goes live, its words for `into`. A take
+    /// already finished and being written down is not live: a tap records
+    /// a new take.
+    func tapDictation(into: DictationInto) {
+        // A live voice take owns the recorder slot: the mic never takes it
+        // over (or its finish would transcribe the take into the block).
         // An armed Voice tool holds nothing yet.
         if case .recording = recorderState {
             dictationHint = String(appCopy: "Stop the voice recording first.")
             return
         }
-        dictationPress = (start: .now, wasLive: dictating || recorder != nil)
-        if dictationPress?.wasLive == false { startDictation() }
-    }
-
-    /// Release: a hold ends the take (hold to talk); a quick tap leaves the
-    /// mic listening until the next tap (and a tap on a live mic ends it).
-    func releaseDictation() {
-        guard let press = dictationPress else { return }
-        dictationPress = nil
-        let held = Date.now.timeIntervalSince(press.start) >= 0.35
-        if press.wasLive || (held && dictating) { stopDictation() }
+        guard !dictating, recorder == nil else { return }
+        dictationInto = into
+        // The caret leaves the chat box: under the box's own take its field
+        // is hidden, and the block's words land at the block's caret.
+        writingAskFocus = false
+        startDictation()
     }
 
     /// Ends a dictation that lost its editing session (keyboard dismissed,
     /// editing finished, the editor left): stop the mic quietly,
     /// keep nothing -- also one still coming up, which stops once it is.
     func cancelDictationIfNeeded() {
-        dictationPress = nil
         if startingMic == .text {
             startingMic = nil
             recorder = nil
@@ -49,12 +52,11 @@ extension CanvasScene {
         endDeferredWriting()
     }
 
-    /// The system ends the take -- the app leaves the foreground (#148),
-    /// takes the touch, or interrupts the audio (#218): a live take ends as
-    /// if let go, so what it recorded lands (or the caption says why not); a
-    /// mic still coming up has recorded nothing and is cancelled.
+    /// The system ends the take -- the app leaves the foreground (#148) or
+    /// the audio is interrupted (#218): a live take ends as if finished, so
+    /// what it recorded lands (or the caption says why not); a mic still
+    /// coming up has recorded nothing and is cancelled.
     func stopDictationForBackground() {
-        dictationPress = nil
         guard dictating else {
             cancelDictationIfNeeded()
             return
@@ -84,7 +86,7 @@ extension CanvasScene {
         }
     }
 
-    /// The writing's end waited for a held take that then ended without
+    /// The writing's end waited for a live take that then ended without
     /// words (cancelled, or its mic never came up): once the earlier words
     /// have landed, the writing ends now -- still on their way, they end it.
     private func endDeferredWriting() {
@@ -106,6 +108,7 @@ extension CanvasScene {
         let newRecorder = recorderFactory()
         recorder = newRecorder
         startingMic = .text
+        dictationSince = .now
         Task {
             do {
                 // AI consent before the mic, not after the take (#151).
@@ -118,8 +121,7 @@ extension CanvasScene {
                 startingMic = nil
                 dictating = true
             } catch {
-                // The sheet cancels the press, which lets go of the mic:
-                // Not now still says why.
+                // The sheet's Not now lets go of the mic: it still says why.
                 if error is AIConsentError { dictationHint = error.localizedDescription }
                 guard holdsMic(newRecorder) else { return }
                 startingMic = nil
@@ -130,8 +132,8 @@ extension CanvasScene {
         }
     }
 
-    /// Record, transcribe (:8005), append to the block being edited, inside
-    /// its session like typing. Words never land after the session ends:
+    /// The check: transcribe (:8005) and put the words at the caret of the
+    /// block being edited, inside its session like typing. Words never land after the session ends:
     /// ending the writing waits for them ("Writing it down...",
     /// `endTextEditing`); a session that ends or moves on drops them. The
     /// take stops being live here, as the recorder is let go of: its words
@@ -149,6 +151,8 @@ extension CanvasScene {
         // written down queues behind it: both land, in the order spoken.
         let take = UUID()
         pendingTakes.append(take)
+        let into = dictationInto
+        if into == .ask { askTakes.insert(take) }
         // The writing's end waited for this take to be let go of: its words
         // get the whole wait from here.
         if doneWaiting != nil {
@@ -161,8 +165,14 @@ extension CanvasScene {
             await earlier?.value
             let queued = pendingTakes.contains(take)
             pendingTakes.removeAll { $0 == take }
+            askTakes.remove(take)
             guard let id, queued, dictationTarget == id, editor.editingTextItemID == id else { return }
-            if let words { append(words, to: id) }
+            if let words {
+                switch into {
+                case .block: append(words, to: id)
+                case .ask: ask(words)
+                }
+            }
             // The last take on its way lets go of the block (and Done).
             guard pendingTakes.isEmpty else { return }
             dictationTarget = nil
@@ -215,8 +225,24 @@ extension CanvasScene {
         }
     }
 
-    /// Words are on their way for the block being written.
+    /// Words are on their way for the block being written (or its chat
+    /// box).
     var writingDown: Bool { dictationTarget != nil && dictationTarget == editor.editingTextItemID }
+
+    /// The writing ends: the chat box's words, spoken or on their way, have
+    /// nowhere to land, and only the block's take holds the end (Done
+    /// waits for the block's words, never the box's).
+    func dropAskTakes() {
+        if dictationInto == .ask, dictating || startingMic == .text { cancelDictationIfNeeded() }
+        pendingTakes.removeAll { askTakes.contains($0) }
+        askTakes = []
+        if pendingTakes.isEmpty { dictationTarget = nil }
+    }
+
+    /// Words are on their way to `into`.
+    func writingDown(into: DictationInto) -> Bool {
+        writingDown && pendingTakes.contains { askTakes.contains($0) == (into == .ask) }
+    }
 
     /// Done while the words are on their way: the session stays open until
     /// they land (then Done completes), or for at most `doneWaitCap` -- then
@@ -238,9 +264,8 @@ extension CanvasScene {
     /// Ends the writing, then does what the tap that asked for it does
     /// (deselect, select another element), if a tap did.
     private func finishWaitingDone(caught: Bool) {
-        // A take still held (a hold during the wait) keeps recording: the
-        // writing ends once it is let go of and its words land. No cap runs
-        // while the finger is down.
+        // A take still live keeps recording: the writing ends once it is
+        // finished and its words land. No cap runs while it listens.
         if dictating || startingMic == .text {
             doneWaiting = UUID()
             if !caught { flashHint("Couldn't catch those words.") }
@@ -250,8 +275,8 @@ extension CanvasScene {
         let then = afterWritingDown
         afterWritingDown = nil
         endTextEditing()
-        // A take started meanwhile (a hold during the wait) is waited for
-        // too: the tap's own action follows once its words land.
+        // A take started meanwhile is waited for too: the tap's own action
+        // follows once its words land.
         if doneWaiting != nil {
             afterWritingDown = then
         } else {
@@ -260,11 +285,63 @@ extension CanvasScene {
         if !caught { flashHint(String(appCopy: "Couldn't catch those words.")) }
     }
 
+    /// The words join the chat box's, after them, the caret back in the
+    /// box to edit them before Send.
+    private func ask(_ words: String) {
+        guard let landed = DictatedWords.insert(words, into: writingAsk, at: nil) else { return }
+        writingAsk = landed.text
+        writingAskFocus = true
+    }
+
+    /// The words land at the block's caret (after its last word when its
+    /// field has none), and the caret moves just after them.
     private func append(_ words: String, to id: CanvasItem.ID) {
         guard case .text(let block) = editor.item(id)?.content else { return }
-        editor.setText(itemID: id, to: block.text.isEmpty ? words : block.text + " " + words)
+        // The block's field keeps its selection while the chat box has the
+        // caret; one showing other words is not this block's.
+        let field = WrittenSelection.field
+        let caret = field.flatMap { field -> Int? in
+            guard WrittenSelection.words(of: field) == block.text,
+                  let selection = WrittenSelection.selection(of: field) else { return nil }
+            return selection.range.location + selection.range.length
+        }
+        guard let landed = DictatedWords.insert(words, into: block.text, at: caret) else { return }
+        editor.setText(itemID: id, to: landed.text)
         // Grow the box to the new text like typing does, or the dictated
         // words land clipped below the fold and read as "nothing happened."
         remeasureEditedText(id)
+        // Once the field shows the new words.
+        Task { @MainActor in WrittenSelection.select(NSRange(location: landed.caret, length: 0), in: landed.text) }
+    }
+}
+
+extension CanvasScene {
+    /// The block mic at rest sits on the block's dashed frame (6 outside
+    /// it), halfway down its trailing edge; its take is a capsule just
+    /// under the block (over it when the text tools leave no room), its
+    /// trailing end there. Both stay on the screen, above the text tools
+    /// (`toolsTop`, global) -- a tall block's middle may be under them.
+    func blockMic(on block: CGRect, in screen: CGRect, above toolsTop: CGFloat?) -> some View {
+        let dictation = writingDictation(into: .block)
+        let edge = block.maxX + 6 - screen.minX
+        let atRest = dictation == .idle
+        let half = atRest ? 22 : BlockMic.takeWidth / 2
+        let across = min(max(atRest ? edge : edge + 17 - half, half + 8), screen.width - half - 8)
+        let halfHeight: CGFloat = atRest ? 22 : 27
+        let lowest = (toolsTop ?? screen.maxY) - screen.minY - 8 - halfHeight
+        let highest = screen.height * 0.1 + halfHeight
+        var down = atRest ? block.midY - screen.minY : block.maxY + 6 + 8 + 27 - screen.minY
+        if !atRest, down > lowest { down = block.minY - 6 - 8 - 27 - screen.minY }
+        down = min(max(down, highest), lowest)
+        return BlockMic(
+            dictation: dictation,
+            recorder: dictating && dictationInto == .block ? recorder : nil,
+            onMic: { tapDictation(into: .block) },
+            // The x: the take ends, nothing kept.
+            onCancel: cancelDictationIfNeeded,
+            onFinish: stopDictation,
+            onSystemStop: stopDictationForBackground
+        )
+        .position(x: across, y: down)
     }
 }

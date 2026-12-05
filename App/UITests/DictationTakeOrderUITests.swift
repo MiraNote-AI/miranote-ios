@@ -1,8 +1,9 @@
 import XCTest
 
-/// A take spoken while earlier words are still on their way: it lands, in
-/// the order spoken, and an earlier take's failure stays explained. The
-/// delay and transcript hooks are in docs/testing/adversarial-harness.md.
+/// A take's words on their way: the writing waits for them, the mic and
+/// Send are held, and a take the system ends (the app leaving, a call)
+/// still lands. The delay and transcript hooks are in
+/// docs/testing/adversarial-harness.md.
 final class DictationTakeOrderUITests: XCTestCase {
     private var app: XCUIApplication!
 
@@ -24,98 +25,35 @@ final class DictationTakeOrderUITests: XCTestCase {
     }
 
     private var field: XCUIElement { app.descendants(matching: .any)["canvas.textEditor"] }
-    private var strip: XCUIElement { app.descendants(matching: .any)["style.mic"] }
-    private var miraStrip: XCUIElement { app.descendants(matching: .any)["mira.dictation"] }
+    private var strip: XCUIElement { app.buttons["block.mic"] }
 
-    /// A tap on the paper waits for the words; a hold started while it waits
-    /// is a take of the same session: when the first words land it is still
-    /// listening, and its words land too before the tap ends the writing.
-    func testAHoldWhileATapWaitsLandsItsWordsToo() {
+    /// A tap on the paper while a take's words are on their way waits for
+    /// them: they land in the block, then the writing ends. Meanwhile the
+    /// mic and Send are held (no second take, no rewrite without them).
+    func testATapOnThePaperWaitsForTheWordsThenEndsTheWriting() {
         startAMemory(["-TRANSCRIBE_DELAY", "3000"])
         app.buttons["mode.text"].tap()
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.typeText("Lunch")
-        strip.press(forDuration: 0.8)
+        app.take("block.mic")
+        XCTAssertTrue(app.micWritingDown("block.mic").waitForExistence(timeout: 3))
+        XCTAssertFalse(strip.isEnabled, "a second take while the words are on their way")
         field.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: -1.5)).tap()
         XCTAssertTrue(app.buttons["keyboard.done"].exists, "the tap waits while the words are on their way")
-        strip.press(forDuration: 4)
-        let both = app.staticTexts["Lunch Transcribed voice note (mock) Transcribed voice note (mock)"]
-        XCTAssertTrue(both.waitForExistence(timeout: 10), "the second take's words never landed")
-        XCTAssertFalse(app.buttons["keyboard.done"].exists, "the tap ended the writing after both")
-    }
-
-    /// A hold still down when the earlier take's words land keeps recording
-    /// until the finger lifts: its words are the whole hold, in the same
-    /// block, and the tap ends the writing after them.
-    func testAHoldStillDownWhenTheWordsLandIsKeptWhole() {
-        startAMemory(["-TRANSCRIBE_FIRST_DELAY", "3000", "-TIME_TAKES"])
-        app.buttons["mode.text"].tap()
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.typeText("Lunch")
-        strip.press(forDuration: 0.8)
-        field.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: -1.5)).tap()
-        XCTAssertTrue(app.buttons["keyboard.done"].exists, "the tap waits while the words are on their way")
-        strip.press(forDuration: 5)
-        let whole = app.staticTexts["Lunch Transcribed voice note (mock) (1 s) Transcribed voice note (mock) (5 s)"]
-        let block = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Lunch'")).firstMatch
-        XCTAssertTrue(whole.waitForExistence(timeout: 10), "the held take was cut short: \(block.label)")
-        XCTAssertFalse(app.buttons["keyboard.done"].exists, "the tap ended the writing after both")
-    }
-
-    /// A take whose mic is still coming up when the earlier words land,
-    /// then fails to come up: the writing the tap asked to end ends, rather
-    /// than staying open with nothing left to land.
-    func testATakeWhoseMicFailsWhileTheWritingWaitsEndsTheWriting() {
-        startAMemory(["-TRANSCRIBE_FIRST_DELAY", "3000", "-FAIL_LATER_MICS"])
-        app.buttons["mode.text"].tap()
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.typeText("Lunch")
-        strip.press(forDuration: 0.8)
-        field.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: -1.5)).tap()
-        XCTAssertTrue(app.buttons["keyboard.done"].exists, "the tap waits while the words are on their way")
-        strip.tap()
-        let typed = NSPredicate(format: "value CONTAINS %@", "Transcribed voice note (mock)")
-        let inField = XCTNSPredicateExpectation(predicate: typed, object: field)
-        XCTAssertEqual(XCTWaiter().wait(for: [inField], timeout: 8), .completed, "the first words land")
-        XCTAssertTrue(app.buttons["keyboard.done"].exists, "the mic coming up keeps the writing open")
         let landed = app.staticTexts["Lunch Transcribed voice note (mock)"]
-        XCTAssertTrue(landed.waitForExistence(timeout: 8), "the writing stayed open")
-        XCTAssertFalse(app.buttons["keyboard.done"].exists, "the writing stayed open")
+        XCTAssertTrue(landed.waitForExistence(timeout: 10), "the words never landed")
+        XCTAssertFalse(app.buttons["keyboard.done"].exists, "the tap ended the writing after them")
     }
 
-    /// A take still live when the earlier words land, then cut off by the
-    /// app leaving the foreground: its words land too, and the writing the
-    /// tap asked to end ends after them, rather than staying open.
-    func testATakeCutOffWhileTheWritingWaitsEndsTheWriting() {
-        startAMemory(["-TRANSCRIBE_FIRST_DELAY", "3000"])
-        app.buttons["mode.text"].tap()
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.typeText("Lunch")
-        strip.press(forDuration: 0.8)
-        field.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: -1.5)).tap()
-        XCTAssertTrue(app.buttons["keyboard.done"].exists, "the tap waits while the words are on their way")
-        strip.tap()
-        let typed = NSPredicate(format: "value CONTAINS %@", "Transcribed voice note (mock)")
-        let inField = XCTNSPredicateExpectation(predicate: typed, object: field)
-        XCTAssertEqual(XCTWaiter().wait(for: [inField], timeout: 8), .completed, "the first words land")
-        XCTAssertTrue(app.buttons["keyboard.done"].exists, "the live take keeps the writing open")
-        XCUIDevice.shared.press(.home)
-        app.activate()
-        let landed = app.staticTexts["Lunch Transcribed voice note (mock) Transcribed voice note (mock)"]
-        XCTAssertTrue(landed.waitForExistence(timeout: 5), "the writing stayed open")
-        XCTAssertFalse(app.buttons["keyboard.done"].exists, "the writing stayed open")
-    }
-
-    /// A live take when the app leaves the foreground ends as if let go:
+    /// A live take when the app leaves the foreground ends as if finished:
     /// what it recorded lands in the block, and back in the app the block
-    /// is still being written, keyboard up (#146). A test cannot hold the
-    /// strip across the home press, so the take is the tap toggle's.
+    /// is still being written, keyboard up (#146).
     func testATakeLiveWhenTheAppLeavesLandsAndTheKeyboardComesBack() {
         startAMemory(["-TIME_TAKES"])
         app.buttons["mode.text"].tap()
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.typeText("Lunch")
-        strip.tap()
+        app.startTake("block.mic")
         Thread.sleep(forTimeInterval: 1)
         XCUIDevice.shared.press(.home)
         Thread.sleep(forTimeInterval: 4)
@@ -142,7 +80,7 @@ final class DictationTakeOrderUITests: XCTestCase {
         app.buttons["mode.text"].tap()
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.typeText("Lunch")
-        strip.tap()
+        app.startTake("block.mic")
         Thread.sleep(forTimeInterval: 1)
         XCUIDevice.shared.press(.home)
         Thread.sleep(forTimeInterval: 4)
@@ -151,53 +89,17 @@ final class DictationTakeOrderUITests: XCTestCase {
         let inField = XCTNSPredicateExpectation(predicate: typed, object: field)
         XCTAssertEqual(XCTWaiter().wait(for: [inField], timeout: 8), .completed,
                        "the take was lost: \(field.value ?? "")")
-        XCTAssertNotEqual(strip.value as? String, "Couldn't reach the transcriber -- try again?")
+        XCTAssertFalse(app.staticTexts["Couldn't reach the transcriber -- try again?"].exists)
     }
 
-    /// Two holds on the Mira strip, the first written down slowly: the
-    /// question reads them in the order spoken.
-    func testMiraStripTakesLandInTheOrderSpoken() {
-        startAMemory(["-TRANSCRIBE_FIRST_DELAY", "4000", "-NUMBER_TAKES"])
-        app.openMiraChat()
-        miraStrip.press(forDuration: 0.8)
-        miraStrip.press(forDuration: 0.8)
-        let both = NSPredicate(format: "value CONTAINS %@ AND value CONTAINS %@", "#1", "#2")
-        let landed = XCTNSPredicateExpectation(predicate: both, object: app.miraInput)
-        XCTAssertEqual(XCTWaiter().wait(for: [landed], timeout: 12), .completed, "both phrases land")
-        XCTAssertEqual(app.miraInput.value as? String,
-                       "Transcribed voice note (mock) #1 Transcribed voice note (mock) #2")
-    }
-
-    /// A take that fails keeps its notice on the strip when a later take
-    /// lands, so the lost phrase is explained. The first take fails only
-    /// once the second is sent (its mic came up), and the second lands
-    /// after: no race with how fast the simulator brings a mic up (#125).
-    func testAFailedMiraTakeKeepsItsNoticeWhenTheNextLands() {
-        startAMemory(["-HOLD_FIRST_TAKE", "-FAIL_FIRST_TAKE"])
-        app.openMiraChat()
-        miraStrip.press(forDuration: 0.8)
-        // The first take let go (its mic came up, however slowly): the
-        // second press records a take of its own.
-        let letGo = NSPredicate(format: "value == %@", "Writing it down...")
-        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: letGo, object: miraStrip)],
-                                        timeout: 8), .completed, "the first take was let go")
-        miraStrip.press(forDuration: 0.8)
-        let filled = NSPredicate(format: "value CONTAINS %@", "Transcribed voice note (mock)")
-        let landed = XCTNSPredicateExpectation(predicate: filled, object: app.miraInput)
-        XCTAssertEqual(XCTWaiter().wait(for: [landed], timeout: 8), .completed, "the second phrase lands")
-        // Go has taken the mic's place: the caption over the box says it.
-        XCTAssertEqual(app.staticTexts["mira.caption"].label, "Couldn't reach the transcriber -- try again?")
-    }
-
-    /// The Mira strip's take live when the app leaves ends as if let go,
-    /// as the canvas strip's does (#150): back in the app its words are in
+    /// The Mira chat's take live when the app leaves ends as if finished,
+    /// as the writing box's does (#150): back in the app its words are in
     /// the question, timed from the home press, not the return, and the
-    /// question is still being written, keyboard up. The take is the tap
-    /// toggle's (a test cannot hold across the home press).
+    /// question is still being written, keyboard up.
     func testAMiraTakeLiveWhenTheAppLeavesLandsAndTheKeyboardComesBack() {
         startAMemory(["-TIME_TAKES"])
         app.openMiraChat()
-        miraStrip.tap()
+        app.startTake("mira.dictation")
         Thread.sleep(forTimeInterval: 1)
         XCUIDevice.shared.press(.home)
         Thread.sleep(forTimeInterval: 4)
@@ -221,7 +123,7 @@ final class DictationTakeOrderUITests: XCTestCase {
     func testAMiraTakeCutOffByATripAwayIsSentAgainOnReturn() {
         startAMemory(["-FAIL_FIRST_TAKE"])
         app.openMiraChat()
-        miraStrip.tap()
+        app.startTake("mira.dictation")
         Thread.sleep(forTimeInterval: 1)
         XCUIDevice.shared.press(.home)
         Thread.sleep(forTimeInterval: 4)
@@ -230,7 +132,6 @@ final class DictationTakeOrderUITests: XCTestCase {
         let landed = XCTNSPredicateExpectation(predicate: typed, object: app.miraInput)
         XCTAssertEqual(XCTWaiter().wait(for: [landed], timeout: 8), .completed,
                        "the take was lost: \(app.miraInput.value ?? "")")
-        // Go has taken the mic's place: the caption over the box would say it.
         let caption = app.staticTexts["mira.caption"]
         XCTAssertFalse(caption.exists && caption.label == "Couldn't reach the transcriber -- try again?")
     }
@@ -242,87 +143,42 @@ final class DictationTakeOrderUITests: XCTestCase {
         return XCTWaiter().wait(for: [match], timeout: timeout) == .completed
     }
 
-    /// The text mic is at rest: neither listening nor writing words down.
-    private func micAtRest(timeout: TimeInterval) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
-        repeat {
-            let value = strip.value as? String ?? ""
-            if !["Listening...", "Writing it down..."].contains(value) { return true }
-            usleep(100_000)
-        } while Date() < deadline
-        return false
-    }
-
-    /// The system takes the hold's touch (Control Center, a call): the take
-    /// ends as if let go -- its words land in the block, once, and the mic
-    /// is off. The finger's later lift reports nothing.
-    func testATakeWhoseTouchTheSystemTakesLandsInTheBlock() {
-        startAMemory(["-STRIP_TOUCH_CANCEL_AFTER", "1500"])
-        app.buttons["mode.text"].tap()
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.typeText("Lunch")
-        strip.press(forDuration: 3)
-        XCTAssertTrue(waitFor(field, value: "Lunch Transcribed voice note (mock)", timeout: 8),
-                      "the take was dropped: \(field.value ?? "")")
-        XCTAssertTrue(micAtRest(timeout: 5), "the mic stayed on: \(strip.value ?? "")")
-        sleep(2)
-        XCTAssertEqual(field.value as? String, "Lunch Transcribed voice note (mock)", "the words landed twice")
-    }
-
-    /// The same on the Mira strip: the words land in the question.
-    func testAMiraTakeWhoseTouchTheSystemTakesLandsInTheQuestion() {
-        startAMemory(["-STRIP_TOUCH_CANCEL_AFTER", "1500"])
-        app.openMiraChat()
-        miraStrip.press(forDuration: 3)
-        XCTAssertTrue(waitFor(app.miraInput, value: "Transcribed voice note (mock)", timeout: 8),
-                      "the take was dropped: \(app.miraInput.value ?? "")")
-        // Go has taken the mic's place: the debug probe says whether it is on.
-        let probe = app.descendants(matching: .any).matching(identifier: "debug.state").firstMatch
-        XCTAssertTrue(probe.label.contains("\"micLive\":0"), "the mic stayed on: \(probe.label)")
-    }
-
-    /// On a phone the touch is taken first, then the app leaves (a swipe
-    /// home): the words land exactly once.
-    func testASystemTakenTouchThenLeavingLandsTheWordsOnce() {
-        startAMemory(["-STRIP_TOUCH_CANCEL_AFTER", "1000"])
-        app.buttons["mode.text"].tap()
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.typeText("Lunch")
-        strip.press(forDuration: 1.5)
-        XCUIDevice.shared.press(.home)
-        Thread.sleep(forTimeInterval: 3)
-        app.activate()
-        XCTAssertTrue(waitFor(field, value: "Lunch Transcribed voice note (mock)", timeout: 8),
-                      "the take was dropped: \(field.value ?? "")")
-        sleep(2)
-        XCTAssertEqual(field.value as? String, "Lunch Transcribed voice note (mock)", "the words landed twice")
-    }
-
-    /// A call or Siri interrupts the audio while a tapped take listens: the
-    /// take ends as if let go, and the mic does not come back on.
-    func testAnAudioInterruptionEndsATappedTake() {
+    /// A call or Siri interrupts the audio while a take listens: the take
+    /// ends as if finished, and the mic does not come back on.
+    func testAnAudioInterruptionEndsATake() {
         startAMemory(["-AUDIO_INTERRUPT_AFTER", "1500"])
         app.buttons["mode.text"].tap()
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.typeText("Lunch")
-        strip.tap()
-        XCTAssertTrue(waitFor(strip, value: "Listening...", timeout: 5), "the tap started a take")
+        app.startTake("block.mic")
         XCTAssertTrue(waitFor(field, value: "Lunch Transcribed voice note (mock)", timeout: 8),
                       "the take was not ended: \(field.value ?? "")")
-        XCTAssertTrue(micAtRest(timeout: 5), "the mic stayed on: \(strip.value ?? "")")
+        XCTAssertTrue(app.micAtRest("block.mic", timeout: 5), "the mic stayed on")
     }
 
-    /// The system takes the touch while the mic is still coming up (the
-    /// first mic-permission alert): nothing was recorded, nothing lands, and
-    /// no mic is left on.
-    func testASystemTakenTouchWhileTheMicComesUpKeepsNothing() {
-        startAMemory(["-MIC_START_DELAY", "1500", "-STRIP_TOUCH_CANCEL_AFTER", "50"])
+    /// The same in the Mira chat: the words land in the question.
+    func testAnAudioInterruptionEndsAMiraTake() {
+        startAMemory(["-AUDIO_INTERRUPT_AFTER", "1500"])
+        app.openMiraChat()
+        app.startTake("mira.dictation")
+        XCTAssertTrue(waitFor(app.miraInput, value: "Transcribed voice note (mock)", timeout: 8),
+                      "the take was dropped: \(app.miraInput.value ?? "")")
+        XCTAssertTrue(app.micAtRest("mira.dictation", timeout: 5), "the mic stayed on")
+    }
+
+    /// x while the mic is still coming up (the first mic-permission alert):
+    /// nothing was recorded, nothing lands, and no mic is left on.
+    func testCancelWhileTheMicComesUpKeepsNothing() {
+        startAMemory(["-MIC_START_DELAY", "1500"])
         app.buttons["mode.text"].tap()
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.typeText("Lunch")
-        strip.press(forDuration: 0.8)
+        app.startTake("block.mic")
+        app.cancelTake("block.mic")
         sleep(3)
         XCTAssertEqual(field.value as? String, "Lunch", "a take with nothing recorded landed")
-        XCTAssertTrue(micAtRest(timeout: 1), "the mic came on after all: \(strip.value ?? "")")
+        XCTAssertTrue(app.micAtRest("block.mic", timeout: 1), "the mic came on after all")
+        let probe = app.descendants(matching: .any).matching(identifier: "debug.state").firstMatch
+        XCTAssertTrue(probe.label.contains("\"micLive\":0"), "a mic stayed on: \(probe.label)")
     }
 }

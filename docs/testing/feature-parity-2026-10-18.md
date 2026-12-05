@@ -77,7 +77,7 @@ Status values:
 | Text background | `style.highlight.*` | changed per "Text background none", "Swatch check / custom slot" |
 | Alignment | `style.align` | kept per "Align tool" |
 | AI Clean up / Expand | `style.ai` | changed per "AI rewrite" (in place) |
-| Dictation into the block | `style.mic` | kept per "Dictation" |
+| Dictation into the block | `block.mic` | kept per "Dictation" |
 | Keyboard Done | `keyboard.done` | moved to the header trailing pill (same id) |
 | **Voice** | | |
 | Armed: Cancel / Record | `recorder.cancel`, `recorder.record` | kept per "Voice armed state" |

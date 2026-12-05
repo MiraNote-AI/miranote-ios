@@ -18,12 +18,20 @@ enum TriggerDraftMaker {
         return TriggerDraftBuilder.draft(memory: memory, imageFiles: files, detailFont: TriggerEndingText.detailFont)
     }
 
-    /// A draft `make` made that is not kept (left untouched, or never
-    /// opened): its photo copies are deleted. Pass the page as it was
-    /// made, so only those files go.
-    static func discard(_ page: Memory, store: ImageFileStore = ImageFileStore()) {
+    /// A draft `make` made that is not kept (left untouched or blank, or
+    /// never opened): its photo copies are deleted. Pass the page as it
+    /// was made, so only those files go. A copy saved to Favorites stays:
+    /// the shelf shows it, and places it on other pages, by its file. If
+    /// the favorites cannot be read, any copy may be one, and none goes
+    /// -- as the bin's purge keeps them (`forgetPurgedMedia`).
+    static func discard(_ page: Memory, store: ImageFileStore = ImageFileStore(),
+                        favorites: StickerFavoritesStore = .forCurrentProcess()) {
+        guard let saved = try? favorites.load() else { return }
+        let favored = Set(saved.map(\.fileName))
         for item in page.items {
-            if case .image(let ref) = item.content { store.delete(fileName: ref.fileName) }
+            if case .image(let ref) = item.content, !favored.contains(ref.fileName) {
+                store.delete(fileName: ref.fileName)
+            }
         }
     }
 }

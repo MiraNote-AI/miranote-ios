@@ -64,8 +64,9 @@ struct CanvasScene: View {
     @State private var textToolsShown = false
     /// This open's wait for a keyboard that may never come.
     @State private var textToolsWait: Task<Void, Never>?
-    /// The chat-box mic's press in progress.
-    @State var dictationPress: (start: Date, wasLive: Bool)?
+    /// When a writing mic (the block's or the chat box's) was tapped: its
+    /// clock runs from here.
+    @State var dictationSince: Date?
     @State var miraPrompt = ""
     /// The Mira canvas chat (screen 06) is up over the canvas.
     @State var miraChatOpen = false
@@ -77,9 +78,13 @@ struct CanvasScene: View {
     @State var lastMiraTake: Task<Void, Never>?
     /// Why the last Mira chat take brought no words, over the question box.
     @State var miraNotice: String?
-    /// The Mira chat mic's press in progress (hold to talk, or a tap toggle).
-    @State var miraPress: (start: Date, wasLive: Bool)?
-    /// A hold ended before the mic came up: finish as soon as it is live.
+    /// When the Mira chat mic was tapped: its clock runs from here.
+    @State var miraSince: Date?
+    /// The question's caret (a UTF-16 offset), and where it was when the
+    /// mic was tapped: the take's words land there.
+    @State var miraCaret: Int?
+    @State var miraTakeCaret: Int?
+    /// Finished before the mic came up: finish as soon as it is live.
     @State var miraFinishWhenLive = false
     /// The top of the text tools (or color sheet) over the keyboard, global.
     @State private var textToolsTop: CGFloat?
@@ -164,7 +169,7 @@ struct CanvasScene: View {
     /// cannot look mid-drag, so the trail is left for it to read.
     @State var dropZoneTrail: [String] = []
     #endif
-    /// The chat-box mic's take is live: its recorder is up and not yet let
+    /// A writing mic's take is live: its recorder is up and not yet let
     /// go of (its words on their way are `writingDown`).
     @State var dictating = false
     /// A strip's mic on its way up; cancelling it stops it once it is.
@@ -176,6 +181,13 @@ struct CanvasScene: View {
     /// newest's task, which the next take's words wait for (spoken order).
     @State var pendingTakes: [UUID] = []
     @State var lastTake: Task<Void, Never>?
+    /// Where the live take's words go: the block, from the mic on its
+    /// edge, or the chat box, from the box's own mic.
+    @State var dictationInto: DictationInto = .block
+    /// The takes on their way that are for the chat box.
+    @State var askTakes: Set<UUID> = []
+    /// The block being written, on the screen: its mic sits on its edge.
+    @State var writtenBlockFrame: CGRect?
     /// Times the app left the foreground: a take's request cut off by a
     /// trip away is sent again on return.
     @State var leftForeground = 0
@@ -193,7 +205,9 @@ struct CanvasScene: View {
     @FocusState var textFocus: CanvasItem.ID?
     /// The caret is in the chat box while writing: still writing (F6B).
     @FocusState var writingAskFocus: Bool
-    @FocusState var miraFocus: Bool
+    /// The Mira chat's question has the keyboard (its field is a text view,
+    /// not a SwiftUI one: plain state, not a FocusState).
+    @State var miraFocus = false
 
     private let soundStore = SoundFileStore()
     private let imageStore = ImageFileStore()
@@ -407,6 +421,13 @@ struct CanvasScene: View {
                 .animation(nil) { $0.opacity(textToolsShown ? 1 : 0) }
                 .allowsHitTesting(textToolsShown)
             }
+            // The block's own mic, on its edge; its take under the block.
+            if editor.editingTextItemID != nil, colorRequest == nil, textToolsShown,
+               let block = writtenBlockFrame {
+                GeometryReader { screen in
+                    blockMic(on: block, in: screen.frame(in: .global), above: textToolsTop)
+                }
+            }
             if pageColorEdit != nil {
                 // A tap anywhere outside the sheet cancels it.
                 Color.clear
@@ -553,10 +574,9 @@ struct CanvasScene: View {
             WritingEscape.stop()
         }
         .onChange(of: scenePhase) { _, phase in
-            // A hold the system interrupted never ends: the mic stops when
-            // the app leaves the foreground, the take kept as if let go. A
-            // Voice recording stops as if Stop were pressed: what it
-            // captured goes on the page.
+            // The mic stops when the app leaves the foreground, the take
+            // kept as if finished. A Voice recording stops as if Stop were
+            // pressed: what it captured goes on the page.
             if phase != .active {
                 leftForeground += 1
                 stopDictationForBackground()
@@ -569,7 +589,7 @@ struct CanvasScene: View {
                 .receive(on: RunLoop.main)
         ) { note in
             // A call, Siri or an alarm takes the audio: the recorder stops
-            // capturing, so a live take ends as if let go (#218), and a
+            // capturing, so a live take ends as if finished (#218), and a
             // Voice recording as if Stop were pressed. The mic stays off
             // when the interruption ends. (iOS 16 and later never send the
             // old `appWasSuspended` reason, so none is filtered.)
@@ -654,6 +674,9 @@ struct CanvasScene: View {
                 // were this block's, and the next starts on its own rows.
                 if editing != nil { resetTextTools() }
             }
+            // The chat box goes with the session: its takes are dropped
+            // quietly.
+            dropAskTakes()
             // Words on their way belong to the session that asked for them:
             // never landed after it ends or moves on -- the page says so.
             if dictationTarget != nil {
@@ -667,6 +690,7 @@ struct CanvasScene: View {
             // Takes chain only within a session: a slow take of the one
             // that ended never holds back the next session's.
             pendingTakes = []
+            askTakes = []
             lastTake = nil
             doneWaiting = nil
             afterWritingDown = nil
@@ -806,10 +830,11 @@ struct CanvasScene: View {
                 }
             },
             // Ending the writing then waits for the words, as Done does.
-            onEndWritingThen: writingDown || dictating ? { then in
+            onEndWritingThen: writingDown(into: .block) || (dictating && dictationInto == .block) ? { then in
                 afterWritingDown = then
                 endTextEditing()
             } : nil,
+            onWrittenFrame: { writtenBlockFrame = $0 },
             revealItem: $revealItem,
             scrollBack: $scrollBack,
             dropToDelete: $dropToDelete,
@@ -854,6 +879,7 @@ struct CanvasScene: View {
                     editor: editor,
                     prompt: $miraPrompt,
                     placeholder: "Ask Mira to refine...",
+                    goNote: miraGoNote,
                     onTap: {}
                 )
                 .allowsHitTesting(false)

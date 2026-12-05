@@ -26,6 +26,12 @@ enum StarJarProbe {
     nonisolated(unsafe) private static var headerDressed = 0
     /// Missing dresses baked in turn (`StarFace.bakeInTurn`), by any jar.
     nonisolated(unsafe) private static var turnBakes = 0
+    /// Times the header jar was drawn while a cover hid it.
+    nonisolated(unsafe) private static var coveredDraws = 0
+    /// The last fold, and whether its first frame drew the pile from its
+    /// still (not star by star).
+    nonisolated(unsafe) private static var foldStart: Date?
+    nonisolated(unsafe) private static var foldFirstStill = false
 
     static func bakedInTurn() {
         turnBakes += 1
@@ -43,8 +49,16 @@ enum StarJarProbe {
         fadeResize = max(fadeResize, abs(radius - first.radius))
     }
 
-    /// The header jar drew `pile`.
-    static func header(_ pile: JarPile) {
+    /// The fold that started at `start` drew a frame, from its still or not.
+    static func foldFrame(_ start: Date, still: Bool) {
+        guard foldStart != start else { return }
+        foldStart = start
+        foldFirstStill = still
+    }
+
+    /// The header jar drew `pile`, under a cover or not.
+    static func header(_ pile: JarPile, covered: Bool) {
+        if covered { coveredDraws += 1 }
         headerStars = pile.stars.count
         headerDressed = pile.stars.filter { star in
             if case .baked = star.dress { return true }
@@ -56,6 +70,8 @@ enum StarJarProbe {
         state["headerStars"] = headerStars
         state["headerDressed"] = headerDressed
         state["turnBakes"] = turnBakes
+        state["coveredDraws"] = coveredDraws
+        state["foldFirstStill"] = foldFirstStill
         state["fadeFrames"] = fadeFrames
         state["fadeTravel"] = (Double(fadeTravel) * 10).rounded() / 10
         state["fadeResize"] = (Double(fadeResize) * 10).rounded() / 10

@@ -12,7 +12,12 @@ extension HomeView {
     var jarPile: JarPile {
         // Read here so that each dress Home bakes redraws the jar with it.
         _ = dressesBaked
-        return JarPile(jarStars.map(\.id))
+        return Self.jarPile(in: viewModel.library)
+    }
+
+    /// This month's stars in `library`, laid out as Home's jar shows them.
+    static func jarPile(in library: MemoryLibrary) -> JarPile {
+        JarPile(StarJar.stars(in: library, during: JarPeriod.month.interval(containing: .now)).map(\.id))
     }
 
     private var jarStars: [JarStar] {
@@ -54,7 +59,8 @@ extension HomeView {
     /// stars (design X). While a Save folds, the fold draws it.
     var headerJar: some View {
         Button(action: onOpenStarJar) {
-            HeaderJar(pile: jarPile)
+            HeaderJar(pile: coveredPile ?? jarPile, covered: covered)
+                .equatable()
                 .frame(width: 30, height: 30)
                 .opacity(foldStart == nil ? 1 : 0)
                 .glassCircle()
@@ -65,6 +71,7 @@ extension HomeView {
         // landings UI tests count.
         .accessibilityLabel(Text("Star jar, \(jarStars.count) stars"))
         .accessibilityIdentifier("home.starJar")
+        .onChange(of: covered, initial: true) { coveredPile = covered ? jarPile : nil }
     }
 
     /// The page folds into its star over Home and drops into the jar
@@ -149,5 +156,42 @@ extension HomeView {
         if StarClock.ms(since: start) < land { landed() }
         foldStart = nil
         onStarLanded()
+    }
+}
+
+/// Home's header jar: the same glass jar, small, with this month's stars.
+/// Drawn again only when its pile looks different, and Home keeps its pile
+/// while a cover hides it (`coveredPile`): a pile of 300 stars took the
+/// main thread about a quarter of a second to draw (simulator), and Home
+/// redrew it on every change of its own -- under the editor, before a
+/// Save's fold could start.
+struct HeaderJar: View, Equatable {
+    let pile: JarPile
+    /// A cover is over Home (UI tests count the drawings under one).
+    var covered = false
+    /// Points per jar unit: about 19 x 26 pt in its 38 pt circle.
+    static let unit: CGFloat = 0.15
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        Canvas { [glass = theme.jarGlass] context, size in
+            let s = Self.unit // swiftlint:disable:this identifier_name
+            var ctx = context
+            ctx.translateBy(x: size.width / 2, y: size.height / 2 + 78 * s)
+            ctx.scaleBy(x: s, y: s)
+            JarArt.back(in: ctx, s: s, glass: glass)
+            #if DEBUG
+            StarJarProbe.header(pile, covered: covered)
+            #endif
+            pile.draw(in: ctx)
+            JarArt.front(in: ctx, s: s, glass: glass)
+            JarArt.cap(in: ctx, s: s)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    static func == (lhs: HeaderJar, rhs: HeaderJar) -> Bool {
+        lhs.pile == rhs.pile
     }
 }

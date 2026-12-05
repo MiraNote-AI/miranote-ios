@@ -113,6 +113,7 @@ final class StickerEditUITests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()
         field.typeText("make it blue")
+        XCTAssertEqual(app.buttons["sticker.ai.run"].label, "Send", "the round Send, not Go")
         app.buttons["sticker.ai.run"].tap()
         let closed = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "exists == false"), object: field)
@@ -122,6 +123,39 @@ final class StickerEditUITests: XCTestCase {
             .matching(identifier: "element.sticker").firstMatch
         XCTAssertTrue(edited.waitForExistence(timeout: 5), "the element is still a sticker")
         XCTAssertTrue(edited.isHittable, "the edited sticker is on screen, no scrolling needed")
+    }
+
+    /// While Mira edits the sticker the round Send is a spinner: VoiceOver
+    /// hears "Working..." as its value, as the old pill said it, and nothing
+    /// once the edit is over (here it fails, so the panel stays to show it).
+    func testSendSaysWorkingWhileMiraEdits() {
+        app.terminate()
+        app.launchArguments = ["-UITEST", "-AI_EDIT_DELAY", "4000", "-AI_EDIT_FAIL", "503:busy"]
+        app.launch()
+        startMemory()
+        placeOneSticker()
+
+        let sticker = app.descendants(matching: .any)
+            .matching(identifier: "element.sticker").firstMatch
+        sticker.press(forDuration: 1.1)
+        let entry = app.buttons["Edit sticker"]
+        XCTAssertTrue(entry.waitForExistence(timeout: 5))
+        entry.tap()
+        let field = app.textFields["sticker.ai.instruction"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("make it blue")
+        let send = app.buttons["sticker.ai.run"]
+        XCTAssertEqual(send.value as? String ?? "", "", "nothing to hear before the edit")
+        send.tap()
+        let working = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Working..."),
+                                                object: send)
+        XCTAssertEqual(XCTWaiter().wait(for: [working], timeout: 3), .completed,
+                       "VoiceOver hears the edit running: '\(send.value ?? "")'")
+        XCTAssertEqual(send.label, "Send")
+        XCTAssertTrue(app.staticTexts["Mira is busy right now. Wait a moment and try again."]
+            .waitForExistence(timeout: 10), "the edit is over")
+        XCTAssertEqual(send.value as? String ?? "", "", "back to normal once the edit is over")
     }
 
     /// A result that lands after Edit sticker closes is dropped (Meng's probe,

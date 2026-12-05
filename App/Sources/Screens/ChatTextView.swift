@@ -13,6 +13,12 @@ struct ChatTextView: UIViewRepresentable {
     @Binding var text: String
     @Binding var isFocused: Bool
     let font: UIFont
+    /// Where the caret is, as a UTF-16 offset: dictated words land there,
+    /// and setting it moves the caret (just after words that landed).
+    var caret: Binding<Int?>?
+    var identifier = "chat.field"
+    var label = String(appCopy: "Message Mira")
+    var keyboardAppearance = UIKeyboardAppearance.default
     let onSend: () -> Void
 
     static let minHeight: CGFloat = 34
@@ -29,8 +35,9 @@ struct ChatTextView: UIViewRepresentable {
         view.returnKeyType = .send
         view.textContainer.lineFragmentPadding = 0
         view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        view.accessibilityLabel = String(appCopy: "Message Mira")
-        view.accessibilityIdentifier = "chat.field"
+        view.keyboardAppearance = keyboardAppearance
+        view.accessibilityLabel = label
+        view.accessibilityIdentifier = identifier
         return view
     }
 
@@ -38,7 +45,16 @@ struct ChatTextView: UIViewRepresentable {
         context.coordinator.parent = self
         // The text-size setting changed the font.
         if view.font != font { apply(font, to: view) }
+        // Not reported back as the user's own caret move: no state changes
+        // inside the view update.
+        context.coordinator.applying = true
         if view.text != text { view.text = text }
+        let selected = view.selectedRange
+        if let caret = caret?.wrappedValue, caret <= (view.text as NSString).length,
+           selected.location + selected.length != caret {
+            view.selectedRange = NSRange(location: caret, length: 0)
+        }
+        context.coordinator.applying = false
         if isFocused != view.isFirstResponder {
             // Not inside the view update: focus changes send their own. By
             // then both may have moved on (the keyboard came back, "+" took
@@ -73,6 +89,8 @@ struct ChatTextView: UIViewRepresentable {
 
     final class Coordinator: NSObject, UITextViewDelegate {
         var parent: ChatTextView
+        /// `updateUIView` is setting the words or the caret.
+        var applying = false
 
         init(_ parent: ChatTextView) {
             self.parent = parent
@@ -92,6 +110,12 @@ struct ChatTextView: UIViewRepresentable {
 
         func textViewDidChange(_ textView: UITextView) {
             parent.text = textView.text
+        }
+
+        func textViewDidChangeSelection(_ textView: UITextView) {
+            guard !applying else { return }
+            let end = textView.selectedRange.location + textView.selectedRange.length
+            if parent.caret?.wrappedValue != end { parent.caret?.wrappedValue = end }
         }
 
         func textViewDidBeginEditing(_ textView: UITextView) {

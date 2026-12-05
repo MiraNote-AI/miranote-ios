@@ -12,7 +12,8 @@ enum EditorMode: String, CaseIterable, Identifiable {
         switch self {
         case .background: return String(appCopy: "Background")
         case .layout: return String(appCopy: "Layout")
-        case .voice: return String(appCopy: "Voice")
+        // A sound kept on the page; the mic glyph is dictation's (Q4A).
+        case .voice: return String(appCopy: "Voice note")
         case .text: return String(appCopy: "Text")
         case .image: return String(appCopy: "Image")
         case .sticker: return String(appCopy: "Sticker")

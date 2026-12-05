@@ -280,12 +280,18 @@ struct JarPile {
     init(_ ids: [Memory.ID]) {
         let geometry = Self.reference, unit = geometry.unit
         let pile = StarPile.layout(ids, in: geometry.interior)
-        stars = zip(ids, pile.spots).map { id, spot in
-            Star(id: id, center: CGPoint(x: spot.center.x / unit - 62, y: spot.center.y / unit - 170),
+        worn = ids.map(StarFace.cached)
+        stars = zip(zip(ids, pile.spots), worn).map { pair, dress in
+            let (id, spot) = pair
+            return Star(id: id, center: CGPoint(x: spot.center.x / unit - 62, y: spot.center.y / unit - 170),
                  radius: pile.starSize * 0.45 / unit, rotation: CGFloat(spot.rotation * .pi / 180),
-                 dress: StarFace.cached(id).map { .baked(Image(uiImage: $0)) } ?? .paint(.paper))
+                 dress: dress.map { .baked(Image(uiImage: $0)) } ?? .paint(.paper))
         }
     }
+
+    /// Each star's dress as baked, nil for plain paper: two piles of the
+    /// same stars in the same dresses look the same.
+    private let worn: [UIImage?]
 
     /// The jar's frame in jar units, its foot at the origin.
     static let frame = CGRect(x: -62, y: -170, width: 124, height: 170)
@@ -306,16 +312,32 @@ struct JarPile {
 
     /// The stars `include` takes, but `skipped`, drawn once into an image
     /// of the jar's `frame` (a point a jar unit): a drawing that shows the
-    /// pile every frame draws this instead of each star.
+    /// pile every frame draws this instead of each star. `ImageRenderer`
+    /// draws its image only once it is read, so it is read here, off the
+    /// main actor: read by the fold's first frame, 300 stars held that
+    /// frame back about 200 ms (simulator).
     @MainActor
-    func still(except skipped: Memory.ID?, where include: @escaping (Star) -> Bool) -> Image? {
+    func still(except skipped: Memory.ID?, where include: @escaping (Star) -> Bool) async -> Image? {
         let renderer = ImageRenderer(content: Canvas { context, _ in
             var jar = context
             jar.translateBy(x: -Self.frame.minX, y: -Self.frame.minY)
             draw(in: jar, except: skipped, where: include)
         }.frame(width: Self.frame.width, height: Self.frame.height))
-        renderer.scale = UITraitCollection.current.displayScale
-        return renderer.cgImage.map { Image(decorative: $0, scale: renderer.scale) }
+        let scale = UITraitCollection.current.displayScale
+        renderer.scale = scale
+        guard let image = renderer.cgImage else { return nil }
+        let drawn = await Task.detached(priority: .userInitiated) { Self.drawn(image) }.value
+        return Image(decorative: drawn ?? image, scale: scale)
+    }
+
+    /// `image`'s pixels as a plain bitmap.
+    nonisolated private static func drawn(_ image: CGImage) -> CGImage? {
+        guard let space = image.colorSpace, let pixels = image.dataProvider?.data,
+              let provider = CGDataProvider(data: pixels) else { return nil }
+        return CGImage(width: image.width, height: image.height, bitsPerComponent: image.bitsPerComponent,
+                       bitsPerPixel: image.bitsPerPixel, bytesPerRow: image.bytesPerRow, space: space,
+                       bitmapInfo: image.bitmapInfo, provider: provider, decode: nil,
+                       shouldInterpolate: image.shouldInterpolate, intent: image.renderingIntent)
     }
 }
 
@@ -358,29 +380,9 @@ struct JarFrontGlass: View {
     }
 }
 
-/// Home's header jar: the same glass jar, small, with this month's stars.
-struct HeaderJar: View {
-    let pile: JarPile
-    /// Points per jar unit: about 19 x 26 pt in its 38 pt circle.
-    static let unit: CGFloat = 0.15
-    @Environment(\.theme) private var theme
-
-    var body: some View {
-        Canvas { [glass = theme.jarGlass] context, size in
-            let s = Self.unit
-            var ctx = context
-            ctx.translateBy(x: size.width / 2, y: size.height / 2 + 78 * s)
-            ctx.scaleBy(x: s, y: s)
-            JarArt.back(in: ctx, s: s, glass: glass)
-            #if DEBUG
-            StarJarProbe.header(pile)
-            #endif
-            pile.draw(in: ctx)
-            JarArt.front(in: ctx, s: s, glass: glass)
-            JarArt.cap(in: ctx, s: s)
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+extension JarPile: Equatable {
+    static func == (lhs: JarPile, rhs: JarPile) -> Bool {
+        lhs.stars.map(\.id) == rhs.stars.map(\.id) && lhs.worn.elementsEqual(rhs.worn, by: ===)
     }
 }
 // swiftlint:enable identifier_name

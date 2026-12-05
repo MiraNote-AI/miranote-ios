@@ -1,16 +1,16 @@
 import XCTest
 
-/// #205 PR 3, the chat box while writing: its trailing button is the mic
-/// while it is empty and Go once there are words (F7A); the caret moves
-/// there and back without ending the writing; Go has Mira rewrite the
+/// #205 PR 3, the chat box while writing: the shared Mira composer -- the
+/// mic, and the round Send beside it once there are words (Q2A); the caret
+/// moves there and back without ending the writing; Send has Mira rewrite the
 /// block, previewed in place on the Polish row with no chip selected (F6B,
 /// H3A). Under -UITEST the rewrite is the mock's `/rewrite` answer,
 /// "(rewritten -- mock)", distinct from every Polish chip's.
 final class TextChatBoxUITests: TextToolUITestCase {
     private var field: XCUIElement { any("canvas.textEditor") }
     private var ask: XCUIElement { app.descendants(matching: .any)["writing.ask"] }
-    private var go: XCUIElement { app.buttons["writing.go"] }
-    private var mic: XCUIElement { any("style.mic") }
+    private var go: XCUIElement { app.buttons["writing.send"] }
+    private var mic: XCUIElement { app.buttons["style.mic"] }
 
     /// TestFlight 1.0(14): "tapping the chat box flies to Mira chat". While
     /// writing, the tap puts the caret in the chat box in place (T1, F6B) --
@@ -45,7 +45,7 @@ final class TextChatBoxUITests: TextToolUITestCase {
         XCTAssertEqual(ask.value as? String, "warm", "\(page): the words go to the chat box", file: file, line: line)
     }
 
-    /// #236: a paste never sends -- only Go and the keyboard's Go key do. A
+    /// #236: a paste never sends -- only Send and the keyboard's Return key do. A
     /// pasted two-line ask waits in the box on one line, its line break a
     /// space as in the Mira chat's own field, to be edited and sent.
     func testAPastedTwoLineAskWaitsToBeEdited() {
@@ -65,7 +65,7 @@ final class TextChatBoxUITests: TextToolUITestCase {
         XCTAssertTrue(waitForField("==", "(rewritten -- mock) we walked"), "Go sends them: \(fieldValue())")
     }
 
-    func testTheMicGivesWayToGoOnceThereAreWords() {
+    func testSendJoinsTheMicOnceThereAreWords() {
         app.buttons["mode.text"].tap()
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.typeText("we walked")
@@ -74,12 +74,13 @@ final class TextChatBoxUITests: TextToolUITestCase {
 
         ask.tap()
         ask.typeText("warm")
-        XCTAssertTrue(go.waitForExistence(timeout: 3), "words: Go")
-        XCTAssertFalse(mic.exists, "Go takes the mic's place")
+        XCTAssertTrue(go.waitForExistence(timeout: 3), "words: Send")
+        XCTAssertEqual(go.label, "Send")
+        XCTAssertTrue(mic.exists, "the mic stays beside Send")
 
         ask.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4))
-        XCTAssertTrue(mic.waitForExistence(timeout: 3), "empty again: the mic is back")
-        XCTAssertFalse(go.exists)
+        XCTAssertTrue(go.waitForNonExistence(timeout: 3), "empty again: Send goes")
+        XCTAssertTrue(mic.exists)
     }
 
     /// The caret moving from the block to the chat box is still the same
@@ -164,7 +165,7 @@ final class TextChatBoxUITests: TextToolUITestCase {
         XCTAssertTrue(app.buttons["style.ai.clean"].isSelected)
     }
 
-    /// The keyboard's Go key sends as the Go pill does, and the writing
+    /// The keyboard's Return key sends as Send does, and the writing
     /// goes on with the caret back in the block.
     func testTheKeyboardsGoKeySendsAndKeepsTheWriting() {
         app.buttons["mode.text"].tap()
@@ -184,7 +185,7 @@ final class TextChatBoxUITests: TextToolUITestCase {
                       "the caret is in the block: \(fieldValue())")
     }
 
-    /// The Go key with an autocorrection pending on the last word sends,
+    /// The Return key with an autocorrection pending on the last word sends,
     /// the correction taken (#236). Typed on the keyboard's own keys, as a
     /// person types: XCUITest's typeText is never autocorrected. Skipped on
     /// a keyboard that does not correct the word at all (one that learned
@@ -207,31 +208,13 @@ final class TextChatBoxUITests: TextToolUITestCase {
         tapKeys("becuase")
         sleep(1)
         XCTAssertEqual(ask.value as? String, "make it warmer because becuase", "the correction waits for the key")
-        app.keyboards.buttons.matching(NSPredicate(format: "label ==[c] 'go'")).firstMatch.tap()
-        XCTAssertTrue(waitForField("==", "(rewritten -- mock) we walked"), "the Go key sent it: \(fieldValue())")
+        app.keyboards.buttons.matching(NSPredicate(format: "label ==[c] 'send'")).firstMatch.tap()
+        XCTAssertTrue(waitForField("==", "(rewritten -- mock) we walked"), "the Send key sent it: \(fieldValue())")
         XCTAssertEqual(ask.value as? String ?? "", ask.placeholderValue ?? "",
                        "the words left the box, none waiting: \(ask.value as? String ?? "")")
     }
 
-    /// The mic tapped while the caret is in the empty box: the waveform
-    /// takes the box's place and the caret goes back to the block, which
-    /// the words land in. The writing goes on.
-    func testTheMicFromTheChatBoxKeepsTheWriting() {
-        app.buttons["mode.text"].tap()
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.typeText("we walked")
-        let writing = canvasState()["writing"] as? String ?? ""
-        ask.tap()
-        mic.tap()
-        let live = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Listening..."), object: mic)
-        XCTAssertEqual(XCTWaiter().wait(for: [live], timeout: 5), .completed, "the mic is live")
-        XCTAssertEqual(canvasState()["writing"] as? String, writing, "still writing the same block")
-        mic.tap()
-        XCTAssertTrue(waitForField("BEGINSWITH", "we walked "), "the take landed in the block: \(fieldValue())")
-        XCTAssertEqual(canvasState()["writing"] as? String, writing)
-    }
-
-    /// Go with no words in the block has nothing to rewrite.
+    /// Send with no words in the block has nothing to rewrite.
     func testGoWaitsForWordsInTheBlock() {
         app.buttons["mode.text"].tap()
         XCTAssertTrue(field.waitForExistence(timeout: 5))
@@ -243,7 +226,7 @@ final class TextChatBoxUITests: TextToolUITestCase {
 
     /// "Edit text" on another block while writing opens it straight from
     /// this one. The chat box's words were this block's and stay behind,
-    /// and Go then rewrites the new block (it used to do nothing once a Go
+    /// and Send then rewrites the new block (it used to do nothing once a Send
     /// had opened the Polish row on the first).
     func testGoRewritesABlockOpenedStraightFromAnother() {
         write("first block")
@@ -284,7 +267,7 @@ final class TextChatBoxUITests: TextToolUITestCase {
         XCTAssertTrue(waitForField("==", rewritten), "3000 goes: \(fieldValue().prefix(40))")
 
         // The caret is back in the block: typing makes these words the
-        // ones Go sends, 3021 code points.
+        // words Send sends, 3021 code points.
         app.typeText("!")
         XCTAssertTrue(waitForField("==", rewritten + "!"))
         ask.tap()

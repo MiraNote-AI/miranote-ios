@@ -83,8 +83,13 @@ extension CanvasScene {
                 selected: rewrite.map(\.session.selected) ?? .original,
                 pending: rewrite?.session.pending,
                 scoped: rewrite?.scope != nil,
+                // Not while either mic's take is out, as Send: a chip would
+                // rewrite the block without the block's words, which would
+                // then land on the rewrite (#283).
                 enabled: rewriteAsk == nil
-                    && !(block?.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true),
+                    && !(block?.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+                    && writingDictation(into: .block) == .idle
+                    && writingDictation(into: .ask) == .idle,
                 onSelect: pickRewrite
             )
         case .background:

@@ -46,10 +46,19 @@ enum StarFace {
         directory.appendingPathComponent("\(id.uuidString).png")
     }
 
+    /// Pages with no dress on disk, not looked for there again until one
+    /// is kept: every redraw of a jar of 300 undressed stars read the disk
+    /// 300 times.
+    private static var undressed = Set<Memory.ID>()
+
     /// The page's dress as last baked, nil if it never was.
     static func cached(_ id: Memory.ID) -> UIImage? {
         if let dress = dresses.object(forKey: id as NSUUID) { return dress }
-        guard let dress = UIImage(contentsOfFile: file(id).path) else { return nil }
+        guard !undressed.contains(id) else { return nil }
+        guard let dress = UIImage(contentsOfFile: file(id).path) else {
+            undressed.insert(id)
+            return nil
+        }
         dresses.setObject(dress, forKey: id as NSUUID)
         return dress
     }
@@ -212,6 +221,7 @@ enum StarFace {
         renderer.scale = 2
         guard let dress = renderer.uiImage else { return nil }
         dresses.setObject(dress, forKey: id as NSUUID)
+        undressed.remove(id)
         faces.removeObject(forKey: id as NSUUID)
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try? dress.pngData()?.write(to: file(id), options: .atomic)
