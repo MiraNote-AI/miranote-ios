@@ -291,7 +291,24 @@ struct ChatPhotoFilesProbe: View {
                     .opacity(0.01)
                     .frame(width: 1, height: 1)
                     .accessibilityIdentifier("debug.chatPhotoFiles")
+                    .background {
+                        Text("\(Self.leftBehind)")
+                            .font(.system(size: 1))
+                            .opacity(0.01)
+                            .accessibilityIdentifier("debug.chatPhotosLeftBehind")
+                    }
             }
+        }
+    }
+
+    /// Sent chat photos in other launches' folders (#293).
+    private static var leftBehind: Int {
+        let manager = FileManager.default, tmp = manager.temporaryDirectory
+        let own = MiraChatView.photoDirectory.lastPathComponent
+        let folders = ((try? manager.contentsOfDirectory(atPath: tmp.path)) ?? [])
+            .filter { MiraChatView.isPhotoFolder($0) && $0 != own }
+        return folders.reduce(0) { count, folder in
+            count + ((try? manager.contentsOfDirectory(atPath: tmp.appendingPathComponent(folder).path))?.count ?? 0)
         }
     }
 }

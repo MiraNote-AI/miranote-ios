@@ -314,7 +314,7 @@ extension MiraChatView {
     /// Where sent chat photos live; UI tests get the process's own folder,
     /// so a test can count it.
     static let photoDirectory: URL = {
-        var name = "ChatPhotos"
+        var name = photoFolder
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-UITEST") {
             name += "-uitest-\(ProcessInfo.processInfo.processIdentifier)"
@@ -322,6 +322,23 @@ extension MiraChatView {
         #endif
         return FileManager.default.temporaryDirectory.appendingPathComponent(name, isDirectory: true)
     }()
+
+    private static let photoFolder = "ChatPhotos"
+
+    /// A folder of sent chat photos, this launch's or another's.
+    static func isPhotoFolder(_ name: String) -> Bool {
+        name == photoFolder || name.hasPrefix(photoFolder + "-")
+    }
+
+    /// At launch: the photos a chat sent before the app was killed (#293).
+    /// The visit lives in memory only, so no chat is back to show them, and
+    /// no page holds them (a chat's draft carries its words, not its photos).
+    static func forgetPhotosLeftBehind(in folder: URL = FileManager.default.temporaryDirectory) {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+        for name in names where isPhotoFolder(name) {
+            try? FileManager.default.removeItem(at: folder.appendingPathComponent(name, isDirectory: true))
+        }
+    }
 }
 
 extension MiraChatView {

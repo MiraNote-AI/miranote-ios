@@ -1,7 +1,8 @@
 import XCTest
 
 /// The Mira chat's visit when its covers swap on a slow device, when
-/// something else opens in between, or when there is no chat (#293).
+/// something else opens in between, or when there is no chat (#293); and
+/// its photos after the app was killed.
 final class MiraChatVisitGuardUITests: XCTestCase {
     private var app: XCUIApplication!
 
@@ -87,5 +88,30 @@ final class MiraChatVisitGuardUITests: XCTestCase {
         back.tap()
         assertHomeUsable("Back went to Home")
         XCTAssertFalse(back.exists)
+    }
+
+    // Photos a chat sent before the app was killed go at the next launch:
+    // no chat comes back to them.
+    func testChatPhotosLeftByAKilledLaunchGoAtTheNext() {
+        launch("-CAMERA_COVER")
+        app.askFromHome("noodle shop")
+        XCTAssertTrue(app.buttons["chat.hit.Lunch by the river"].waitForExistence(timeout: 8))
+        app.buttons["chat.plus"].tap()
+        app.buttons["chat.tray.camera"].tap()
+        XCTAssertTrue(app.buttons["camera.stub.use"].waitForExistence(timeout: 5))
+        app.buttons["camera.stub.use"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["chat.staged.0"].waitForExistence(timeout: 5))
+        app.buttons["chat.send"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["chat.message.photo"].waitForExistence(timeout: 5))
+        let files = app.staticTexts["debug.chatPhotoFiles"].firstMatch
+        expectation(for: NSPredicate(format: "label == '1'"), evaluatedWith: files)
+        waitForExpectations(timeout: 3)
+
+        // Killed in the middle of the chat, then opened again.
+        app.terminate()
+        launch()
+        let leftBehind = app.staticTexts["debug.chatPhotosLeftBehind"].firstMatch
+        XCTAssertTrue(leftBehind.waitForExistence(timeout: 8))
+        XCTAssertEqual(leftBehind.label, "0", "the killed launch's photos are gone")
     }
 }

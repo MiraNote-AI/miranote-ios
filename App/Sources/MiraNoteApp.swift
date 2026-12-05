@@ -15,6 +15,9 @@ struct MiraNoteApp: App {
         PaywallPresenter.install(.shared, consent: .shared)
         // The detail sentence's Chinese serif is fetched once the install
         // gates say the trigger can show (TriggerController.resolveGates).
+        // Photos a chat sent before the app was killed: no chat comes back
+        // to them (#293). Before any chat of this launch sends one.
+        MiraChatView.forgetPhotosLeftBehind()
     }
 
     var body: some Scene {
