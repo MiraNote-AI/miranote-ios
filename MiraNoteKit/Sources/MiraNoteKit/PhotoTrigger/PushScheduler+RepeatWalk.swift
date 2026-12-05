@@ -92,8 +92,10 @@ extension PushScheduler {
         repeatInFlight = true
         defer { repeatInFlight = false }
         let tuning = deps.tuning.load()
-        // A push still to come before the first night (tonight's, inside the lead time) counts too.
-        let rotation = RepeatRotation(ledger: deps.ledger.load(), n: tuning.rotationN, pendingBefore: slots.first)
+        // A push still to come before the first night's day (tonight's, inside the lead time) counts
+        // too; one on that day, even before its slot (a zone change), is the walk's to count.
+        let firstDay = slots.first.map { context.calendar.startOfDay(for: $0) }
+        let rotation = RepeatRotation(ledger: deps.ledger.load(), n: tuning.rotationN, pendingBefore: firstDay)
         var walk = RepeatWalk(result: kept, rotation: rotation, stopped: repeatHeldBack())
         var loaded: ThemePushContext?
         for index in slots.indices {

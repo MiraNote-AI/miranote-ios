@@ -8,17 +8,19 @@ public enum NightMode: Equatable, Sendable { case life, repeatTheme, empty }
 /// filled stays owed. Built once per scheduling run from the ledger, then
 /// walked night by night with `record(_:)`.
 public struct RepeatRotation: Equatable, Sendable {
-    /// Life pushes since the last repeat push, in delivery order.
+    /// Life pushes since the last repeat push: delivered ones in delivery
+    /// order, then pending ones before `pendingBefore` in scheduled order.
     public private(set) var lifeSinceRepeat: Int
     // swiftlint:disable:next identifier_name
     public let n: Int
 
-    /// `pendingBefore`: the run's first planned night. Pushes still
+    /// `pendingBefore`: the start of the first planned night's day (the
+    /// walk counts every push on a planned night's day itself). Pushes still
     /// scheduled (`LedgerEntry.isActive`) for a time before it, such as
     /// tonight's push inside `PushSlots.leadTime` or one whose time passed
     /// before a run settled it, count as delivered, after the delivered
     /// rows, in scheduled order. Nil counts delivered rows only.
-    public init(ledger: [LedgerEntry], n count: Int, pendingBefore firstNight: Date? = nil) {
+    public init(ledger: [LedgerEntry], n count: Int, pendingBefore cutoff: Date? = nil) {
         self.n = max(1, count)
         let delivered = ledger
             .filter {
@@ -31,8 +33,8 @@ public struct RepeatRotation: Equatable, Sendable {
                 if $0.scheduledFor != $1.scheduledFor { return $0.scheduledFor < $1.scheduledFor }
                 return $0.pushId < $1.pushId
             }
-        let pending = firstNight.map { night in
-            ledger.filter { $0.isActive && $0.scheduledFor < night }
+        let pending = cutoff.map { cutoff in
+            ledger.filter { $0.isActive && $0.scheduledFor < cutoff }
                 .sorted { ($0.scheduledFor, $0.pushId) < ($1.scheduledFor, $1.pushId) }
         } ?? []
         let counted = delivered + pending
