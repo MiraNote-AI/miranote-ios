@@ -92,8 +92,9 @@ extension PushScheduler {
         repeatInFlight = true
         defer { repeatInFlight = false }
         let tuning = deps.tuning.load()
-        var walk = RepeatWalk(result: kept, rotation: RepeatRotation(ledger: deps.ledger.load(), n: tuning.rotationN),
-                              stopped: repeatHeldBack())
+        // A push still to come before the first night (tonight's, inside the lead time) counts too.
+        let rotation = RepeatRotation(ledger: deps.ledger.load(), n: tuning.rotationN, pendingBefore: slots.first)
+        var walk = RepeatWalk(result: kept, rotation: rotation, stopped: repeatHeldBack())
         var loaded: ThemePushContext?
         for index in slots.indices {
             guard stillRunning(context.generation) else { break }

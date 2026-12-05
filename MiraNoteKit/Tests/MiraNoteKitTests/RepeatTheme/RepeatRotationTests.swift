@@ -66,6 +66,44 @@ final class RepeatRotationTests: XCTestCase {
         XCTAssertEqual(rotation.lifeSinceRepeat, 2)
     }
 
+    /// A scheduled, not yet delivered row on `day`.
+    private func pending(_ id: String, day: Int, repeatTheme: Bool = false) -> LedgerEntry {
+        var entry = row(id, day: day, repeatTheme: repeatTheme)
+        entry.deliveredAt = nil
+        return entry
+    }
+
+    func testPendingBeforeTheFirstNightCountsAfterTheDelivered() {
+        // Tonight's push, inside the lead time, is not one of the planned nights.
+        let tonightRepeat = RepeatRotation(ledger: life(3) + [pending("R", day: 3, repeatTheme: true)], n: 3,
+                                           pendingBefore: at(4))
+        XCTAssertEqual(tonightRepeat.lifeSinceRepeat, 0, "tonight's repeat push restarts the count")
+        let tonightLife = RepeatRotation(ledger: life(2) + [pending("L", day: 2)], n: 3, pendingBefore: at(4))
+        XCTAssertEqual(tonightLife.lifeSinceRepeat, 3, "tonight's life push adds one")
+        XCTAssertTrue(tonightLife.isRepeatTurn)
+        // Pending rows come after every delivered one, in scheduled order.
+        let ledger = [pending("L2", day: 3), pending("R", day: 2, repeatTheme: true),
+                      row("R0", day: 9, repeatTheme: true)]
+        XCTAssertEqual(RepeatRotation(ledger: ledger, n: 3, pendingBefore: at(4)).lifeSinceRepeat, 1)
+    }
+
+    func testPendingAtOrAfterTheFirstNightIsLeftToTheWalk() {
+        let ledger = life(2) + [pending("L", day: 4), pending("R", day: 5, repeatTheme: true)]
+        XCTAssertEqual(RepeatRotation(ledger: ledger, n: 3, pendingBefore: at(4)).lifeSinceRepeat, 2)
+        XCTAssertEqual(RepeatRotation(ledger: ledger, n: 3).lifeSinceRepeat, 2, "no first night: delivered only")
+    }
+
+    func testPendingBeforeSkipsInactiveRowsAndCountsADeliveredRowOnce() {
+        var debug = pending("D", day: 3, repeatTheme: true); debug.isDebug = true
+        var removed = pending("X", day: 3, repeatTheme: true)
+        removed.removedAt = at(3)
+        removed.removedReason = .replaced
+        var dropped = pending("N", day: 3, repeatTheme: true); dropped.notDeliveredReason = "notificationsOff"
+        let delivered = row("L", day: 3)
+        let ledger = life(1) + [debug, removed, dropped, delivered]
+        XCTAssertEqual(RepeatRotation(ledger: ledger, n: 3, pendingBefore: at(4)).lifeSinceRepeat, 2)
+    }
+
     func testNFromTuning() {
         var rotation = RepeatRotation(ledger: life(1), n: 1)
         XCTAssertTrue(rotation.isRepeatTurn)

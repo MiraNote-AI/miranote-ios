@@ -13,9 +13,13 @@ public struct RepeatRotation: Equatable, Sendable {
     // swiftlint:disable:next identifier_name
     public let n: Int
 
-    // swiftlint:disable:next identifier_name
-    public init(ledger: [LedgerEntry], n: Int) {
-        self.n = max(1, n)
+    /// `pendingBefore`: the run's first planned night. Pushes still
+    /// scheduled (`LedgerEntry.isActive`) for a time before it, such as
+    /// tonight's push inside `PushSlots.leadTime` or one whose time passed
+    /// before a run settled it, count as delivered, after the delivered
+    /// rows, in scheduled order. Nil counts delivered rows only.
+    public init(ledger: [LedgerEntry], n count: Int, pendingBefore firstNight: Date? = nil) {
+        self.n = max(1, count)
         let delivered = ledger
             .filter {
                 $0.deliveredAt != nil && !$0.isDebug && $0.removedAt == nil && $0.removedReason == nil
@@ -27,8 +31,13 @@ public struct RepeatRotation: Equatable, Sendable {
                 if $0.scheduledFor != $1.scheduledFor { return $0.scheduledFor < $1.scheduledFor }
                 return $0.pushId < $1.pushId
             }
-        let lastRepeat = delivered.lastIndex { $0.isRepeat }
-        lifeSinceRepeat = delivered.suffix(from: lastRepeat.map { $0 + 1 } ?? 0).count
+        let pending = firstNight.map { night in
+            ledger.filter { $0.isActive && $0.scheduledFor < night }
+                .sorted { ($0.scheduledFor, $0.pushId) < ($1.scheduledFor, $1.pushId) }
+        } ?? []
+        let counted = delivered + pending
+        let lastRepeat = counted.lastIndex { $0.isRepeat }
+        lifeSinceRepeat = counted.suffix(from: lastRepeat.map { $0 + 1 } ?? 0).count
     }
 
     public var isRepeatTurn: Bool { lifeSinceRepeat >= n }

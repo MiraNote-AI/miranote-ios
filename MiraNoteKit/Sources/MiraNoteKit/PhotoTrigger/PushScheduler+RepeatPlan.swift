@@ -9,7 +9,9 @@ extension PushScheduler {
     func repeatPlan(days: [SchedulerSnapshot.Day], active: [LedgerEntry]) -> RepeatPlanSnapshot? {
         guard let engine = deps.themeEngine else { return nil }
         let tuning = deps.tuning.load()
-        let rotation = RepeatRotation(ledger: deps.ledger.load(), n: tuning.rotationN)
+        // Counted up to the first night shown (tonight's push inside the lead time is one).
+        let rotation = RepeatRotation(ledger: deps.ledger.load(), n: tuning.rotationN,
+                                      pendingBefore: days.first?.slot)
         let fills = !repeatHeldBack()
         var walk = rotation
         var next: String?
