@@ -1,7 +1,7 @@
 import XCTest
 
-/// Handoff screen 02 with the owner's WeChat-style composer: voice toggle on
-/// the left, "+" on the right that stays, and the Send pill beside it once
+/// Handoff screen 02 with the shared Mira composer (team lead, 2026-12-02):
+/// "+" on the left, the field, the mic, and the round Send beside it once
 /// there is something to send. Return sends. Leaves by the Home pill.
 final class MiraChatStyleUITests: XCTestCase {
     private var app: XCUIApplication!
@@ -54,60 +54,92 @@ final class MiraChatStyleUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Start a memory"].waitForExistence(timeout: 5))
     }
 
-    /// A hold the system takes away mid-hold (the first-use mic alert, a
-    /// call: here `-HOLD_INTERRUPT_AFTER`) never gets its release: the mic
-    /// stops anyway, nothing is kept, and the next hold talks again.
-    func testAnInterruptedHoldLeavesNoMicOn() {
+    /// The app leaving mid-take stops the mic: nothing is kept, and the
+    /// mic talks again on return.
+    func testLeavingTheAppMidTakeLeavesNoMicOn() {
+        openChat()
+        app.buttons["chat.mic"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["chat.voice.recording"].waitForExistence(timeout: 5))
+        XCUIDevice.shared.press(.home)
+        sleep(1)
+        app.activate()
+        XCTAssertTrue(app.buttons["chat.mic"].waitForExistence(timeout: 5), "the mic stayed live behind the app")
+        sleep(1)
+        XCTAssertFalse(app.descendants(matching: .any)["chat.voice.recording"].exists)
+        XCTAssertFalse((field.value as? String ?? "").contains("Transcribed"), "nothing of the take is kept")
+    }
+
+    // Voice-to-text (Q1A): tap the mic, then the check. "Writing it down..."
+    // holds Send and the mic; the words land after the typed ones for
+    // editing; nothing is sent. The mic stays beside Send (Q2A), so a
+    // second take adds to the first.
+    func testTapToDictateFillsTheFieldAndWaitsForSend() {
         app.terminate()
-        app.launchArguments = ["-UITEST", "-HOLD_INTERRUPT_AFTER", "800"]
+        app.launchArguments = ["-UITEST", "-TRANSCRIBE_DELAY", "1500"]
         app.launch()
         openChat()
-        app.buttons["chat.voice.toggle"].tap()
-        let hold = app.descendants(matching: .any)["chat.voice.hold"]
-        XCTAssertTrue(hold.waitForExistence(timeout: 5))
-        hold.press(forDuration: 2.5)
-        sleep(1)
-        XCTAssertFalse(app.descendants(matching: .any)["chat.voice.recording"].exists,
-                       "the mic stayed live with no finger down")
-        XCTAssertTrue(app.staticTexts["Hold to talk"].exists)
-        let kept = app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Transcribed'")).firstMatch
-        XCTAssertFalse(kept.exists, "nothing of the interrupted take is kept")
-    }
+        XCTAssertFalse(app.buttons["chat.send"].exists, "no words, no Send")
+        XCTAssertEqual(app.buttons["chat.mic"].label, "Dictate")
+        field.tap()
+        field.typeText("Lunch")
+        XCTAssertTrue(app.buttons["chat.send"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["chat.mic"].exists, "the mic stays beside Send")
 
-    // Voice-to-text: the transcript fills the field for editing; nothing
-    // is sent on release.
-    func testHoldToTalkFillsTheField() {
-        openChat()
-        app.buttons["chat.voice.toggle"].tap()
-        let hold = app.descendants(matching: .any)["chat.voice.hold"]
-        XCTAssertTrue(hold.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Hold to talk"].exists)
-        attach("chat-voice-mode")
+        app.buttons["chat.mic"].tap()
+        let listening = app.descendants(matching: .any)["chat.voice.recording"]
+        XCTAssertTrue(listening.waitForExistence(timeout: 5))
+        XCTAssertEqual(listening.label, "Listening, double-tap to finish")
+        XCTAssertEqual(app.buttons["chat.voice.cancel"].label, "Cancel dictation")
+        XCTAssertFalse(app.buttons["chat.plus"].exists, "x takes the + place while listening")
+        attach("chat-voice-listening")
+        app.buttons["chat.voice.finish"].tap()
 
-        hold.press(forDuration: 1.5)
+        XCTAssertTrue(app.descendants(matching: .any)["chat.voice.writingDown"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["chat.send"].isEnabled, "Send waits for the words")
+        XCTAssertFalse(app.buttons["chat.mic"].isEnabled)
+        attach("chat-voice-writing-down")
 
-        XCTAssertTrue(field.waitForExistence(timeout: 5), "back in text mode after release")
-        let filled = NSPredicate(format: "value CONTAINS %@", "Transcribed voice note (mock)")
-        expectation(for: filled, evaluatedWith: field)
-        waitForExpectations(timeout: 5)
-        XCTAssertTrue(app.buttons["chat.send"].exists, "the words wait for Send")
+        let landed = NSPredicate(format: "value == %@", "Lunch Transcribed voice note (mock)")
+        expectation(for: landed, evaluatedWith: field)
+        waitForExpectations(timeout: 6)
+        XCTAssertTrue(app.buttons["chat.send"].isEnabled)
         XCTAssertFalse(app.staticTexts["Transcribed voice note (mock)"].exists, "not sent as a bubble")
         attach("chat-voice-filled")
+
+        app.buttons["chat.mic"].tap()
+        XCTAssertTrue(listening.waitForExistence(timeout: 5))
+        // The keyboard the first take brought up is still going down: a tap
+        // on the moving composer misses.
+        let finish = app.buttons["chat.voice.finish"]
+        waitUntilStill(finish)
+        finish.tap()
+        let twice = NSPredicate(
+            format: "value == %@", "Lunch Transcribed voice note (mock) Transcribed voice note (mock)"
+        )
+        let both = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: twice, object: field)], timeout: 6)
+        XCTAssertEqual(both, .completed,
+                       "the second take lands after the first: \(field.value ?? ""), listening: \(listening.exists)")
     }
 
-    func testSlidingUpCancelsTheClip() {
+    /// Until `element` stops moving (the keyboard carries the composer).
+    private func waitUntilStill(_ element: XCUIElement) {
+        var last = element.frame
+        for _ in 0..<10 {
+            Thread.sleep(forTimeInterval: 0.3)
+            let now = element.frame
+            if now == last { return }
+            last = now
+        }
+    }
+
+    func testCancelKeepsNothing() {
         openChat()
-        app.buttons["chat.voice.toggle"].tap()
-        let hold = app.descendants(matching: .any)["chat.voice.hold"]
-        XCTAssertTrue(hold.waitForExistence(timeout: 5))
-
-        let start = hold.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        let away = start.withOffset(CGVector(dx: 0, dy: -140))
-        start.press(forDuration: 0.8, thenDragTo: away)
-
-        app.buttons["chat.voice.toggle"].tap()
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Ask Mira anything..."].exists, "a cancelled clip leaves the field empty")
+        app.buttons["chat.mic"].tap()
+        XCTAssertTrue(app.buttons["chat.voice.cancel"].waitForExistence(timeout: 5))
+        app.buttons["chat.voice.cancel"].tap()
+        XCTAssertTrue(app.buttons["chat.mic"].waitForExistence(timeout: 5))
+        sleep(1)
+        XCTAssertTrue(app.staticTexts["Ask Mira anything..."].exists, "a cancelled take leaves the field empty")
         XCTAssertTrue(app.buttons["chat.plus"].exists)
     }
 

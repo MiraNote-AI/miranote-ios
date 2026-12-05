@@ -44,8 +44,9 @@ public struct StagedPhoto: Identifiable, Equatable, Sendable {
 /// message, and appends the assistant's reply. Seeded once with the text the
 /// user typed on Home.
 ///
-/// The composer can also dictate into the draft (hold to talk: the transcript
-/// fills the field for editing, it is never sent on release) and stage photos.
+/// The composer can also dictate into the draft (tap the mic, then finish:
+/// the transcript lands at the caret for editing, it is never sent) and
+/// stage photos.
 /// The chat backend is text-only, so a staged photo is described by the image
 /// service and the description rides with the message as "(photo) ..." --
 /// the same convention `ChatNote(page:)` uses for photos on a page.
@@ -123,7 +124,9 @@ public final class ChatViewModel {
 
     public var canSend: Bool {
         let hasWords = !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        return (hasWords || !staged.isEmpty) && !isResponding && loadingImages == 0
+        // A take being written down holds Send: the message would go
+        // without the spoken words.
+        return (hasWords || !staged.isEmpty) && !isResponding && loadingImages == 0 && voice == .idle
     }
 
     public var canStageMoreImages: Bool { staged.count + loadingImages < Self.maxStagedImages }
@@ -259,21 +262,17 @@ public final class ChatViewModel {
 
     // MARK: - Voice
 
-    /// Adds dictated words to the draft for the user to edit before
-    /// sending. Returns false when there were no words.
+    /// Adds dictated words to the draft at `caret` (a UTF-16 offset; nil:
+    /// after the last word) for the user to edit before sending. Returns
+    /// the caret just after them, or nil when there were no words.
     @discardableResult
-    public func insertTranscript(_ transcript: String) -> Bool {
-        let words = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !words.isEmpty else { return false }
-        if draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            draft = words
-        } else {
-            draft += (draft.hasSuffix(" ") || draft.hasSuffix("\n") ? "" : " ") + words
-        }
-        return true
+    public func insertTranscript(_ transcript: String, at caret: Int? = nil) -> Int? {
+        guard let landed = DictatedWords.insert(transcript, into: draft, at: caret) else { return nil }
+        draft = landed.text
+        return landed.caret
     }
 
-    /// Press: the mic opens.
+    /// The mic opens.
     public func startVoice() {
         guard voice == .idle else { return }
         hint = nil
@@ -291,7 +290,7 @@ public final class ChatViewModel {
                     text: (error as? LocalizedError)?.errorDescription ?? error.localizedDescription,
                     opensSettings: (error as? RecordingError) == .microphonePermissionDenied
                 )
-                // Only this take ends here: one slid away and pressed again
+                // Only this take ends here: one cancelled and started again
                 // meanwhile is a newer take, recording on its own mic.
                 if case .recording = voice, self.recorder.map({ $0 as AnyObject }) === (recorder as AnyObject) {
                     voice = .idle
@@ -302,30 +301,37 @@ public final class ChatViewModel {
         }
     }
 
-    /// Release: transcribe and add the words to the draft.
-    public func finishVoice() async {
-        guard case .recording = voice, let recorder else { return }
+    /// Finish: transcribe and put the words in the draft at `caret`.
+    /// Returns the caret just after them, or nil when none landed.
+    @discardableResult
+    public func finishVoice(at caret: Int? = nil) async -> Int? {
+        guard case .recording = voice, let recorder else { return nil }
         self.recorder = nil
         voice = .transcribing
         defer { voice = .idle }
         let started = await recorderStart?.value ?? false
         recorderStart = nil
         // A failed start already said why.
-        guard started else { return }
+        guard started else { return nil }
         guard let audio = try? await recorder.stop(), !audio.isEmpty else {
             hint = .noWords
-            return
+            return nil
         }
         guard let transcript = try? await transcription.transcribe(
             audio: audio, filename: "chat-dictation.m4a"
         ) else {
             hint = .transcriberUnreachable
-            return
+            return nil
         }
-        if !insertTranscript(transcript) { hint = .noWords }
+        guard let landed = insertTranscript(transcript, at: caret) else {
+            hint = .noWords
+            return nil
+        }
+        return landed
     }
 
-    /// Slid away before releasing: stop the mic quietly, keep nothing.
+    /// Cancel (x), or the chat closed or the app left: stop the mic
+    /// quietly, keep nothing.
     public func cancelVoice() {
         guard case .recording = voice, let recorder else { return }
         self.recorder = nil
