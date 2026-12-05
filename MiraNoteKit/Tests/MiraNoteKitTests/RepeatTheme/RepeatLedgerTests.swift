@@ -55,6 +55,48 @@ final class RepeatLedgerTests: XCTestCase {
         XCTAssertEqual(back.roundTwoTries, ["too_few_photos"])
     }
 
+    /// Every stored property set away from its default (no nil, no false,
+    /// no init value), so a field `init(from:)` forgets to decode fails it.
+    private func everyFieldEntry() -> LedgerEntry {
+        var entry = repeatEntry()
+        entry.identifier = "pt.R-moved"
+        entry.place = "Harbor"
+        entry.deliveredAt = at.addingTimeInterval(60)
+        entry.notDeliveredReason = "dropped"
+        entry.openedAt = at.addingTimeInterval(120)
+        entry.storyFinishedAt = at.addingTimeInterval(180)
+        entry.madePageAt = at.addingTimeInterval(240)
+        entry.madePageId = UUID(uuidString: "6F9619FF-8B86-D011-B42D-00C04FC964FF")
+        entry.menuAction = .notThisTheme
+        entry.menuActionAt = at.addingTimeInterval(300)
+        entry.removedReason = .menuTheme
+        entry.removedAt = at.addingTimeInterval(360)
+        entry.notOpened = true
+        entry.themeScore = ThemeScore(days: 0.9, span: 0.8, recency: 0.7, user: 0.6, aesthetics: 0.5, total: 0.75,
+                                      frozen: true)
+        entry.roundTwoCalls = 2
+        return entry
+    }
+
+    func testEveryLedgerFieldRoundTrips() throws {
+        let entry = everyFieldEntry()
+        for child in Mirror(reflecting: entry).children {
+            let label = child.label ?? "?"
+            let value = Mirror(reflecting: child.value)
+            if value.displayStyle == .optional, value.children.isEmpty {
+                XCTFail("\(label) is nil: set it so its decoding is tested")
+            }
+            if let flag = child.value as? Bool { XCTAssertTrue(flag, "\(label) is left at its default") }
+        }
+        let back = try TriggerMemory.decoder.decode(LedgerEntry.self, from: TriggerMemory.encoder.encode(entry))
+        XCTAssertEqual(back, entry)
+        let store = PushLedgerStore(file: FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString).appendingPathComponent("ledger.json"))
+        addTeardownBlock { try? store.clear() }
+        try store.save([entry])
+        XCTAssertEqual(store.load(), [entry], "the file store reads back every field")
+    }
+
     func testPushRecordCarriesTheModeAndOldRecordsStillDecode() throws {
         let memory = TriggerMemoryTests.memory(ids: ["P1", "P2", "P3"], peak: "P1")
         let plain = PushRecord(pushId: "A", memory: memory, photoIds: ["P1": "L1"], createdAt: at, rank: 1,
