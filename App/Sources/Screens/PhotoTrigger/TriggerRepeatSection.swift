@@ -71,7 +71,9 @@ struct TriggerRepeatNightRow: View {
         case .kept: return Text("\(day): kept \(name)")
         case .scheduled: return Text("\(day): scheduled \(name), \(night.calls) calls")
         case .owed: return Text("\(day): no theme passed, \(night.calls) calls")
-        case .unavailable: return Text("\(day): the backend could not be reached, \(night.calls) calls")
+        // Unreachable, an error, unreadable photos...: the tries below say which.
+        case .unavailable:
+            return Text("\(day): no theme could be tried now; repeat turns wait 3 hours, \(night.calls) calls")
         case .notScheduled: return Text("\(day): \(name) passed but was not scheduled, \(night.calls) calls")
         }
     }

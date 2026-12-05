@@ -169,6 +169,18 @@
         }
       }
     },
+    "%@: no theme could be tried now; repeat turns wait 3 hours, %lld calls" : {
+      "comment" : "Photo trigger debug screen, repeat plan (testers only).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@：现在试不了主题，重复主题暂停 3 小时，调用 %2$lld 次"
+          }
+        }
+      }
+    },
     "%@: no theme passed, %lld calls" : {
       "comment" : "Photo trigger debug screen, repeat plan (testers only).",
       "extractionState" : "manual",
@@ -189,18 +201,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@：已安排 %2$@，调用 %3$lld 次"
-          }
-        }
-      }
-    },
-    "%@: the backend could not be reached, %lld calls" : {
-      "comment" : "Photo trigger debug screen, repeat plan (testers only).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@：无法连接后端，调用 %2$lld 次"
           }
         }
       }
