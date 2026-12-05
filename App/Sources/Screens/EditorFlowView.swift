@@ -585,14 +585,17 @@ struct HomeFlow: View {
                         onOpenDraft: { draft, message in
                             // Back in the chat, a card opened before opens
                             // the page it made, as kept.
-                            let page = chatVisit.draftPages[message].flatMap(viewModel.memory)
-                                ?? Memory(title: draft.title, body: draft.body, isDraft: true)
+                            let kept = chatVisit.draftPages[message].flatMap(viewModel.memory)
+                            let page = kept ?? Memory(title: draft.title, body: draft.body, isDraft: true)
                             chatVisit.draftPages[message] = page.id
                             route = nil
                             // Same dance: swap covers only after this one is gone.
                             Task { @MainActor in
                                 try? await Task.sleep(for: .milliseconds(300))
-                                route = .draft(page)
+                                // A kept page is edited as one from the shelf:
+                                // emptied after an autosave, it goes back as
+                                // it opened, never off the shelf (#282).
+                                route = kept == nil ? .draft(page) : .editMemory(page)
                             }
                         }
                     )
