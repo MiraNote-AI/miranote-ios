@@ -213,6 +213,10 @@ struct HomeFlow: View {
     /// Home left a page without Save (#137): a toast says it was kept,
     /// once the editor is gone.
     @State private var draftToastPending = false
+    /// A page's first Save away from Home (#276): no fold there, so a toast
+    /// says the page is a star now, once the editor is gone -- naming the
+    /// month's jar it went into when that is not the header's (#259).
+    @State private var starToast: SaveToast.Message?
     /// Home's toast: that kept draft, or another month's jar a star went
     /// into (#259). One at a time: a new one takes the old one's place.
     @State private var toast: SaveToast.Message?
@@ -355,6 +359,7 @@ struct HomeFlow: View {
                                        reduceMotion: ReduceMotion.resolved(systemReduceMotion))
         guard arrival != .none else {
             Task { await StarFace.bake(memory) }
+            starToast = wasStar ? nil : monthJarToast(for: memory) ?? .savedToJar
             closeEditor()
             return
         }
@@ -520,7 +525,7 @@ struct HomeFlow: View {
             ["scene": "home", "listening": [String: Bool](), "starArriving": arrivingStar != nil]
         })
         #endif
-        .fullScreenCover(item: $route, onDismiss: showPendingDraftToast) { presented in
+        .fullScreenCover(item: $route, onDismiss: showPendingToast) { presented in
             switch presented {
             case .editor, .editorIn:
                 let journal = presented.journal
@@ -796,9 +801,9 @@ extension HomeFlow {
     }
 }
 
-/// Home's toasts, "Kept as draft" (#137) and another month's star jar
-/// (#259), and the star's landing that may show one, kept out of
-/// HomeFlow's body.
+/// Home's toasts, "Kept as draft" (#137), another month's star jar
+/// (#259) and a star saved away from Home (#276), and the star's landing
+/// that may show one, kept out of HomeFlow's body.
 extension HomeFlow {
     /// The export toast's look; taps go through to the screen under it.
     /// Each message is a toast of its own, which VoiceOver hears.
@@ -814,10 +819,14 @@ extension HomeFlow {
 
     /// Not under the editor as it slides away: the toast's two seconds,
     /// and its spoken line, start once it is gone.
-    private func showPendingDraftToast() {
-        guard draftToastPending else { return }
-        draftToastPending = false
-        show(.keptAsDraft)
+    private func showPendingToast() {
+        if let starToast {
+            self.starToast = nil
+            show(starToast)
+        } else if draftToastPending {
+            draftToastPending = false
+            show(.keptAsDraft)
+        }
     }
 
     /// The star is in: the fold has played (the jar docked back), or a tap
@@ -830,14 +839,20 @@ extension HomeFlow {
     private func starLanded() {
         if let arrivingStar, let memory = viewModel.memory(arrivingStar) {
             if let arrivingFold { StarFace.keep(arrivingFold, for: arrivingStar) }
-            if let month = StarJar.otherMonth(for: memory.memoryDate, now: .now) {
-                let locale = AppSettings.shared.language.locale
-                show(.savedToMonthJar(StarJar.monthName(of: month, now: .now, locale: locale)))
-            }
+            if let toast = monthJarToast(for: memory) { show(toast) }
         }
         arrivingStar = nil
         arrivingFold = nil
         arrivingStill = nil
+    }
+
+    /// "Saved to October's star jar" for a star dated another month, which
+    /// went into that month's jar, not the header's (#259); nil for the
+    /// header's month. Home's landing and a Save away from Home both say it.
+    private func monthJarToast(for memory: Memory) -> SaveToast.Message? {
+        guard let month = StarJar.otherMonth(for: memory.memoryDate, now: .now) else { return nil }
+        let locale = AppSettings.shared.language.locale
+        return .savedToMonthJar(StarJar.monthName(of: month, now: .now, locale: locale))
     }
 
     /// Shows `message` for two seconds, in place of any toast showing; with

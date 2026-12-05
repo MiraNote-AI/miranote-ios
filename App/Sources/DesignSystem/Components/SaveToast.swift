@@ -4,8 +4,9 @@ import SwiftUI
 /// The handoff's save receipt (screen 38): a 222 x 38 near-black capsule
 /// with a check and "Saved to Files" in Bold 14 white; a failed save
 /// takes the same capsule in #8C4A3A. Home borrows it for a page kept
-/// as a draft (#137), and for a saved page's star that went into another
-/// month's jar than the one its header shows (#259).
+/// as a draft (#137), for a saved page's star that went into another
+/// month's jar than the one its header shows (#259), and for a page's
+/// first Save away from Home, where no fold shows its star going in.
 struct SaveToast: View {
     enum Message: Hashable {
         /// `photosFailed`: denied Photos access is the usual cause, so the
@@ -14,6 +15,8 @@ struct SaveToast: View {
         /// "Saved to October's star jar": the month as `StarJar.monthName`
         /// names it.
         case savedToMonthJar(String)
+        /// A page's first Save away from Home, where no fold shows it.
+        case savedToJar
 
         var text: String {
             switch self {
@@ -23,6 +26,7 @@ struct SaveToast: View {
             case .photosFailed: return String(appCopy: "Couldn't save -- allow Photos access in Settings.")
             case .keptAsDraft: return String(appCopy: "Kept as draft")
             case .savedToMonthJar(let month): return String(appCopy: "Saved to \(month)'s star jar")
+            case .savedToJar: return String(appCopy: "Saved to your star jar")
             }
         }
 
@@ -32,7 +36,7 @@ struct SaveToast: View {
         fileprivate var identifier: String {
             switch self {
             case .keptAsDraft: return "draft.toast"
-            case .savedToMonthJar: return "jar.toast"
+            case .savedToMonthJar, .savedToJar: return "jar.toast"
             default: return "export.toast"
             }
         }
