@@ -11,6 +11,9 @@ struct ToolComposer: View {
     let action: String?
     /// The round Send's work is under way.
     var working = false
+    /// What the action is doing or waiting for, for VoiceOver
+    /// (`ComposerCapsule.actionNote`): "Working..." while Mira edits.
+    var actionNote: String?
     var actionWidth: CGFloat = 52
     var actionEnabled = true
     let fieldID: String
@@ -22,7 +25,7 @@ struct ToolComposer: View {
     var body: some View {
         ComposerCapsule(
             action: action, actionID: actionID, canAct: actionEnabled, working: working,
-            actionWidth: actionWidth, onAct: onAction
+            actionWidth: actionWidth, actionNote: actionNote, onAct: onAction
         ) {
             Group {
                 if let text {

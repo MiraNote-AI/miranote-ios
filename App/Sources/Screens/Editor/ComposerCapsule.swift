@@ -15,7 +15,8 @@ struct ComposerCapsule<Leading: View>: View {
     var working = false
     var actionWidth: CGFloat = 52
     /// Why the pill waits (the canvas's Send: a take from the Mira chat still
-    /// being written down): VoiceOver hears it, and the pill dims meanwhile.
+    /// being written down), or what its work is doing (the sticker panel's
+    /// "Working..."): VoiceOver hears it, and a waiting pill dims meanwhile.
     var actionNote: String?
     let onAct: () -> Void
     @ViewBuilder var leading: () -> Leading
@@ -58,8 +59,9 @@ struct ComposerCapsule<Leading: View>: View {
             // A pill waiting on its words dims as the chat's Send does: they
             // are typed, so a full-ink pill that does nothing on a tap
             // would look broken. The empty pill keeps its ink -- the empty
-            // composer already says there is nothing to send.
-            .opacity(actionNote == nil ? 1 : 0.6)
+            // composer already says there is nothing to send -- and so does
+            // the spinner, which shows the work itself.
+            .opacity(actionNote == nil || working ? 1 : 0.6)
             .accessibilityValue(actionNote ?? "")
             .accessibilityLabel(action.map { Text(copy: $0) } ?? Text("Send"))
             .accessibilityIdentifier(actionID)
