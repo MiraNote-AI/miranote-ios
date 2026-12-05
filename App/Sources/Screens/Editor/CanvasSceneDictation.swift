@@ -347,36 +347,3 @@ extension CanvasScene {
         Task { @MainActor in WrittenSelection.select(NSRange(location: landed.caret, length: 0), in: landed.text) }
     }
 }
-
-extension CanvasScene {
-    /// The block mic at rest sits on the block's dashed frame (6 outside
-    /// it), halfway down its trailing edge; its take is a capsule just
-    /// under the block (over it when the text tools leave no room), its
-    /// trailing end there. Both stay on the screen, above the text tools
-    /// (`toolsTop`, global) -- a tall block's middle may be under them.
-    func blockMic(on block: CGRect, in screen: CGRect, above toolsTop: CGFloat?) -> some View {
-        let dictation = writingDictation(into: .block)
-        let edge = block.maxX + 6 - screen.minX
-        let atRest = dictation == .idle
-        let half = atRest ? 22 : BlockMic.takeWidth / 2
-        let across = min(max(atRest ? edge : edge + 17 - half, half + 8), screen.width - half - 8)
-        let halfHeight: CGFloat = atRest ? 22 : 27
-        let lowest = (toolsTop ?? screen.maxY) - screen.minY - 8 - halfHeight
-        let highest = screen.height * 0.1 + halfHeight
-        var down = atRest ? block.midY - screen.minY : block.maxY + 6 + 8 + 27 - screen.minY
-        if !atRest, down > lowest { down = block.minY - 6 - 8 - 27 - screen.minY }
-        down = min(max(down, highest), lowest)
-        return BlockMic(
-            dictation: dictation,
-            recorder: dictating && dictationInto == .block ? recorder : nil,
-            // While the box's take listens, the block's mic waits.
-            held: writingDictation(into: .ask).isListening,
-            onMic: { tapDictation(into: .block) },
-            // The x: the take ends, nothing kept.
-            onCancel: cancelDictationIfNeeded,
-            onFinish: stopDictation,
-            onSystemStop: stopDictationForBackground
-        )
-        .position(x: across, y: down)
-    }
-}
