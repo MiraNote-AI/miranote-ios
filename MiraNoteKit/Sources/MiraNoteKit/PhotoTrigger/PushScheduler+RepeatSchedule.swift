@@ -8,7 +8,8 @@ enum RepeatPushResult: Sendable, Equatable {
     /// The compose could not be reached, timed out, was rate limited, gave
     /// any other HTTP error (401, 403, 404, 408, 5xx...) or no JSON
     /// (decision 7), its job failed for any other reason than an error on
-    /// the request, or the sign-in had ended (R14 c): no theme rests.
+    /// the request, a suspension of the app cut the photo reads short, or
+    /// the sign-in had ended (R14 c): no theme rests.
     case unavailable(String)
     /// Too few of the photos could be read (not downloaded yet): counted
     /// toward resting the theme (`PushScheduler.troubledTriesBeforeRest`).
@@ -48,8 +49,9 @@ extension PushScheduler {
             guard stillRunning(mine) else { return .cancelled }
             switch box.attempt {
             // Photos not read (iCloud): a passing failure, until it happens too often.
+            // Reads a suspension of the app cut short say nothing of the photos.
             case .rejected(let message) where message == ComposeSession.unreadableMessage:
-                return .unreadable(message)
+                return box.readsSuspended ? .unavailable(ComposeSession.suspendedMessage) : .unreadable(message)
             case .rejected(let message): return .rejected(message)
             case .stop where Self.isThemeError(box.status) || Self.isThemeError(jobReason: box.jobReason):
                 return .erred(Self.describe(box.attempt))

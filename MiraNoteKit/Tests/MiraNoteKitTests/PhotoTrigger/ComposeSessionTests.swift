@@ -65,6 +65,27 @@ final class ComposeSessionTests: XCTestCase {
         XCTAssertTrue(client.repeatMetas.isEmpty, "nothing submitted")
     }
 
+    /// A read that gave nothing far past its limit, by the clock, was lost
+    /// to a suspension of the app; one that gave up on time was not, nor
+    /// one that answered however late.
+    func testAReadThatGaveNothingFarPastItsLimitWasSuspended() async {
+        let clock = TestClock(Date(timeIntervalSince1970: 0))
+        func read(taking seconds: TimeInterval, answer: Data?) async -> (value: Data?, suspended: Bool) {
+            await ComposeSession.read(within: 20, now: { clock.now }, {
+                clock.advance(seconds)
+                return answer
+            })
+        }
+        let late = 20 + ComposeSession.suspendedSlack + 1
+        let onTime = await read(taking: 20 + ComposeSession.suspendedSlack, answer: nil)
+        XCTAssertFalse(onTime.suspended)
+        let lost = await read(taking: late, answer: nil)
+        XCTAssertTrue(lost.suspended)
+        let answered = await read(taking: late, answer: Data([1]))
+        XCTAssertEqual(answered.value, Data([1]))
+        XCTAssertFalse(answered.suspended)
+    }
+
     /// A sign-in the server refused even after a renewal ends there (#231):
     /// the entry says the writer was signed out, not that the backend is
     /// out of reach.

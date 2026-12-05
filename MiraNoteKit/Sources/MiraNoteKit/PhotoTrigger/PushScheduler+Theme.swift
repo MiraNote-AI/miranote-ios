@@ -251,7 +251,7 @@ extension PushScheduler {
                                                 zh: deps.zh)
             return .success(ComposeSession.Composed(memory: memory, photoIds: built.photoIds))
         }
-        let session = ComposeSession(library: deps.library, client: deps.client, sleep: deps.sleep)
+        let session = ComposeSession(library: deps.library, client: deps.client, sleep: deps.sleep, now: deps.now)
         return await session.run(built.meta, photoIds: built.photoIds)
     }
 

@@ -151,10 +151,15 @@ struct TriggerAttemptBox: Error {
     /// (`ComposeJobStatus.failed`, e.g. `model_error`), when that was it
     /// (the repeat pass tells an error on the theme from an outage by it).
     let jobReason: String?
-    init(_ attempt: TriggerAttempt, status: Int? = nil, jobReason: String? = nil) {
+    /// Too few photos were read because a suspension of the app cut reads
+    /// short (`ComposeSession.read(within:now:)`): they say nothing of the
+    /// photos (the repeat pass holds back without counting it).
+    let readsSuspended: Bool
+    init(_ attempt: TriggerAttempt, status: Int? = nil, jobReason: String? = nil, readsSuspended: Bool = false) {
         self.attempt = attempt
         self.status = status
         self.jobReason = jobReason
+        self.readsSuspended = readsSuspended
     }
 }
 

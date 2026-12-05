@@ -19,8 +19,15 @@ struct ComposeSession {
     static let transportRetries = 3
     /// How long one photo may take to read before it is left out.
     static let readTimeout: TimeInterval = 20
+    /// How much longer than its limit, by the clock, a read that gave
+    /// nothing may have taken before the app is taken to have been
+    /// suspended meanwhile (the limit's wait runs on while it is).
+    static let suspendedSlack: TimeInterval = 10
     /// The message of a group with too few readable photos (a catalog key).
     static let unreadableMessage = "Too few of its photos could be read"
+    /// The message of a group whose reads a suspension of the app cut
+    /// short: on resume the read limit had long passed.
+    static let suspendedMessage = "Too few of its photos were read before the app was suspended"
     /// A meta that cannot be encoded is never sent (it cannot happen with
     /// the metas the Kit builds); it stops as the backend's 400 would.
     static let unencodable = TriggerFailure.backend("HTTP 400")
@@ -28,12 +35,16 @@ struct ComposeSession {
     let library: PhotoLibraryReading
     let client: ComposeClient
     let sleep: @Sendable (TimeInterval) async throws -> Void
+    /// The clock a read lost to a suspension of the app is told by.
+    let now: @Sendable () -> Date
 
     init(library: PhotoLibraryReading, client: ComposeClient,
-         sleep: @escaping @Sendable (TimeInterval) async throws -> Void) {
+         sleep: @escaping @Sendable (TimeInterval) async throws -> Void,
+         now: @escaping @Sendable () -> Date = { Date() }) {
         self.library = library
         self.client = client
         self.sleep = sleep
+        self.now = now
     }
 
     init(deps: TriggerDependencies) {
@@ -69,19 +80,23 @@ struct ComposeSession {
     }
 
     /// The meta's photos, read and prepared for upload (768 px, no
-    /// metadata), keyed by their localIdentifiers.
-    private func uploads(_ numbers: [String], photoIds: [String: String]) async -> [String: Data] {
+    /// metadata), keyed by their localIdentifiers; and whether a read was
+    /// lost to a suspension of the app (`read(within:now:)`).
+    private func uploads(_ numbers: [String], photoIds: [String: String]) async
+        -> (jpegs: [String: Data], suspended: Bool) {
         var prepared: [String: Data] = [:]
+        var suspended = false
         let library = self.library
         for number in numbers {
             // Cancelled (the trigger turned off): no more photos are read.
             guard !Task.isCancelled else { break }
-            guard let id = photoIds[number],
-                  let data = await Self.first(within: Self.readTimeout, { await library.uploadData(for: id) }),
-                  let jpeg = UploadImage.prepare(data) else { continue }
+            guard let id = photoIds[number] else { continue }
+            let read = await Self.read(within: Self.readTimeout, now: now) { await library.uploadData(for: id) }
+            suspended = suspended || read.suspended
+            guard let data = read.value, let jpeg = UploadImage.prepare(data) else { continue }
             prepared[id] = jpeg
         }
-        return prepared
+        return (prepared, suspended)
     }
 
     /// `meta` with only the photos that could be read, numbered P1... again.
@@ -109,7 +124,7 @@ struct ComposeSession {
 
     /// The photos read and the meta renumbered; nil when under three could be read.
     func prepare(_ meta: ComposeMeta, photoIds: [String: String]) async -> Prepared? {
-        guard let sent = await prepared(meta, photoIds: photoIds) else { return nil }
+        guard let sent = await prepared(meta, photoIds: photoIds).ready else { return nil }
         return Prepared(meta: sent.meta, photoIds: sent.photoIds, photos: sent.photos)
     }
 
@@ -121,11 +136,13 @@ struct ComposeSession {
     }
 
     /// The photos read and `meta` renumbered (P1... again); nil when those
-    /// read are not enough to go (`ComposeRequest.isEnough`).
-    private func prepared<Meta: ComposeRequest>(_ meta: Meta, photoIds: [String: String]) async -> Ready<Meta>? {
-        let read = await uploads(meta.photoNumbers, photoIds: photoIds)
+    /// read are not enough to go (`ComposeRequest.isEnough`). `suspended`:
+    /// a read was lost to a suspension of the app.
+    private func prepared<Meta: ComposeRequest>(_ meta: Meta, photoIds: [String: String]) async
+        -> (ready: Ready<Meta>?, suspended: Bool) {
+        let (read, suspended) = await uploads(meta.photoNumbers, photoIds: photoIds)
         let kept = meta.keeping(Set(meta.photoNumbers.filter { photoIds[$0].map { read[$0] != nil } ?? false }))
-        guard kept.meta.isEnough else { return nil }
+        guard kept.meta.isEnough else { return (nil, suspended) }
         var ids: [String: String] = [:]
         var photos: [UploadPhoto] = []
         for number in kept.meta.photoNumbers {
@@ -133,13 +150,15 @@ struct ComposeSession {
             ids[number] = id
             photos.append(UploadPhoto(id: number, jpeg: jpeg))
         }
-        return Ready(meta: kept.meta, photoIds: ids, photos: photos)
+        return (Ready(meta: kept.meta, photoIds: ids, photos: photos), suspended)
     }
 
     func run<Meta: ComposeRequest>(_ meta: Meta, photoIds: [String: String]) async
         -> Result<Composed, TriggerAttemptBox> {
-        guard let sent = await prepared(meta, photoIds: photoIds) else {
-            return .failure(TriggerAttemptBox(.rejected(Self.unreadableMessage)))
+        let read = await prepared(meta, photoIds: photoIds)
+        guard let sent = read.ready else {
+            // A read lost to a suspension says nothing of the photos (the repeat pass tells it apart).
+            return .failure(TriggerAttemptBox(.rejected(Self.unreadableMessage), readsSuspended: read.suspended))
         }
         guard let json = try? sent.meta.encoded() else {
             return .failure(TriggerAttemptBox(.stop(Self.unencodable), status: 400))
@@ -253,6 +272,24 @@ struct ComposeSession {
                 once.resume(nil)
             }
         }
+    }
+
+    /// `work`'s answer within `seconds` (`first(within:)`), and whether it
+    /// was lost to a suspension of the app: nothing came back, far later
+    /// than `seconds` by `now` (`overran`).
+    static func read<Value: Sendable>(within seconds: TimeInterval, now: @Sendable () -> Date,
+                                      _ work: @escaping @Sendable () async -> Value?) async
+        -> (value: Value?, suspended: Bool) {
+        let began = now()
+        let value = await first(within: seconds, work)
+        return (value, value == nil && overran(seconds, since: began, now: now()))
+    }
+
+    /// `now` is more than `suspendedSlack` past `limit` after `began`: a
+    /// wait of `limit` (which runs on while the app is suspended) ended so
+    /// late that the app was not running for most of it.
+    static func overran(_ limit: TimeInterval, since began: Date, now: Date) -> Bool {
+        now.timeIntervalSince(began) > limit + suspendedSlack
     }
 
     /// A poll error worth asking again: no connection, a server or gateway

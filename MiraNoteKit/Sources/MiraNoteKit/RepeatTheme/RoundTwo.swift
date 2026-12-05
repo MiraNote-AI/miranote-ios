@@ -152,6 +152,9 @@ enum RoundTwoFailure: Error, Equatable {
     /// The candidates that could be read span `days` local days, under
     /// `RoundTwo.minDays`: no call is made (it could not pass).
     case unreadableImages(days: Int)
+    /// As `unreadableImages`, but a suspension of the app cut the reads
+    /// short (`RoundTwoCall.readsSuspended`): they say nothing of the photos.
+    case readsSuspended(days: Int)
     case call(ThemeRoundError)
     case notJSON
 
@@ -159,6 +162,10 @@ enum RoundTwoFailure: Error, Equatable {
         switch self {
         case .unreadableImages(let days) where days == 0: return "no photo could be read for round 2"
         case .unreadableImages(let days): return "photos of only \(days) days could be read for round 2"
+        case .readsSuspended(let days) where days == 0:
+            return "no photo was read for round 2 before the app was suspended"
+        case .readsSuspended(let days):
+            return "photos of only \(days) days were read for round 2 before the app was suspended"
         case .call(let error): return "round 2 call failed (\(ThemeEngine.AskFailure.describe(error)))"
         case .notJSON: return "round 2 answer not used (\(RoundOneProblem.notJSON.rawValue))"
         }
@@ -174,6 +181,10 @@ struct RoundTwoCall: Sendable {
     /// The read budget ran out before every candidate was read: the call
     /// went with the photos read in time.
     var readsCut = false
+    /// A read was lost to a suspension of the app: one gave nothing far
+    /// past its limit, or the budget ran out far past its own, by the clock
+    /// (`ComposeSession.overran`). The call went with the photos read before.
+    var readsSuspended = false
 }
 
 extension ThemeEngine {
@@ -189,8 +200,10 @@ extension ThemeEngine {
     /// that takes over `deps.roundTwoReadTimeout`, or one not done when
     /// `deps.roundTwoReadBudget` is spent, counts as unreadable; the photos
     /// read must span `RoundTwo.minDays` of `days` (photo id -> local day),
-    /// or nothing is sent (`unreadableImages`). A call made after the budget
-    /// cut the reads says so (`readsCut`).
+    /// or nothing is sent (`unreadableImages`, or `readsSuspended` when a
+    /// suspension of the app cut the reads short). A call made after the
+    /// budget or a suspension cut the reads says so (`readsCut`,
+    /// `readsSuspended`).
     func roundTwo(theme: RoundTwoRequest.Theme, candidates: [String], days: [String: String], pushed: [String],
                   blocked: [String], themeId: String,
                   facts: [String: RoundTwoRequest.PhotoFacts] = [:]) async -> RoundTwoCall {
@@ -199,20 +212,28 @@ extension ThemeEngine {
         let read = deps.imageData
         // Real time, as the read limit's own wait: the injected clock does not move while PhotoKit hangs.
         let deadline = ProcessInfo.processInfo.systemUptime + deps.roundTwoReadBudget
+        // The clock tells a limit that ran out while the app was suspended.
+        let began = deps.now()
+        var suspended = false
         for id in candidates {
             let left = deadline - ProcessInfo.processInfo.systemUptime
             guard left > 0 else { break }
             let limit = min(deps.roundTwoReadTimeout, left)
-            guard let data = await ComposeSession.first(within: limit, { await read(id) }),
-                  let jpeg = UploadImage.prepare(data, maxPixel: Self.imagePixels) else { continue }
+            let got = await ComposeSession.read(within: limit, now: deps.now) { await read(id) }
+            suspended = suspended || got.suspended
+            guard let data = got.value, let jpeg = UploadImage.prepare(data, maxPixel: Self.imagePixels)
+            else { continue }
             let number = images.count + 1
             numbering[number] = id
             images.append((number, jpeg))
         }
         let cut = numbering.count < candidates.count && ProcessInfo.processInfo.systemUptime >= deadline
+        if cut, ComposeSession.overran(deps.roundTwoReadBudget, since: began, now: deps.now()) { suspended = true }
         let readDays = Set(numbering.values.compactMap { days[$0] }).count
         guard readDays >= RoundTwo.minDays else {
-            return RoundTwoCall(numbering: [:], result: .failure(.unreadableImages(days: readDays)), usage: nil)
+            let failure: RoundTwoFailure = suspended ? .readsSuspended(days: readDays)
+                : .unreadableImages(days: readDays)
+            return RoundTwoCall(numbering: [:], result: .failure(failure), usage: nil)
         }
         let photos = images.map { RoundTwoRequest.Photo(n: $0.n, facts: numbering[$0.n].flatMap { facts[$0] }) }
         let request = RoundTwoRequest(theme: theme, photos: photos, pushed: pushed, blocked: blocked)
@@ -223,7 +244,8 @@ extension ThemeEngine {
             let failure = error as? ThemeRoundError ?? .unreachable
             var usage: RoundUsage?
             if case .model(_, let spent) = failure { usage = spent }
-            return RoundTwoCall(numbering: numbering, result: .failure(.call(failure)), usage: usage, readsCut: cut)
+            return RoundTwoCall(numbering: numbering, result: .failure(.call(failure)), usage: usage, readsCut: cut,
+                                readsSuspended: suspended)
         }
         let answer = RoundTwoAnswer.parse(reply.reply)
         try? deps.rounds.append(RoundLogEntry(at: deps.now(), kind: "round2", themeId: themeId,
@@ -231,7 +253,7 @@ extension ThemeEngine {
                                               usage: reply.usage, problem: answer == nil ? .notJSON : nil,
                                               where: [:]))
         return RoundTwoCall(numbering: numbering, result: answer.map { .success($0) } ?? .failure(.notJSON),
-                            usage: reply.usage, readsCut: cut)
+                            usage: reply.usage, readsCut: cut, readsSuspended: suspended)
     }
     // swiftlint:enable function_parameter_count
 }

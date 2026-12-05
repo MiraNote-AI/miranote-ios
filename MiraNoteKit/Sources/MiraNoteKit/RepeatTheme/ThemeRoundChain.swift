@@ -105,7 +105,9 @@ enum ThemeRoundChain {
         /// Fewer than 5 days left after the answer.
         case short(String)
         /// The call failed (unreachable, a timeout -- the model's too --, 401,
-        /// 429, any other HTTP error) or its answer was not JSON.
+        /// 429, any other HTTP error) or its answer was not JSON; or a
+        /// suspension of the app cut the reads short and too few days were
+        /// read, or left after the answer.
         case unavailable(String)
         /// Too few candidate images could be read (not downloaded yet) to
         /// span 5 days: no call made. Or the read budget cut the reads and
@@ -257,6 +259,12 @@ enum ThemeRoundChain {
             let left = RoundTwo.survivors(answer, candidates: call.numbering, aesthetics: context.aesthetics,
                                           days: context.days)
             guard left.days >= RoundTwo.minDays else {
+                // The photos a suspension left unread may be what is missing: nothing to count.
+                guard !call.readsSuspended else {
+                    let reason = "\(row.name): \(left.days) days left after round 2 on the photos read before "
+                        + "the app was suspended"
+                    return (.unavailable(reason), call.usage)
+                }
                 // The photos the budget left unread may be what is missing: not a judgment of the theme.
                 guard !call.readsCut else {
                     let reason = "\(row.name): \(left.days) days left after round 2 on the photos read in time"
