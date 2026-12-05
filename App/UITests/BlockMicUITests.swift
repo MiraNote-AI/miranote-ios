@@ -95,6 +95,29 @@ final class BlockMicUITests: TextToolUITestCase {
                       "the rewrite has the spoken words: \(fieldValue())")
     }
 
+    /// The Polish row waits for the block's take as Send does: Expand
+    /// then would expand the block without the spoken words, which would
+    /// land after the version.
+    func testThePolishRowWaitsForTheBlocksTakeStillBeingWrittenDown() {
+        relaunchWithASlowTranscriber()
+        startWriting("Lunch by the lake")
+        app.openTextRow("style.ai")
+        let expand = app.buttons["style.ai.expand"]
+        XCTAssertTrue(expand.isEnabled)
+        app.take("block.mic")
+        XCTAssertTrue(app.micWritingDown("block.mic").waitForExistence(timeout: 3))
+        XCTAssertFalse(expand.isEnabled, "Expand would miss the spoken words")
+        expand.tap()
+
+        let spoken = "Lunch by the lake Transcribed voice note (mock)"
+        XCTAssertTrue(waitForField("==", spoken, timeout: 12),
+                      "the words land on the block as it was, not expanded: \(fieldValue())")
+        XCTAssertTrue(expand.isEnabled, "the row is back once they land")
+        expand.tap()
+        XCTAssertTrue(waitForField("==", "\(spoken)\n\n(expanded draft -- mock)"),
+                      "the version has the spoken words: \(fieldValue())")
+    }
+
     /// Done while the box's take is written down: the writing ends at once
     /// -- Done waits for the block's words only -- and the box's words,
     /// which have nowhere to go, are dropped quietly.

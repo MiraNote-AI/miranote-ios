@@ -83,8 +83,11 @@ extension CanvasScene {
                 selected: rewrite.map(\.session.selected) ?? .original,
                 pending: rewrite?.session.pending,
                 scoped: rewrite?.scope != nil,
+                // Not while a take's words are on their way, as Send.
                 enabled: rewriteAsk == nil
-                    && !(block?.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true),
+                    && !(block?.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+                    && writingDictation(into: .block) == .idle
+                    && writingDictation(into: .ask) == .idle,
                 onSelect: pickRewrite
             )
         case .background:
