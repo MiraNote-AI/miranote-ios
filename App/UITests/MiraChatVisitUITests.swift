@@ -83,6 +83,30 @@ final class MiraChatVisitUITests: XCTestCase {
         XCTAssertFalse(back.exists, "the page went from under the chat")
     }
 
+    // #293: a chat draft left as a draft says "Kept as draft" over the
+    // chat it goes back to, not on Home under it; VoiceOver hears it once.
+    func testKeptAsDraftShowsOverTheChatItGoesBackTo() {
+        app.askFromHome("draft me a noodle page")
+        let card = app.buttons["chat.draft.open"]
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        card.tap()
+        XCTAssertTrue(app.staticTexts["Drafted by Mira"].waitForExistence(timeout: 5))
+        app.buttons["nav.leading"].tap()
+
+        // The toast lives two seconds: looked for without a pause.
+        let chat = app.buttons["chat.home"]
+        let toast = app.descendants(matching: .any).matching(identifier: "draft.toast").firstMatch
+        var overTheChat = false
+        let deadline = Date().addingTimeInterval(5)
+        while !overTheChat, Date() < deadline {
+            overTheChat = chat.exists && chat.isHittable && toast.exists && toast.isHittable
+        }
+        XCTAssertTrue(overTheChat, "the toast shows on top of the chat, once the chat is back")
+        XCTAssertTrue(toast.waitForNonExistence(timeout: 5), "for its two seconds")
+        XCTAssertEqual(app.announced.filter { $0 == "Kept as draft" }, ["Kept as draft"], "VoiceOver hears it once")
+        XCTAssertTrue(app.staticTexts["draft me a noodle page"].exists, "back in the chat, as it was")
+    }
+
     // #277: the editor a chat draft opened goes back to the chat from its
     // Home pill, and the card opens the page it kept, not another.
     func testTheEditorAChatDraftOpenedGoesBackToTheChat() {
@@ -174,5 +198,10 @@ extension XCUIApplication {
     func settledHomeFrames() -> Int {
         Thread.sleep(forTimeInterval: 0.6)
         return debugStates.compactMap { $0["homeFrames"] as? Int }.max() ?? -1
+    }
+
+    /// Every line said to VoiceOver since launch.
+    var announced: [String] {
+        debugStates.compactMap { $0["announcements"] as? [String] }.max { $0.count < $1.count } ?? []
     }
 }
