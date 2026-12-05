@@ -129,12 +129,14 @@ extension CanvasScene {
         return id
     }
 
-    /// Tapping the composer opens the chat with the keyboard up.
+    /// Tapping the composer opens the chat with the keyboard up -- unless a
+    /// take is still being written down: the box shows it, the field hidden
+    /// under it, and the keyboard comes up as its words land.
     func openMiraChat() {
         guard !mira.isWorking else { return }
         miraNotice = nil
         miraChatOpen = true
-        Task { @MainActor in miraFocus = true }
+        Task { @MainActor in if miraDictation == .idle { miraFocus = true } }
     }
 
     /// Canvas, Done or a tap on the scrim: the draft stays in the composer.

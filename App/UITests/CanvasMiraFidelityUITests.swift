@@ -329,3 +329,34 @@ final class CanvasMiraFidelityUITests: XCTestCase {
         XCTAssertFalse(app.descendants(matching: .any)["canvas.deleteZone"].exists)
     }
 }
+
+// MARK: 06, the chat opened again while a take is written down
+
+extension CanvasMiraFidelityUITests {
+    // The chat opened again while a take is still being written down: the
+    // box shows the take, its field hidden under it, so the keyboard stays
+    // down -- typed words would go unseen into the field, ahead of the
+    // spoken ones -- and comes up with the words once they land.
+    func testReopeningTheChatWhileATakeIsWrittenDownKeepsTheKeyboardDown() {
+        app.terminate()
+        // Long enough to close and open the chat again while it is out.
+        app.launchArguments += ["-TRANSCRIBE_DELAY", "12000"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Start a memory"].waitForExistence(timeout: 8))
+        app.buttons["Start a memory"].tap()
+        app.openMiraChat()
+        app.miraInput.typeText("make it warmer")
+        app.take("mira.dictation")
+        XCTAssertTrue(app.micWritingDown("mira.dictation").waitForExistence(timeout: 3))
+        app.buttons["Canvas"].tap()
+        waitGone(app.miraInput, "Canvas closes the chat")
+        app.openMiraChat()
+        XCTAssertTrue(app.micWritingDown("mira.dictation").exists, "the take is still on its way")
+        sleep(1)
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "the keyboard came up on the hidden field")
+        let landed = NSPredicate(format: "value == %@", "make it warmer Transcribed voice note (mock)")
+        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: landed, object: app.miraInput)],
+                                        timeout: 15), .completed, "the words land: \(app.miraInput.value ?? "")")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 3), "the keyboard comes with the words")
+    }
+}
