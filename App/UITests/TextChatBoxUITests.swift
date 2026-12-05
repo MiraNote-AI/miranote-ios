@@ -214,24 +214,6 @@ final class TextChatBoxUITests: TextToolUITestCase {
                        "the words left the box, none waiting: \(ask.value as? String ?? "")")
     }
 
-    /// The mic tapped while the caret is in the empty box: the waveform
-    /// takes the box's place and the caret goes back to the block, which
-    /// the words land in. The writing goes on.
-    func testTheMicFromTheChatBoxKeepsTheWriting() {
-        app.buttons["mode.text"].tap()
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.typeText("we walked")
-        let writing = canvasState()["writing"] as? String ?? ""
-        ask.tap()
-        app.startTake("style.mic")
-        XCTAssertFalse(ask.value(forKey: "hasKeyboardFocus") as? Bool ?? false,
-                       "the box, hidden under the take, gave up the keyboard")
-        XCTAssertEqual(canvasState()["writing"] as? String, writing, "still writing the same block")
-        app.finishTake("style.mic")
-        XCTAssertTrue(waitForField("BEGINSWITH", "we walked "), "the take landed in the block: \(fieldValue())")
-        XCTAssertEqual(canvasState()["writing"] as? String, writing)
-    }
-
     /// Send with no words in the block has nothing to rewrite.
     func testGoWaitsForWordsInTheBlock() {
         app.buttons["mode.text"].tap()

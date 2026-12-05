@@ -39,6 +39,9 @@ struct CanvasBoardView: View {
     /// does next, and the scene ends the writing (as Done, waiting for the
     /// words) before doing it.
     var onEndWritingThen: ((@escaping () -> Void) -> Void)?
+    /// The block being written, on the screen (global), or nil: its mic
+    /// sits on its edge.
+    var onWrittenFrame: (CGRect?) -> Void = { _ in }
     /// Set when an edit panel closes: the edited element scrolls into view
     /// once the panel has given its room back, then this clears.
     var revealItem: Binding<CanvasItem.ID?> = .constant(nil)
@@ -182,6 +185,7 @@ struct CanvasBoardView: View {
                     if scrollMemo.scrolledForWriting { scrollBackAfterWriting(proxy, written: writtenFrame) }
                     scrollMemo.scrolledForWriting = false
                     writtenFrame = nil
+                    onWrittenFrame(nil)
                     editAnchor = nil
                 }
             }
@@ -511,6 +515,7 @@ struct CanvasBoardView: View {
             if isEditing {
                 Color.clear.onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
                     writtenFrame = $0
+                    onWrittenFrame($0)
                 }
             }
         }

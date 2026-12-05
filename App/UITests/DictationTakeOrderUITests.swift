@@ -25,7 +25,7 @@ final class DictationTakeOrderUITests: XCTestCase {
     }
 
     private var field: XCUIElement { app.descendants(matching: .any)["canvas.textEditor"] }
-    private var strip: XCUIElement { app.buttons["style.mic"] }
+    private var strip: XCUIElement { app.buttons["block.mic"] }
 
     /// A tap on the paper while a take's words are on their way waits for
     /// them: they land in the block, then the writing ends. Meanwhile the
@@ -35,8 +35,8 @@ final class DictationTakeOrderUITests: XCTestCase {
         app.buttons["mode.text"].tap()
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.typeText("Lunch")
-        app.take("style.mic")
-        XCTAssertTrue(app.micWritingDown("style.mic").waitForExistence(timeout: 3))
+        app.take("block.mic")
+        XCTAssertTrue(app.micWritingDown("block.mic").waitForExistence(timeout: 3))
         XCTAssertFalse(strip.isEnabled, "a second take while the words are on their way")
         field.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: -1.5)).tap()
         XCTAssertTrue(app.buttons["keyboard.done"].exists, "the tap waits while the words are on their way")
@@ -53,7 +53,7 @@ final class DictationTakeOrderUITests: XCTestCase {
         app.buttons["mode.text"].tap()
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.typeText("Lunch")
-        app.startTake("style.mic")
+        app.startTake("block.mic")
         Thread.sleep(forTimeInterval: 1)
         XCUIDevice.shared.press(.home)
         Thread.sleep(forTimeInterval: 4)
@@ -80,7 +80,7 @@ final class DictationTakeOrderUITests: XCTestCase {
         app.buttons["mode.text"].tap()
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.typeText("Lunch")
-        app.startTake("style.mic")
+        app.startTake("block.mic")
         Thread.sleep(forTimeInterval: 1)
         XCUIDevice.shared.press(.home)
         Thread.sleep(forTimeInterval: 4)
@@ -150,10 +150,10 @@ final class DictationTakeOrderUITests: XCTestCase {
         app.buttons["mode.text"].tap()
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.typeText("Lunch")
-        app.startTake("style.mic")
+        app.startTake("block.mic")
         XCTAssertTrue(waitFor(field, value: "Lunch Transcribed voice note (mock)", timeout: 8),
                       "the take was not ended: \(field.value ?? "")")
-        XCTAssertTrue(app.micAtRest("style.mic", timeout: 5), "the mic stayed on")
+        XCTAssertTrue(app.micAtRest("block.mic", timeout: 5), "the mic stayed on")
     }
 
     /// The same in the Mira chat: the words land in the question.
@@ -173,11 +173,11 @@ final class DictationTakeOrderUITests: XCTestCase {
         app.buttons["mode.text"].tap()
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.typeText("Lunch")
-        app.startTake("style.mic")
-        app.cancelTake("style.mic")
+        app.startTake("block.mic")
+        app.cancelTake("block.mic")
         sleep(3)
         XCTAssertEqual(field.value as? String, "Lunch", "a take with nothing recorded landed")
-        XCTAssertTrue(app.micAtRest("style.mic", timeout: 1), "the mic came on after all")
+        XCTAssertTrue(app.micAtRest("block.mic", timeout: 1), "the mic came on after all")
         let probe = app.descendants(matching: .any).matching(identifier: "debug.state").firstMatch
         XCTAssertTrue(probe.label.contains("\"micLive\":0"), "a mic stayed on: \(probe.label)")
     }

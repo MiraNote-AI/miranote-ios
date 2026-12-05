@@ -178,7 +178,7 @@ final class MonkeyUITests: XCTestCase {
     /// A take on one of the mics, finished or cancelled -- or left
     /// listening for the next event to interrupt.
     private func dictate() {
-        let mics = ["style.mic", "mira.dictation", "chat.mic"]
+        let mics = ["block.mic", "style.mic", "mira.dictation", "chat.mic"]
         let name = mics[rng.int(0...mics.count - 1)]
         let mic = app.buttons[name]
         guard mic.exists, mic.isHittable, mic.isEnabled else { return }
