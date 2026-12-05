@@ -7920,14 +7920,14 @@
         }
       }
     },
-    "Voice" : {
-      "comment" : "Tool name: record a sound for the page.",
+    "Voice note" : {
+      "comment" : "The tool that records a sound and places it on the page (waveform icon).",
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "声音"
+            "value" : "语音笔记"
           }
         }
       }
