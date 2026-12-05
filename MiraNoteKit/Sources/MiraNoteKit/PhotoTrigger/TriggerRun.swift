@@ -147,9 +147,14 @@ struct TriggerAttemptBox: Error {
     /// The HTTP status of the backend's answer that stopped it, when there
     /// was one (the repeat pass tells a refusal from an outage by it).
     let status: Int?
-    init(_ attempt: TriggerAttempt, status: Int? = nil) {
+    /// The reason of the compose job's failed result that stopped it
+    /// (`ComposeJobStatus.failed`, e.g. `model_error`), when that was it
+    /// (the repeat pass tells an error on the theme from an outage by it).
+    let jobReason: String?
+    init(_ attempt: TriggerAttempt, status: Int? = nil, jobReason: String? = nil) {
         self.attempt = attempt
         self.status = status
+        self.jobReason = jobReason
     }
 }
 

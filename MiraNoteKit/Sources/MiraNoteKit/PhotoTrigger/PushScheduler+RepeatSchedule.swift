@@ -7,13 +7,15 @@ enum RepeatPushResult: Sendable, Equatable {
     case rejected(String)
     /// The compose could not be reached, timed out, was rate limited, gave
     /// any other HTTP error (401, 403, 404, 408, 5xx...) or no JSON
-    /// (decision 7), or the sign-in had ended (R14 c): no theme rests.
+    /// (decision 7), its job failed for any other reason than an error on
+    /// the request, or the sign-in had ended (R14 c): no theme rests.
     case unavailable(String)
     /// Too few of the photos could be read (not downloaded yet): counted
     /// toward resting the theme (`PushScheduler.troubledTriesBeforeRest`).
     case unreadable(String)
     /// The compose refused the request as malformed, too large or
-    /// unprocessable (400, 413, 422): an error, not a judgment of the
+    /// unprocessable (400, 413, 422), or its job failed on it
+    /// (`model_error`, `bad_request`): an error, not a judgment of the
     /// theme, counted as `unreadable` is (owner decision C, 12-02).
     case erred(String)
     /// Not saved, not taken by the system, the night's life push now fires
@@ -49,7 +51,8 @@ extension PushScheduler {
             case .rejected(let message) where message == ComposeSession.unreadableMessage:
                 return .unreadable(message)
             case .rejected(let message): return .rejected(message)
-            case .stop where Self.isThemeError(box.status): return .erred(Self.describe(box.attempt))
+            case .stop where Self.isThemeError(box.status) || Self.isThemeError(jobReason: box.jobReason):
+                return .erred(Self.describe(box.attempt))
             case .stop: return .unavailable(Self.describe(box.attempt))
             case .pushed: return .notScheduled
             }
@@ -68,6 +71,18 @@ extension PushScheduler {
     /// A compose stopped with `status` erred on the theme's own request.
     static func isThemeError(_ status: Int?) -> Bool {
         status.map(themeErrorStatuses.contains) ?? false
+    }
+
+    /// The reasons with which a compose job fails on the theme's own
+    /// request: the model failed on it other than by timing out, or the
+    /// job crashed (`model_error`); the backend refused it (`bad_request`).
+    /// Any other -- `timeout`, an answer that does not decode
+    /// (`bad_response`), one this build does not know -- is an outage.
+    static let themeErrorJobReasons: Set<String> = ["model_error", "bad_request"]
+
+    /// A compose job that failed with `jobReason` erred on the theme's own request.
+    static func isThemeError(jobReason: String?) -> Bool {
+        jobReason.map(themeErrorJobReasons.contains) ?? false
     }
 
     /// How far ahead a repeat push's slot must still be when it is written.

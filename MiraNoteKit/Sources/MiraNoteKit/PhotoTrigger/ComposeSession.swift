@@ -203,7 +203,7 @@ struct ComposeSession {
         case .failed(let reason, let message):
             let failure: TriggerFailure = reason == "timeout" ? .aiTimeout
                 : .backend(message.isEmpty ? reason : message)
-            return .done(.failure(TriggerAttemptBox(.stop(failure))))
+            return .done(.failure(TriggerAttemptBox(.stop(failure), jobReason: reason)))
         case .expired: return .resubmit
         }
     }

@@ -117,4 +117,82 @@ final class PushSchedulerRepeatErrorTests: PushSchedulerTroubleCase {
         XCTAssertEqual(rounds.roundTwoRequests.count, 1, "held back")
         XCTAssertTrue(themeTries.load().isEmpty)
     }
+
+    // MARK: - A compose job that failed
+
+    /// The night's tries on a failed compose job (`FakeClient.failedMessage`).
+    private static let jobFailed = "First: failed"
+
+    /// The compose job ended error / model_error (the model failed on the
+    /// theme's photos, or the job crashed): an error on the theme's
+    /// request, as round 2's model error is.
+    func testComposeJobModelErrorThreeTimesRestsTheTheme() async throws {
+        try twoThemes()
+        let scheduler = scheduler()
+        client.scripts[FakeClient.repeatDate] = [.failed("model_error")]
+        for count in 1...2 {
+            try await troubledRun(scheduler, count, reason: Self.jobFailed)
+        }
+        let held = state.load().repeatUnavailableAt
+
+        await scheduler.appBecameActive()
+        try assertRested(since: held, reason: Self.jobFailed)
+        XCTAssertEqual(client.repeatMetas.count, 3, "round 2 passed and the compose was asked each time")
+
+        // Three hours on, as each run before: the next candidate.
+        clock.advance(PushScheduler.repeatBackoff)
+        await scheduler.appBecameActive()
+        XCTAssertEqual(rounds.roundTwoRequests.map(\.theme.name), ["First", "First", "First", "Second"])
+    }
+
+    /// A job refused as bad_request counts; a job answer that does not
+    /// decode (bad_response) or a reason this build does not know is an
+    /// outage, which keeps the count as it is.
+    func testComposeJobBadRequestCountsAndUnknownReasonsDoNot() async throws {
+        try twoThemes()
+        let scheduler = scheduler()
+        client.scripts[FakeClient.repeatDate] = [.failed("bad_request")]
+        try await troubledRun(scheduler, 1, reason: Self.jobFailed)
+
+        for reason in [LiveComposeClient.badResponse, "overloaded"] {
+            client.scripts[FakeClient.repeatDate] = [.failed(reason)]
+            await scheduler.appBecameActive()
+            XCTAssertEqual(lastNight?.outcome, .unavailable, reason)
+            XCTAssertEqual(state.load().repeatTroubles, ["first": 1], reason)
+            XCTAssertTrue(themeTries.load().isEmpty, reason)
+            clock.advance(PushScheduler.repeatBackoff)
+        }
+    }
+
+    /// A compose job that timed out is an outage: run after run it holds
+    /// the turns back and nothing rests.
+    func testComposeJobTimeoutNeverRestsTheTheme() async throws {
+        try twoThemes()
+        let scheduler = scheduler()
+        client.scripts[FakeClient.repeatDate] = [.timeoutError]
+        for run in 1...4 {
+            let began = clock.now
+            await scheduler.appBecameActive()
+            XCTAssertTrue(themeTries.load().isEmpty, "run \(run)")
+            XCTAssertNil(state.load().repeatTroubles, "run \(run)")
+            let since = try XCTUnwrap(state.load().repeatUnavailableAt, "run \(run)")
+            XCTAssertTrue((began...clock.now).contains(since), "run \(run)")
+            XCTAssertEqual(lastNight?.outcome, .unavailable, "run \(run)")
+            clock.advance(PushScheduler.repeatBackoff)
+        }
+        XCTAssertEqual(rounds.roundTwoRequests.map(\.theme.name), Array(repeating: "First", count: 4))
+    }
+
+    func testPassingComposeAfterAJobModelErrorRestartsTheCount() async throws {
+        try twoThemes()
+        let scheduler = scheduler()
+        client.scripts[FakeClient.repeatDate] = [.failed("model_error")]
+        try await troubledRun(scheduler, 1, reason: Self.jobFailed)
+
+        client.scripts[FakeClient.repeatDate] = nil
+        await scheduler.appBecameActive()
+        XCTAssertEqual(row(on: slots[0])?.themeId, "first")
+        XCTAssertNil(state.load().repeatTroubles, "a scheduled push starts the count over")
+        XCTAssertTrue(themeTries.load().isEmpty)
+    }
 }
