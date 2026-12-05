@@ -81,10 +81,11 @@ final class RepeatRotationTests: XCTestCase {
         let tonightLife = RepeatRotation(ledger: life(2) + [pending("L", day: 2)], n: 3, pendingBefore: at(4))
         XCTAssertEqual(tonightLife.lifeSinceRepeat, 3, "tonight's life push adds one")
         XCTAssertTrue(tonightLife.isRepeatTurn)
-        // Pending rows come after every delivered one, in scheduled order.
-        let ledger = [pending("L2", day: 3), pending("R", day: 2, repeatTheme: true),
+        // Pending rows come after every delivered one, in scheduled order: R (day 1), L (day 2), L (day 3)
+        // gives 2; the input order or its reverse would end on the repeat row's other side (1).
+        let ledger = [pending("L3", day: 3), pending("R", day: 1, repeatTheme: true), pending("L2", day: 2),
                       row("R0", day: 9, repeatTheme: true)]
-        XCTAssertEqual(RepeatRotation(ledger: ledger, n: 3, pendingBefore: at(4)).lifeSinceRepeat, 1)
+        XCTAssertEqual(RepeatRotation(ledger: ledger, n: 3, pendingBefore: at(4)).lifeSinceRepeat, 2)
     }
 
     func testPendingAtOrAfterTheFirstNightIsLeftToTheWalk() {
