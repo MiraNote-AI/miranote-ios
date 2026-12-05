@@ -39,7 +39,7 @@ final class ThemeCooldownTests: XCTestCase {
     private func blocked(_ rows: [ThemeRow], _ ledger: [LedgerEntry], tries: [String: Date] = [:],
                          tuning: RepeatTuning = .standard) -> [String: String] {
         ThemeCooldown.blocked(rows: rows, ledger: ledger, records: records, tries: tries, tuning: tuning,
-                              at: slot, calendar: calendar)
+                              at: slot, now: slot, calendar: calendar)
     }
 
     func testCooldownGrowsWithPushesInAYear() {
@@ -107,6 +107,21 @@ final class ThemeCooldownTests: XCTestCase {
         XCTAssertNil(blocked([theme], [], tries: ["T": date(daysAgo: 7)])["T"])
     }
 
+    /// The wait after a failed try is counted to now, not to the night being
+    /// planned: a theme that failed 2 days ago is not asked again for a night
+    /// 6 days ahead, 8 days after it failed (device, 12-04).
+    func testFailedTryWaitsFromNowNotTheSlot() {
+        let theme = row("T")
+        let weekOut = slot.addingTimeInterval(6 * 86_400)
+        func result(triedDaysAgo: Int) -> String? {
+            ThemeCooldown.blocked(rows: [theme], ledger: [], records: records,
+                                  tries: ["T": date(daysAgo: triedDaysAgo)], tuning: .standard, at: weekOut,
+                                  now: slot, calendar: calendar)["T"]
+        }
+        XCTAssertEqual(result(triedDaysAgo: 2), "failed try: 5 days left")
+        XCTAssertNil(result(triedDaysAgo: 7))
+    }
+
     func testTuningChangesTheNumbers() {
         let tuning = RepeatTuning(cooldownDays: 10, stepDays: 5, siblingDays: 3, rotationN: 3, tryCooldownDays: 2)
         let rows = [row("P"), row("A", parent: "P"), row("B", parent: "P")]
@@ -141,7 +156,8 @@ final class ThemeCooldownTests: XCTestCase {
             entry.mode = "repeat"
             entry.themeId = "T"
             return ThemeCooldown.blocked(rows: [theme], ledger: [entry], records: records, tries: [:],
-                                         tuning: .standard, at: slotMorning, calendar: calendar)["T"]
+                                         tuning: .standard, at: slotMorning, now: slotMorning,
+                                         calendar: calendar)["T"]
         }
         XCTAssertNil(result(60))
         XCTAssertEqual(result(59), "cooldown: 1 day left")
@@ -170,7 +186,7 @@ final class ThemeCooldownTests: XCTestCase {
             entry.mode = "repeat"
             entry.themeId = "T"
             return ThemeCooldown.blocked(rows: [withPhotos], ledger: [entry], records: records, tries: [:],
-                                         tuning: .standard, at: slot, calendar: la)["T"]
+                                         tuning: .standard, at: slot, now: slot, calendar: la)["T"]
         }
         XCTAssertNil(result(pushed: try local(9, 21, 23, 30)))
         XCTAssertEqual(result(pushed: try local(9, 22, 0, 30)), "cooldown: 1 day left")

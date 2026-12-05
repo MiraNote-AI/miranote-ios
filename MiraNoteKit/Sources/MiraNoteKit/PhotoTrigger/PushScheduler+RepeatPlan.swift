@@ -30,7 +30,7 @@ extension PushScheduler {
             let photos = engine.deps.photos.loadAll().filter { wanted.contains($0.key) }
             cooldowns = ThemeCooldown.blocked(
                 rows: rows, ledger: deps.ledger.load(), records: photos,
-                tries: repeatTries(), tuning: tuning, at: first.slot, calendar: deps.calendar())
+                tries: repeatTries(), tuning: tuning, at: first.slot, now: deps.now(), calendar: deps.calendar())
         }
         return RepeatPlanSnapshot(tuning: tuning, lifeSinceRepeat: rotation.lifeSinceRepeat, nextTurnDay: next,
                                   cooldownDay: days.first?.slotDay, cooldowns: cooldowns)

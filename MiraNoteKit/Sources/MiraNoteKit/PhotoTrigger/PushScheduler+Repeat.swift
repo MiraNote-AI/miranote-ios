@@ -146,7 +146,7 @@ extension PushScheduler {
                 && $0.notDeliveredReason == nil
         }
         let blocked = ThemeCooldown.blocked(rows: context.rows, ledger: context.ledger, records: context.records,
-                                            tries: repeatTries(), tuning: tuning, at: slot,
+                                            tries: repeatTries(), tuning: tuning, at: slot, now: deps.now(),
                                             calendar: context.calendar)
         // A photo of a blocked push is never shown again, in a repeat push either (R11).
         let occupied = Set(standing.flatMap(\.photoIds)).union(deps.preferences.load().blockedPhotoIds)

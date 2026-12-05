@@ -181,7 +181,7 @@ extension RepeatSixtyNightsTests {
         let standing = ledger.filter(SixtyNights.stands)
         let resting = ThemeCooldown.blocked(rows: rows, ledger: ledger, records: context.records,
                                             tries: themeTries.load(), tuning: repeatTuning.load(), at: slot,
-                                            calendar: context.calendar)
+                                            now: clock.now, calendar: context.calendar)
         return ThemeCandidates.ranked(
             rows: rows, records: context.records, library: context.library,
             occupied: Set(standing.flatMap(\.photoIds)).union(preferences.load().blockedPhotoIds),

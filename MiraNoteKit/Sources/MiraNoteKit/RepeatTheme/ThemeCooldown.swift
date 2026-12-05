@@ -3,7 +3,8 @@ import Foundation
 // swiftlint:disable function_parameter_count
 /// Which repeat themes rest on a night, and why (spec H1-H3, plus the wait
 /// after a failed try). All arithmetic is in whole calendar days, against the
-/// slot being planned.
+/// slot being planned; the wait after a failed try runs to now instead, so a
+/// theme that just failed is not asked again for a night a week out.
 enum ThemeCooldown {
     /// Pushes of one theme older than this many days no longer lengthen its rest.
     static let yearDays = 365
@@ -11,7 +12,7 @@ enum ThemeCooldown {
     /// Theme id to the reason it cannot be pushed in `slot`; themes not
     /// listed are free. Reasons are for the debug page and never name photos.
     static func blocked(rows: [ThemeRow], ledger: [LedgerEntry], records: [String: ThemePhoto],
-                        tries: [String: Date], tuning: RepeatTuning, at slot: Date,
+                        tries: [String: Date], tuning: RepeatTuning, at slot: Date, now: Date,
                         calendar: Calendar) -> [String: String] {
         let standing = ledger.filter {
             $0.isRepeat && !$0.isDebug && $0.removedAt == nil && $0.removedReason == nil
@@ -24,7 +25,7 @@ enum ThemeCooldown {
             if let reason = ownReason(row, pushes: byTheme[row.id] ?? [], records: records, tuning: tuning,
                                       at: slot, calendar: calendar)
                 ?? siblingReason(row, byTheme: byTheme, byId: byId, tuning: tuning, at: slot, calendar: calendar)
-                ?? tryReason(row.id, tries: tries, tuning: tuning, at: slot, calendar: calendar) {
+                ?? tryReason(row.id, tries: tries, tuning: tuning, now: now, calendar: calendar) {
                 result[row.id] = reason
             }
         }
@@ -67,10 +68,10 @@ enum ThemeCooldown {
         return first.parentId == second.id || second.parentId == first.id
     }
 
-    private static func tryReason(_ id: String, tries: [String: Date], tuning: RepeatTuning, at slot: Date,
+    private static func tryReason(_ id: String, tries: [String: Date], tuning: RepeatTuning, now: Date,
                                   calendar: Calendar) -> String? {
         guard let tried = tries[id] else { return nil }
-        let left = tuning.tryCooldownDays - days(from: tried, to: slot, calendar: calendar)
+        let left = tuning.tryCooldownDays - days(from: tried, to: now, calendar: calendar)
         return left > 0 ? "failed try: \(left) \(left == 1 ? "day" : "days") left" : nil
     }
 }
