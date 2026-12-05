@@ -303,3 +303,72 @@ final class StarJarSaveUITests: XCTestCase {
         XCTAssertEqual(state["fadeResize"] as? Double ?? .nan, 0, accuracy: 0.5, "at one size: \(state)")
     }
 }
+
+// MARK: A first Save away from Home, dated another month
+
+extension StarJarSaveUITests {
+    /// A draft dated last month, saved for the first time from Reading: its
+    /// star went into that month's jar, so the toast names that jar, as
+    /// Home's does after the fold (#259), and VoiceOver hears it once (#276).
+    func testADraftsFirstSaveAwayFromHomeNamesItsMonthsJar() {
+        app.buttons["Start a memory"].tap()
+        XCTAssertTrue(app.buttons["mode.text"].waitForExistence(timeout: 5))
+        app.buttons["mode.text"].tap()
+        let field = app.descendants(matching: .any)["canvas.textEditor"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.typeText("A dated draft")
+        app.buttons["keyboard.done"].tap()
+        app.buttons["Home"].tap()
+        let draftToast = app.descendants(matching: .any).matching(identifier: "draft.toast").firstMatch
+        XCTAssertTrue(draftToast.waitForExistence(timeout: 5))
+
+        app.buttons["collection.Daily Log"].tap()
+        let cover = app.buttons["note.A dated draft"]
+        XCTAssertTrue(cover.waitForExistence(timeout: 5))
+        let monthsJar = "Saved to \(monthName(of: redateToLastMonth(cover)))'s star jar"
+        cover.tap()
+        app.buttons["reading.edit"].tap()
+        let save = app.buttons["Save"]
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        save.tap()
+
+        let toast = app.descendants(matching: .any).matching(identifier: "jar.toast").firstMatch
+        XCTAssertTrue(toast.waitForExistence(timeout: 5), "the first Save says where the star went")
+        XCTAssertEqual(toast.label, monthsJar, "that month's jar, not the header's")
+        XCTAssertTrue(app.buttons["reading.back"].exists, "shown over Reading")
+        let announced = homeState["announcements"] as? [String] ?? []
+        XCTAssertEqual(announced.filter { $0.localizedCaseInsensitiveContains("star jar") },
+                       [monthsJar], "VoiceOver hears it once: \(announced)")
+    }
+
+    /// Dates the page under `cover` the 15th of last month, from its
+    /// "Change date" sheet; that day.
+    private func redateToLastMonth(_ cover: XCUIElement) -> Date {
+        cover.press(forDuration: 1.0)
+        let change = app.buttons["Change date"]
+        XCTAssertTrue(change.waitForExistence(timeout: 5), "the cover's menu")
+        change.tap()
+        let picker = app.datePickers.firstMatch
+        XCTAssertTrue(picker.waitForExistence(timeout: 5), "the date sheet")
+        picker.buttons["Previous Month"].tap()
+        let fifteenth = picker.buttons.matching(NSPredicate(format: "label ENDSWITH ' 15'")).firstMatch
+        XCTAssertTrue(fifteenth.waitForExistence(timeout: 5), "the 15th: \(picker.debugDescription)")
+        fifteenth.tap()
+        app.buttons["Done"].tap()
+        XCTAssertTrue(picker.waitForNonExistence(timeout: 5), "the sheet closes")
+        let calendar = Calendar.current
+        var day = calendar.dateComponents([.year, .month], from: calendar.date(byAdding: .month, value: -1, to: .now)!)
+        day.day = 15
+        return calendar.date(from: day)!
+    }
+
+    /// `day`'s month as a Save names its jar, in English: "November", or
+    /// "December 2025" from another year.
+    private func monthName(of day: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US")
+        let thisYear = Calendar.current.isDate(day, equalTo: .now, toGranularity: .year)
+        formatter.setLocalizedDateFormatFromTemplate(thisYear ? "MMMM" : "MMMMyyyy")
+        return formatter.string(from: day)
+    }
+}
