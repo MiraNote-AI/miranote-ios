@@ -339,7 +339,8 @@ extension CanvasMiraFidelityUITests {
     // spoken ones -- and comes up with the words once they land.
     func testReopeningTheChatWhileATakeIsWrittenDownKeepsTheKeyboardDown() {
         app.terminate()
-        app.launchArguments += ["-TRANSCRIBE_DELAY", "5000"]
+        // Long enough to close and open the chat again while it is out.
+        app.launchArguments += ["-TRANSCRIBE_DELAY", "12000"]
         app.launch()
         XCTAssertTrue(app.buttons["Start a memory"].waitForExistence(timeout: 8))
         app.buttons["Start a memory"].tap()
@@ -355,7 +356,7 @@ extension CanvasMiraFidelityUITests {
         XCTAssertFalse(app.keyboards.firstMatch.exists, "the keyboard came up on the hidden field")
         let landed = NSPredicate(format: "value == %@", "make it warmer Transcribed voice note (mock)")
         XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: landed, object: app.miraInput)],
-                                        timeout: 8), .completed, "the words land: \(app.miraInput.value ?? "")")
+                                        timeout: 15), .completed, "the words land: \(app.miraInput.value ?? "")")
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 3), "the keyboard comes with the words")
     }
 }
