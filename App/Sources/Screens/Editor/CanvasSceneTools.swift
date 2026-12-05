@@ -214,10 +214,13 @@ extension CanvasScene {
         editor.commitPreview(of: state.original)
     }
 
-    /// A Polish chip: Original, Clean up or Expand. Not while the block's
-    /// own take is out (#283), as for Send.
+    /// A Polish chip: Original, Clean up or Expand. Not while either mic's
+    /// take is out (#283), as for Send.
     func pickRewrite(_ choice: TextRewriteSession.Choice) {
-        guard writingDictation(into: .block) == .idle else { return }
+        // Not while a take's words are on their way, as Send: a version
+        // would miss the block's words, which would land on it afterwards.
+        guard writingDictation(into: .block) == .idle,
+              writingDictation(into: .ask) == .idle else { return }
         // The words selected now (#238): other words start a new session.
         rescope(to: currentWordSelection())
         guard var state = rewrite, let id = editor.editingTextItemID else { return }

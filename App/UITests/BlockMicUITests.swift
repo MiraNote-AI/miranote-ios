@@ -149,17 +149,18 @@ final class BlockMicUITests: TextToolUITestCase {
         XCTAssertTrue(waitForField("==", spoken), "the session's Original has the take's words: \(fieldValue())")
     }
 
-    /// The box's own take never holds the chips: its words are what to ask
-    /// Mira, not the block's.
-    func testTheBoxsTakeLeavesThePolishChipsLive() {
+    /// The box's own take holds the chips too, as it holds Send: the row
+    /// waits while any take is out.
+    func testTheBoxsTakeHoldsThePolishChipsToo() {
         relaunchWithASlowTranscriber()
         startWriting("we walked")
         app.openTextRow("style.ai")
+        XCTAssertTrue(app.buttons["style.ai.expand"].isEnabled, "before the take")
         app.startTake("style.mic")
-        XCTAssertTrue(app.buttons["style.ai.expand"].isEnabled, "while the box's take listens")
+        XCTAssertFalse(app.buttons["style.ai.expand"].isEnabled, "while the box's take listens")
         app.finishTake("style.mic")
         XCTAssertTrue(app.micWritingDown("style.mic").waitForExistence(timeout: 3))
-        XCTAssertTrue(app.buttons["style.ai.expand"].isEnabled, "while the box's words are on their way")
+        XCTAssertFalse(app.buttons["style.ai.expand"].isEnabled, "while the box's words are on their way")
     }
 
     /// The box's take, started while the block's is still being written
@@ -178,6 +179,29 @@ final class BlockMicUITests: TextToolUITestCase {
         XCTAssertTrue(waitForField("==", "we walked Transcribed voice note (mock)", timeout: 12),
                       "the block's words land: \(fieldValue())")
         XCTAssertTrue(waitForEnabled(app.buttons["style.ai.expand"]), "Expand is back once they land")
+    }
+
+    /// The Polish row waits for the block's take as Send does: Expand
+    /// then would expand the block without the spoken words, which would
+    /// land after the version.
+    func testThePolishRowWaitsForTheBlocksTakeStillBeingWrittenDown() {
+        relaunchWithASlowTranscriber()
+        startWriting("Lunch by the lake")
+        app.openTextRow("style.ai")
+        let expand = app.buttons["style.ai.expand"]
+        XCTAssertTrue(expand.isEnabled)
+        app.take("block.mic")
+        XCTAssertTrue(app.micWritingDown("block.mic").waitForExistence(timeout: 3))
+        XCTAssertFalse(expand.isEnabled, "Expand would miss the spoken words")
+        expand.tap()
+
+        let spoken = "Lunch by the lake Transcribed voice note (mock)"
+        XCTAssertTrue(waitForField("==", spoken, timeout: 12),
+                      "the words land on the block as it was, not expanded: \(fieldValue())")
+        XCTAssertTrue(expand.isEnabled, "the row is back once they land")
+        expand.tap()
+        XCTAssertTrue(waitForField("==", "\(spoken)\n\n(expanded draft -- mock)"),
+                      "the version has the spoken words: \(fieldValue())")
     }
 
     /// Done while the box's take is written down: the writing ends at once
