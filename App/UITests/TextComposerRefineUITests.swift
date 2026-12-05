@@ -12,7 +12,7 @@ import XCTest
 final class TextComposerRefineUITests: TextToolUITestCase {
     private var field: XCUIElement { any("canvas.textEditor") }
     private var ask: XCUIElement { app.descendants(matching: .any)["writing.ask"] }
-    private var go: XCUIElement { app.buttons["writing.go"] }
+    private var go: XCUIElement { app.buttons["writing.send"] }
 
     /// Write a block, Back, tap the composer: the same block is written
     /// again, keyboard up, the caret in the chat box, and the Mira chat

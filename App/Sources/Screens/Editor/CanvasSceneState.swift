@@ -69,7 +69,7 @@ struct RewriteState {
     var scope: TextSelectionScope?
     /// Where each version's new words sit in its block, to select them.
     var newWords: [TextRewriteSession.Choice: NSRange] = [:]
-    /// Where the new words of the rewrite Go asked for sit.
+    /// Where the new words of the rewrite Send asked for sit.
     var requestedWords: NSRange?
 
     init(session: TextRewriteSession, original: CanvasItem, scope: TextSelectionScope? = nil) {
@@ -89,7 +89,7 @@ struct RewriteState {
         }
     }
 
-    /// A chip's version or Go's rewrite is on the page, not Original.
+    /// A chip's version or Send's rewrite is on the page, not Original.
     var showsAVersion: Bool { session.selected != .original }
 
     /// Typing or dictation took over: the whole block from here.

@@ -29,7 +29,7 @@ enum WordSelection: Equatable {
 
 /// The words selected in the block when the caret left it for the chat box
 /// (design.md Q1): the block's field keeps its selection there but draws
-/// none, so the box's Go and its caption work from this. Taken when the
+/// none, so the box's Send and its caption work from this. Taken when the
 /// block's field ends editing, and let go when it takes the caret back --
 /// its live selection counts again -- or when its words change.
 struct WritingSelectionSnapshot: Equatable {
@@ -71,7 +71,7 @@ extension CanvasScene {
         return WordSelection(picked.range, in: text, composing: picked.composing)
     }
 
-    /// Matches the session to the words selected at a chip tap or Go
+    /// Matches the session to the words selected at a chip tap or Send
     /// (design.md Q5). The same words, or only a caret while a version
     /// shows, keep it. Other words, the whole block after selected words,
     /// or a caret with no version showing start a new session; a version
@@ -158,7 +158,7 @@ extension CanvasScene {
         return NSRange(first...last, in: expanded)
     }
 
-    /// Go's rewrite as the whole block: of the selected words, with where
+    /// Send's rewrite as the whole block: of the selected words, with where
     /// the new words sit, or of the whole block, as before.
     func requestedRewrite(
         of source: String, scope: TextSelectionScope?, asked words: String
@@ -192,7 +192,7 @@ extension CanvasScene {
     /// gives them to the field on its next update, which leaves the caret
     /// at the block's end (probed): the selection is set on the next
     /// main-actor turn after that, retried for up to a second while the
-    /// field catches up or takes the caret back (Go). Never when the block
+    /// field catches up or takes the caret back (Send). Never when the block
     /// lost the caret to something else, such as a first-use sheet.
     func selectWrittenWords(_ range: NSRange, in text: String) {
         Task { @MainActor in
@@ -208,7 +208,7 @@ extension CanvasScene {
     // MARK: Saying what changed
 
     /// VoiceOver hears the change: "Mira added: ..." for Expand, "Changed
-    /// the selected words." for Clean up and Go.
+    /// the selected words." for Clean up and Send.
     func announceSelectedVersion() {
         guard let state = rewrite, state.showsAVersion, let range = state.shownWords else { return }
         let line: String

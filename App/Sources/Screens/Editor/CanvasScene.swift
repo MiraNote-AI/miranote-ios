@@ -64,8 +64,8 @@ struct CanvasScene: View {
     @State private var textToolsShown = false
     /// This open's wait for a keyboard that may never come.
     @State private var textToolsWait: Task<Void, Never>?
-    /// The chat-box mic's press in progress.
-    @State var dictationPress: (start: Date, wasLive: Bool)?
+    /// When the chat-box mic was tapped: its clock runs from here.
+    @State var dictationSince: Date?
     @State var miraPrompt = ""
     /// The Mira canvas chat (screen 06) is up over the canvas.
     @State var miraChatOpen = false
@@ -77,9 +77,13 @@ struct CanvasScene: View {
     @State var lastMiraTake: Task<Void, Never>?
     /// Why the last Mira chat take brought no words, over the question box.
     @State var miraNotice: String?
-    /// The Mira chat mic's press in progress (hold to talk, or a tap toggle).
-    @State var miraPress: (start: Date, wasLive: Bool)?
-    /// A hold ended before the mic came up: finish as soon as it is live.
+    /// When the Mira chat mic was tapped: its clock runs from here.
+    @State var miraSince: Date?
+    /// The question's caret (a UTF-16 offset), and where it was when the
+    /// mic was tapped: the take's words land there.
+    @State var miraCaret: Int?
+    @State var miraTakeCaret: Int?
+    /// Finished before the mic came up: finish as soon as it is live.
     @State var miraFinishWhenLive = false
     /// The top of the text tools (or color sheet) over the keyboard, global.
     @State private var textToolsTop: CGFloat?
@@ -193,7 +197,9 @@ struct CanvasScene: View {
     @FocusState var textFocus: CanvasItem.ID?
     /// The caret is in the chat box while writing: still writing (F6B).
     @FocusState var writingAskFocus: Bool
-    @FocusState var miraFocus: Bool
+    /// The Mira chat's question has the keyboard (its field is a text view,
+    /// not a SwiftUI one: plain state, not a FocusState).
+    @State var miraFocus = false
 
     private let soundStore = SoundFileStore()
     private let imageStore = ImageFileStore()
@@ -553,10 +559,9 @@ struct CanvasScene: View {
             WritingEscape.stop()
         }
         .onChange(of: scenePhase) { _, phase in
-            // A hold the system interrupted never ends: the mic stops when
-            // the app leaves the foreground, the take kept as if let go. A
-            // Voice recording stops as if Stop were pressed: what it
-            // captured goes on the page.
+            // The mic stops when the app leaves the foreground, the take
+            // kept as if finished. A Voice recording stops as if Stop were
+            // pressed: what it captured goes on the page.
             if phase != .active {
                 leftForeground += 1
                 stopDictationForBackground()
@@ -569,7 +574,7 @@ struct CanvasScene: View {
                 .receive(on: RunLoop.main)
         ) { note in
             // A call, Siri or an alarm takes the audio: the recorder stops
-            // capturing, so a live take ends as if let go (#218), and a
+            // capturing, so a live take ends as if finished (#218), and a
             // Voice recording as if Stop were pressed. The mic stays off
             // when the interruption ends. (iOS 16 and later never send the
             // old `appWasSuspended` reason, so none is filtered.)
@@ -854,6 +859,7 @@ struct CanvasScene: View {
                     editor: editor,
                     prompt: $miraPrompt,
                     placeholder: "Ask Mira to refine...",
+                    goNote: miraGoNote,
                     onTap: {}
                 )
                 .allowsHitTesting(false)

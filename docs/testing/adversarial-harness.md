@@ -36,7 +36,7 @@ Models:
   picks arrive, fail, stall, are removed or their batch cancelled, in any
   order. Invariants: Send is never held once nothing loads; no photo lost or
   duplicated; order kept within a batch; at most four; `canSend` honest.
-- `ChatVoiceModel` -- hold to talk with a gated mic start and transcriber.
+- `ChatVoiceModel` -- tap to dictate with a gated mic start and transcriber.
   Invariants: never two mics, none left on when idle, "Transcribing..."
   never sticks, words land at most once.
 
@@ -110,18 +110,12 @@ element `debug.state` whose label is JSON, refreshed four times a second:
 Delay hooks (launch arguments, `-UITEST` only): `-TRANSCRIBE_DELAY <ms>`,
 `-TRANSCRIBE_FIRST_DELAY <ms>`, `-MIC_START_DELAY <ms>`, `-AI_EDIT_DELAY
 <ms>`, `-CHAT_DELAY <ms>`, `-IMPORT_DELAY <ms>`, `-EXPORT_DELAY <ms>`,
-`-GENERATE_DELAY <ms>`, `-TEXT_MODE_BEAT <ms>`, `-HOLD_INTERRUPT_AFTER
-<ms>`. System-interruption hooks (#218): `-STRIP_TOUCH_CANCEL_AFTER
-<ms>` (the chat-box mic's or the Mira strip's press loses its touch, as
-when the system takes it) and `-AUDIO_INTERRUPT_AFTER <ms>` (the audio
-session is interrupted that long after a mic goes live, as by a call).
-Transcript hooks: `-NUMBER_TAKES` (each take's words end with its
-number, in the order the takes were let go), `-TIME_TAKES` (each take's
-words end with how long it recorded, in whole seconds) and
-`-FAIL_FIRST_TAKE` (the first take fails); `-HOLD_FIRST_TAKE` (the
-first take answers once a second is sent, the second after the first;
-with no second take the first never answers); `-FAIL_LATER_MICS` (every
-mic after the first takes 4 s to fail). Screenshot hooks: `-STICKER_SAMPLE <SF Symbol>` (a
+`-GENERATE_DELAY <ms>`, `-TEXT_MODE_BEAT <ms>`. System-interruption hook
+(#218): `-AUDIO_INTERRUPT_AFTER <ms>` (the audio session is interrupted
+that long after a canvas mic goes live, as by a call).
+Transcript hooks: `-TIME_TAKES` (each take's words end with how long it
+recorded, in whole seconds) and `-FAIL_FIRST_TAKE` (the first take
+fails). Screenshot hooks: `-STICKER_SAMPLE <SF Symbol>` (a
 die-cut sticker of that symbol stands in for the made one) and
 `-OWNER_SHOTS` (keeps the mock services but hides test-only controls such
 as the Samples pill, so frames match a Release build).
@@ -130,7 +124,7 @@ as the Samples pill, so frames match a Release build).
 
 `MonkeyUITests` launches with one random delay hook and performs random
 taps, long-presses, drags, tool switches, Done / Cancel / Undo, typing,
-strip holds, recorder buttons, and Home / background / foreground. After
+dictation takes, recorder buttons, and Home / background / foreground. After
 every event it reads the probe and checks: no mic on unless something shows
 it listening (re-checked after 1.2 s), Done never leaves the block it ended
 overlapping something new, no element off the page, no crash. A failure

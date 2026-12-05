@@ -1,16 +1,22 @@
 import SwiftUI
 
 /// The handoff's 54 pt glass composer: its leading content from x 17 and an
-/// ink 52x34 action pill (Go, Apply, Add; Generate is 74) at x 271 of 342 --
+/// ink 52x34 action pill (Apply, Add; Generate is 74) at x 271 of 342 --
 /// 19 from the trailing edge, vertically centered. The canvas, the
 /// Background tool and every tool page (screens 23-36) use this one.
+/// Asking Mira, the action is the round ink Send (arrow up) of every Mira
+/// composer, not a "Go" pill (team lead, 2026-12-02).
 struct ComposerCapsule<Leading: View>: View {
-    let action: String
+    /// The pill's words; nil draws the round Send.
+    let action: String?
     let actionID: String
     let canAct: Bool
+    /// The round Send's work is under way: a spinner in its place.
+    var working = false
     var actionWidth: CGFloat = 52
-    /// Why the pill waits (the canvas's Go: a take from the Mira chat still
-    /// being written down): VoiceOver hears it, and the pill dims meanwhile.
+    /// Why the pill waits (the canvas's Send: a take from the Mira chat still
+    /// being written down), or what its work is doing (the sticker panel's
+    /// "Working..."): VoiceOver hears it, and a waiting pill dims meanwhile.
     var actionNote: String?
     let onAct: () -> Void
     @ViewBuilder var leading: () -> Leading
@@ -19,26 +25,45 @@ struct ComposerCapsule<Leading: View>: View {
         HStack(spacing: 8) {
             leading()
             Button(action: onAct) {
-                Text(copy: action)
-                    .font(.miraComposerAction)
-                    .foregroundStyle(Palette.onInk)
-                    // A margin inside the pill for the 16 pt label.
-                    .padding(.horizontal, 14)
-                    .frame(minWidth: actionWidth)
-                    .frame(height: 34)
-                    .background(Capsule().fill(Palette.ink))
+                if let action {
+                    Text(copy: action)
+                        .font(.miraComposerAction)
+                        .foregroundStyle(Palette.onInk)
+                        // A margin inside the pill for the 16 pt label.
+                        .padding(.horizontal, 14)
+                        .frame(minWidth: actionWidth)
+                        .frame(height: 34)
+                        .background(Capsule().fill(Palette.ink))
+                        .minimumHitTarget()
+                } else {
+                    ZStack {
+                        if working {
+                            ProgressView()
+                                .controlSize(.small)
+                                .tint(Palette.onInk)
+                        } else {
+                            Image(systemName: "arrow.up")
+                                .font(.system(size: 16, weight: .bold))
+                                .foregroundStyle(Palette.onInk)
+                        }
+                    }
+                    .frame(width: 34, height: 34)
+                    .background(Circle().fill(Palette.ink))
                     .minimumHitTarget()
+                }
             }
             // The handoff draws the pill in full ink at rest: it stays
             // disabled with nothing to send, but is not greyed out.
             .buttonStyle(ComposerActionStyle())
             .disabled(!canAct)
-            // A pill waiting on its words dims as the chat's Go does: they
+            // A pill waiting on its words dims as the chat's Send does: they
             // are typed, so a full-ink pill that does nothing on a tap
             // would look broken. The empty pill keeps its ink -- the empty
-            // composer already says there is nothing to send.
-            .opacity(actionNote == nil ? 1 : 0.6)
+            // composer already says there is nothing to send -- and so does
+            // the spinner, which shows the work itself.
+            .opacity(actionNote == nil || working ? 1 : 0.6)
             .accessibilityValue(actionNote ?? "")
+            .accessibilityLabel(action.map { Text(copy: $0) } ?? Text("Send"))
             .accessibilityIdentifier(actionID)
         }
         .padding(.leading, 17)

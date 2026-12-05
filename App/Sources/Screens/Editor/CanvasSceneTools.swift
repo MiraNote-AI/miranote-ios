@@ -72,18 +72,17 @@ extension CanvasScene {
             WritingChatBox(
                 ask: $writingAsk,
                 focus: $writingAskFocus,
-                listening: dictating,
+                dictation: writingDictation,
                 recorder: dictating ? recorder : nil,
-                status: micStatus ?? "",
                 canGo: !(editingBlock?.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true),
                 asking: rewriteAsk != nil,
                 hint: selectionCaption == nil ? nil : String(appCopy: "Changes only the selected words."),
                 onGo: askToRewrite,
-                onPress: { if dictationPress == nil { pressDictation() } },
-                onRelease: releaseDictation,
-                // The system took the touch: the take ends as if let go (#218).
-                onCancel: stopDictationForBackground,
-                onToggle: { dictating ? stopDictation() : startDictation() },
+                onMic: tapDictation,
+                // The x: the take ends, nothing kept.
+                onCancel: cancelDictationIfNeeded,
+                onFinish: stopDictation,
+                onSystemStop: stopDictationForBackground,
                 onEscape: endTextEditing
             )
             .padding(.horizontal, Metrics.chromeInset)
@@ -111,20 +110,17 @@ extension CanvasScene {
         .onAppear { TextOpenTiming.markAccessoryShown() }
     }
 
-    /// The mic's state as VoiceOver reads it: a new take listening while
-    /// an earlier one is written down reads as listening.
-    private var micStatus: String? {
-        if dictating { return String(appCopy: "Listening...") }
-        return dictationCaption
+    /// The take as the chat box shows it: listening from the tap (the mic
+    /// may still be coming up), then its words on their way to the block.
+    var writingDictation: ComposerDictation {
+        if let since = dictationSince, dictating || startingMic == .text { return .listening(since: since) }
+        return writingDown ? .writingDown : .idle
     }
 
-    /// The caption over the rows: the words on their way, or why nothing
-    /// landed or a rewrite failed (the free limit among them, #213). The
-    /// chat box itself says "Listening...". Either comes before the
-    /// selected words' caption (#238).
-    private var dictationCaption: String? {
-        writingDown ? String(appCopy: "Writing it down...") : dictationHint
-    }
+    /// The caption over the rows: why nothing landed or a rewrite failed
+    /// (the free limit among them, #213). The chat box itself shows the
+    /// take. It comes before the selected words' caption (#238).
+    private var dictationCaption: String? { dictationHint }
 
     // MARK: Ending a session
 
@@ -240,14 +236,17 @@ extension CanvasScene {
         }
     }
 
-    /// The chat box's Go (F6B, H3A): Mira rewrites the block as the words
+    /// The chat box's Send (F6B, H3A): Mira rewrites the block as the words
     /// ask, and the rewrite previews in place on the Polish row with no
     /// chip selected -- Original text reverts, Clean up and Expand still
     /// work -- and the caret goes back to the block. A failure leaves the
     /// words and the caret in the box, to send again.
     private func askToRewrite() {
         let words = writingAsk.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !words.isEmpty, rewriteAsk == nil, let id = editor.editingTextItemID else { return }
+        // Not while a take's words are on their way to the block: the
+        // rewrite would miss them.
+        guard !words.isEmpty, rewriteAsk == nil, writingDictation == .idle,
+              let id = editor.editingTextItemID else { return }
         // The words selected when the caret moved to the box (#238).
         let selection = currentWordSelection()
         if textRow != .ai { selectTextTool(.ai) }
@@ -269,7 +268,7 @@ extension CanvasScene {
                 rewrite = now
                 if let shown {
                     showVersion(shown, in: id)
-                    // Words typed in the box since Go stay.
+                    // Words typed in the box since Send stay.
                     if writingAsk.trimmingCharacters(in: .whitespacesAndNewlines) == words { writingAsk = "" }
                     textFocus = id
                 }

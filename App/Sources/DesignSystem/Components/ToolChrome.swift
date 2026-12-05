@@ -7,7 +7,13 @@ struct ToolComposer: View {
     /// The typed words; nil when the page takes none and the copy only says
     /// what the action does ("Open Photo Library").
     var text: Binding<String>?
-    let action: String
+    /// The pill's words; nil: the round Send (`ComposerCapsule`).
+    let action: String?
+    /// The round Send's work is under way.
+    var working = false
+    /// What the action is doing or waiting for, for VoiceOver
+    /// (`ComposerCapsule.actionNote`): "Working..." while Mira edits.
+    var actionNote: String?
     var actionWidth: CGFloat = 52
     var actionEnabled = true
     let fieldID: String
@@ -18,14 +24,15 @@ struct ToolComposer: View {
 
     var body: some View {
         ComposerCapsule(
-            action: action, actionID: actionID, canAct: actionEnabled, actionWidth: actionWidth, onAct: onAction
+            action: action, actionID: actionID, canAct: actionEnabled, working: working,
+            actionWidth: actionWidth, actionNote: actionNote, onAct: onAction
         ) {
             Group {
                 if let text {
                     TextField(placeholder, text: text, prompt: Text(copy: placeholder).foregroundStyle(Palette.muted))
                         .foregroundStyle(Palette.ink)
                         .tint(Palette.forest)
-                        .submitLabel(.go)
+                        .submitLabel(action == nil ? .send : .go)
                         .onSubmit { if actionEnabled { onAction() } }
                         .modifier(OptionalFocus(focus: focus))
                         // VoiceOver names the field by its title, a plain

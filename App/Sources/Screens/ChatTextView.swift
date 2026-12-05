@@ -16,6 +16,9 @@ struct ChatTextView: UIViewRepresentable {
     /// Where the caret is, as a UTF-16 offset: dictated words land there,
     /// and setting it moves the caret (just after words that landed).
     var caret: Binding<Int?>?
+    var identifier = "chat.field"
+    var label = String(appCopy: "Message Mira")
+    var keyboardAppearance = UIKeyboardAppearance.default
     let onSend: () -> Void
 
     static let minHeight: CGFloat = 34
@@ -32,8 +35,9 @@ struct ChatTextView: UIViewRepresentable {
         view.returnKeyType = .send
         view.textContainer.lineFragmentPadding = 0
         view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        view.accessibilityLabel = String(appCopy: "Message Mira")
-        view.accessibilityIdentifier = "chat.field"
+        view.keyboardAppearance = keyboardAppearance
+        view.accessibilityLabel = label
+        view.accessibilityIdentifier = identifier
         return view
     }
 

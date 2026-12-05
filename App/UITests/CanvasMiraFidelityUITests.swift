@@ -28,7 +28,7 @@ final class CanvasMiraFidelityUITests: XCTestCase {
     }
 
     /// The Mira chat's mic, on the question box's right.
-    private var miraMic: XCUIElement { app.descendants(matching: .any)["mira.dictation"] }
+    private var miraMic: XCUIElement { app.buttons["mira.dictation"] }
 
     private func waitGone(_ element: XCUIElement, _ message: String) {
         let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: element)
@@ -60,6 +60,7 @@ final class CanvasMiraFidelityUITests: XCTestCase {
         waitGone(app.miraInput, "Done closes the chat")
         XCTAssertEqual(app.miraComposer.label, "a draft for later", "the draft waits in the composer")
         XCTAssertTrue(app.buttons["mira.go"].isEnabled)
+        XCTAssertEqual(app.buttons["mira.go"].label, "Send", "the round Send, not Go")
     }
 
     // A quick action closes the chat and runs its turn.
@@ -138,29 +139,30 @@ final class CanvasMiraFidelityUITests: XCTestCase {
         XCTAssertTrue((34...80).contains(aboveBottom), "the box sits over the home indicator: \(aboveBottom) pt")
     }
 
-    // As the writing chat box: the mic while the box is empty, Go once
-    // there are words, the mic again once they are cleared; Go sends.
-    func testTheMicBecomesGoWithWordsAndGoSends() {
+    // The shared composer (Q2A): the mic alone while the box is empty, the
+    // round Send beside it once there are words, Send gone once they are
+    // cleared; Send sends.
+    func testSendJoinsTheMicWithWordsAndSends() {
         addText("sunny afternoon by the bridge")
         app.letGoOfTheSelection()
         app.openMiraChat()
-        let go = app.buttons["mira.ask"]
+        let send = app.buttons["mira.ask"]
         XCTAssertTrue(miraMic.exists)
-        XCTAssertFalse(go.exists, "no Go without words")
+        XCTAssertFalse(send.exists, "no Send without words")
         app.miraInput.typeText("polish")
-        XCTAssertTrue(go.waitForExistence(timeout: 3), "words bring Go")
-        XCTAssertFalse(miraMic.exists, "Go takes the mic's place")
+        XCTAssertTrue(send.waitForExistence(timeout: 3), "words bring Send")
+        XCTAssertEqual(send.label, "Send")
+        XCTAssertTrue(miraMic.exists, "the mic stays beside Send")
         app.miraInput.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 6))
-        XCTAssertTrue(miraMic.waitForExistence(timeout: 3), "cleared: the mic is back")
+        XCTAssertTrue(send.waitForNonExistence(timeout: 3), "cleared: Send goes")
         app.miraInput.typeText("polish the text")
-        go.tap()
-        waitGone(app.miraInput, "Go sends: the chat steps aside for the turn")
+        send.tap()
+        waitGone(app.miraInput, "Send sends: the chat steps aside for the turn")
         XCTAssertTrue(app.staticTexts["mira.receipt"].waitForExistence(timeout: 8), "the ask ran")
     }
 
-    // The transcriber unreachable (a 503): the hint that lived in the strip
-    // shows over the box, by the mic, as the writing chat box shows it; the
-    // mic says it too.
+    // The transcriber unreachable (a 503): the hint shows over the box, by
+    // the mic, as the writing chat box shows it.
     func testAnUnreachableTranscriberSaysSoByTheMic() {
         app.terminate()
         app.launchArguments += ["-FAIL_FIRST_TAKE"]
@@ -168,65 +170,88 @@ final class CanvasMiraFidelityUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Start a memory"].waitForExistence(timeout: 8))
         app.buttons["Start a memory"].tap()
         app.openMiraChat()
-        miraMic.press(forDuration: 1.2)
+        app.take("mira.dictation")
         let hint = "Couldn't reach the transcriber -- try again?"
         let caption = app.staticTexts["mira.caption"]
         XCTAssertTrue(caption.waitForExistence(timeout: 8), "the hint shows")
         XCTAssertEqual(caption.label, hint)
-        XCTAssertEqual(miraMic.value as? String, hint)
         XCTAssertLessThan(caption.frame.maxY, miraMic.frame.minY + 6, "over the box, by the mic")
         XCTAssertEqual(app.miraInput.value as? String ?? "", "", "nothing landed")
     }
 
-    // Hold to talk: the words land in the question for editing -- nothing
-    // is sent by itself.
-    func testHoldToDictateFillsTheQuestion() {
+    // Tap to dictate (Q1A): the words land in the question for editing --
+    // nothing is sent by itself.
+    func testDictationFillsTheQuestion() {
         app.openMiraChat()
-        miraMic.press(forDuration: 1.2)
-        let filled = NSPredicate(format: "value CONTAINS %@", "Transcribed voice note (mock)")
+        XCTAssertEqual(miraMic.label, "Dictate")
+        app.take("mira.dictation")
+        let filled = NSPredicate(format: "value == %@", "Transcribed voice note (mock)")
         expectation(for: filled, evaluatedWith: app.miraInput)
         waitForExpectations(timeout: 5)
         XCTAssertTrue(app.miraInput.exists, "still in the chat, nothing sent")
         XCTAssertFalse(app.staticTexts["mira.receipt"].exists)
     }
 
-    // A quick tap (how VoiceOver, Voice Control and Switch Control
-    // activate it) leaves the mic listening; the next tap ends the take.
-    func testATapTogglesTheMic() {
-        app.openMiraChat()
-        miraMic.tap()
-        expectation(for: NSPredicate(format: "value == %@", "Listening..."), evaluatedWith: miraMic)
-        waitForExpectations(timeout: 5)
-        XCTAssertFalse((app.miraInput.value as? String ?? "").contains("Transcribed"), "nothing taken yet")
-
-        miraMic.tap()
-        let filled = NSPredicate(format: "value CONTAINS %@", "Transcribed voice note (mock)")
-        expectation(for: filled, evaluatedWith: app.miraInput)
-        waitForExpectations(timeout: 5)
-    }
-
-    // The first take's words land while the next press's mic is still
-    // coming up: Go must not take the mic's place under the finger, or the
-    // lift ends nothing and that take stays live. The mic stays until the
-    // finger lifts, so the second take ends there and both land.
-    func testATakeLandingUnderTheNextPressKeepsTheMic() {
+    // #261: a take finished and still being written down holds Send (and
+    // Return): the question would go without the spoken words, which would
+    // land later as a stale draft. They join the typed words, then Send
+    // sends the whole question.
+    func testSendWaitsForATakeStillBeingWrittenDown() {
         app.terminate()
-        app.launchArguments += ["-MIC_START_DELAY", "2500", "-TRANSCRIBE_FIRST_DELAY", "2000", "-TIME_TAKES"]
+        app.launchArguments += ["-TRANSCRIBE_DELAY", "4000"]
         app.launch()
         XCTAssertTrue(app.buttons["Start a memory"].waitForExistence(timeout: 8))
         app.buttons["Start a memory"].tap()
+        addText("Lunch by the lake")
+        app.letGoOfTheSelection()
         app.openMiraChat()
-        miraMic.press(forDuration: 3.5)
-        // The first take's words land about 2 s into this press, before its
-        // mic is up at 2.5 s.
-        miraMic.press(forDuration: 5)
-        let both = #"Transcribed voice note \(mock\) \([0-2] s\) Transcribed voice note \(mock\) \([1-3] s\)"#
-        let landed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value MATCHES %@", both),
-                                               object: app.miraInput)
-        XCTAssertEqual(XCTWaiter().wait(for: [landed], timeout: 10), .completed,
-                       "the second take never ended: \(app.miraInput.value ?? "")")
-        let probe = app.descendants(matching: .any).matching(identifier: "debug.state").firstMatch
-        XCTAssertTrue(probe.label.contains("\"micLive\":0"), "the mic stayed on: \(probe.label)")
+        app.miraInput.typeText("make it warmer")
+        app.take("mira.dictation")
+        let send = app.buttons["mira.ask"]
+        XCTAssertTrue(app.micWritingDown("mira.dictation").waitForExistence(timeout: 3))
+        XCTAssertFalse(send.isEnabled, "Send sends before the take's words land")
+        XCTAssertEqual(send.value as? String, "Writing it down...", "VoiceOver hears why Send waits")
+        send.tap()
+        XCTAssertTrue(app.miraInput.exists, "nothing was sent")
+        let both = NSPredicate(format: "value == %@", "make it warmer Transcribed voice note (mock)")
+        let landed = XCTNSPredicateExpectation(predicate: both, object: app.miraInput)
+        XCTAssertEqual(XCTWaiter().wait(for: [landed], timeout: 8), .completed,
+                       "the take did not join the box: \(app.miraInput.value ?? "")")
+        XCTAssertTrue(send.isEnabled, "Send is back once the words land")
+        send.tap()
+        waitGone(app.miraInput, "Send sends: the chat steps aside for the turn")
+        XCTAssertTrue(app.staticTexts["mira.receipt"].waitForExistence(timeout: 8), "the ask ran")
+    }
+
+    // #261 on the resting composer too: the chat closed while a take is
+    // written down, its Send waits for the words as well.
+    func testTheRestingComposerWaitsForATakeStillBeingWrittenDown() {
+        app.terminate()
+        app.launchArguments += ["-TRANSCRIBE_DELAY", "4000"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Start a memory"].waitForExistence(timeout: 8))
+        app.buttons["Start a memory"].tap()
+        addText("Lunch by the lake")
+        app.letGoOfTheSelection()
+        app.openMiraChat()
+        app.miraInput.typeText("make it warmer")
+        app.take("mira.dictation")
+        XCTAssertTrue(app.micWritingDown("mira.dictation").waitForExistence(timeout: 3))
+        app.buttons["Canvas"].tap()
+        waitGone(app.miraInput, "Canvas closes the chat")
+        let send = app.buttons["mira.go"]
+        XCTAssertTrue(send.waitForExistence(timeout: 3))
+        XCTAssertFalse(send.isEnabled, "Send would go without the spoken words")
+        XCTAssertEqual(send.value as? String, "Writing it down...", "VoiceOver hears why Send waits")
+        send.tap()
+        let landed = NSPredicate(format: "label == %@", "make it warmer Transcribed voice note (mock)")
+        let words = XCTNSPredicateExpectation(predicate: landed, object: app.miraComposer)
+        XCTAssertEqual(XCTWaiter().wait(for: [words], timeout: 8), .completed,
+                       "the words land in the draft: \(app.miraComposer.label)")
+        XCTAssertFalse(app.staticTexts["mira.receipt"].exists, "nothing was sent")
+        XCTAssertTrue(send.isEnabled, "Send is back once they land")
+        send.tap()
+        XCTAssertTrue(app.staticTexts["mira.receipt"].waitForExistence(timeout: 8), "the ask ran")
     }
 
     // MARK: 07
@@ -305,83 +330,33 @@ final class CanvasMiraFidelityUITests: XCTestCase {
     }
 }
 
-// MARK: 06, a take still being written down (QA 2026-12-01 #1)
+// MARK: 06, the chat opened again while a take is written down
 
 extension CanvasMiraFidelityUITests {
-    /// A page with words, its chat open, a held take let go of that the
-    /// mock writes down for 6 s, and "make it warmer" typed meanwhile.
-    private func typeWhileATakeIsWrittenDown() {
+    // The chat opened again while a take is still being written down: the
+    // box shows the take, its field hidden under it, so the keyboard stays
+    // down -- typed words would go unseen into the field, ahead of the
+    // spoken ones -- and comes up with the words once they land.
+    func testReopeningTheChatWhileATakeIsWrittenDownKeepsTheKeyboardDown() {
         app.terminate()
-        app.launchArguments += ["-TRANSCRIBE_DELAY", "6000"]
+        // Long enough to close and open the chat again while it is out.
+        app.launchArguments += ["-TRANSCRIBE_DELAY", "12000"]
         app.launch()
         XCTAssertTrue(app.buttons["Start a memory"].waitForExistence(timeout: 8))
         app.buttons["Start a memory"].tap()
-        addText("Lunch by the lake")
-        app.letGoOfTheSelection()
         app.openMiraChat()
-        miraMic.press(forDuration: 1.5)
         app.miraInput.typeText("make it warmer")
-    }
-
-    /// The take's words join the box after the typed ones, in the chat
-    /// still open.
-    private func waitForTheTakeToJoinTheBox(_ message: String) {
-        let both = NSPredicate(format: "exists == true AND value == %@", "make it warmer Transcribed voice note (mock)")
-        let landed = XCTNSPredicateExpectation(predicate: both, object: app.miraInput)
-        XCTAssertEqual(XCTWaiter().wait(for: [landed], timeout: 8), .completed,
-                       "\(message): \(app.miraInput.exists ? app.miraInput.value ?? "" : "chat closed")")
-    }
-
-    // A take let go of is still being written down when the question is
-    // typed: Go waits (dimmed, and VoiceOver says why) and sends nothing,
-    // then the words join the box and Go sends both (QA 2026-12-01 #1).
-    func testGoWaitsForATakeStillBeingWrittenDown() {
-        typeWhileATakeIsWrittenDown()
-        let go = app.buttons["mira.ask"]
-        XCTAssertTrue(go.waitForExistence(timeout: 3))
-        XCTAssertFalse(go.isEnabled, "Go sends before the take's words land")
-        XCTAssertEqual(go.value as? String, "Writing it down...", "VoiceOver hears why Go waits")
-        go.tap()
-        XCTAssertTrue(app.miraInput.exists, "nothing was sent")
-        waitForTheTakeToJoinTheBox("the take did not join the box")
-        XCTAssertTrue(go.isEnabled, "Go is back once the words land")
-        go.tap()
-        waitGone(app.miraInput, "Go sends: the chat steps aside for the turn")
-        XCTAssertTrue(app.staticTexts["mira.receipt"].waitForExistence(timeout: 8), "the ask ran")
-    }
-
-    // The keyboard's Go key (Return) waits too: it sends nothing while the
-    // take is written down, and once its words join the box it sends both.
-    func testTheGoKeyWaitsForATakeStillBeingWrittenDown() {
-        typeWhileATakeIsWrittenDown()
-        app.miraInput.typeText("\n")
-        waitForTheTakeToJoinTheBox("the Go key sent before the take's words landed")
-        XCTAssertFalse(app.staticTexts["mira.receipt"].exists, "nothing was sent")
-        app.miraInput.tap()
-        app.miraInput.typeText("\n")
-        waitGone(app.miraInput, "the Go key sends: the chat steps aside for the turn")
-        XCTAssertTrue(app.staticTexts["mira.receipt"].waitForExistence(timeout: 8), "the ask ran")
-    }
-
-    // Done with the take still out: the draft waits in the composer, whose
-    // Go waits as the chat's does, then sends the draft with the take's
-    // words -- they never land after a send as a stale draft.
-    func testTheComposersGoWaitsForATakeStillBeingWrittenDown() {
-        typeWhileATakeIsWrittenDown()
-        app.buttons["Done"].tap()
-        waitGone(app.miraInput, "Done closes the chat")
-        let go = app.buttons["mira.go"]
-        XCTAssertTrue(go.waitForExistence(timeout: 3))
-        XCTAssertFalse(go.isEnabled, "the composer's Go sends before the take's words land")
-        XCTAssertEqual(go.value as? String, "Writing it down...", "VoiceOver hears why Go waits")
-        go.tap()
-        let both = NSPredicate(format: "label == %@", "make it warmer Transcribed voice note (mock)")
-        let landed = XCTNSPredicateExpectation(predicate: both, object: app.miraComposer)
-        XCTAssertEqual(XCTWaiter().wait(for: [landed], timeout: 8), .completed,
-                       "the take did not join the draft: \(app.miraComposer.label)")
-        XCTAssertFalse(app.staticTexts["mira.receipt"].exists, "nothing was sent")
-        XCTAssertTrue(go.isEnabled, "Go is back once the words land")
-        go.tap()
-        XCTAssertTrue(app.staticTexts["mira.receipt"].waitForExistence(timeout: 8), "the ask ran")
+        app.take("mira.dictation")
+        XCTAssertTrue(app.micWritingDown("mira.dictation").waitForExistence(timeout: 3))
+        app.buttons["Canvas"].tap()
+        waitGone(app.miraInput, "Canvas closes the chat")
+        app.openMiraChat()
+        XCTAssertTrue(app.micWritingDown("mira.dictation").exists, "the take is still on its way")
+        sleep(1)
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "the keyboard came up on the hidden field")
+        let landed = NSPredicate(format: "value == %@", "make it warmer Transcribed voice note (mock)")
+        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: landed, object: app.miraInput)],
+                                        timeout: 15), .completed, "the words land: \(app.miraInput.value ?? "")")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 3), "the keyboard comes with the words")
     }
 }
