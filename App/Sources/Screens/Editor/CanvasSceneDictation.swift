@@ -369,6 +369,8 @@ extension CanvasScene {
         return BlockMic(
             dictation: dictation,
             recorder: dictating && dictationInto == .block ? recorder : nil,
+            // While the box's take listens, the block's mic waits.
+            held: writingDictation(into: .ask).isListening,
             onMic: { tapDictation(into: .block) },
             // The x: the take ends, nothing kept.
             onCancel: cancelDictationIfNeeded,

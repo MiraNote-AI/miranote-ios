@@ -8,6 +8,12 @@ enum ComposerDictation: Equatable {
     case listening(since: Date)
     /// Finished: the words are on their way to the field.
     case writingDown
+
+    /// The mic is listening, or coming up.
+    var isListening: Bool {
+        if case .listening = self { return true }
+        return false
+    }
 }
 
 /// The one way to talk to Mira (team lead, 2026-12-02, Q1A Q2A), as AI
@@ -47,6 +53,9 @@ struct MiraComposer<Leading: View, Field: View>: View {
     /// Why Send waits on words that are not this composer's (the writing
     /// box: the block's own take), for VoiceOver.
     var sendNote: String?
+    /// Another mic's take is listening (or coming up): this one is held,
+    /// dimmed, until that take is finished (the writing box, #292).
+    var micHeld = false
     var names = Names()
     var onMic: () -> Void
     var onCancel: () -> Void
@@ -58,12 +67,13 @@ struct MiraComposer<Leading: View, Field: View>: View {
 
     @Environment(\.scenePhase) private var scenePhase
 
-    private var listening: Bool {
-        if case .listening = dictation { return true }
-        return false
-    }
+    private var listening: Bool { dictation.isListening }
 
     private var writingDown: Bool { dictation == .writingDown }
+
+    /// The mic waits: its own words are on their way, or another mic's
+    /// take listens.
+    private var micWaits: Bool { writingDown || micHeld }
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 8) {
@@ -155,8 +165,8 @@ struct MiraComposer<Leading: View, Field: View>: View {
                 .minimumHitTarget()
         }
         .buttonStyle(.plain)
-        .disabled(writingDown)
-        .opacity(writingDown ? 0.35 : 1)
+        .disabled(micWaits)
+        .opacity(micWaits ? 0.35 : 1)
         .accessibilityLabel("Dictate")
         .accessibilityHint("Your words go into the field to edit before sending.")
         .accessibilityIdentifier(names.mic)
@@ -226,15 +236,17 @@ struct MiraComposer<Leading: View, Field: View>: View {
 extension MiraComposer where Leading == EmptyView {
     init(
         dictation: ComposerDictation, hasWords: Bool, canSend: Bool, sending: Bool = false,
-        level: (() -> Float)? = nil, sendHint: String? = nil, sendNote: String? = nil, names: Names = Names(),
+        level: (() -> Float)? = nil, sendHint: String? = nil, sendNote: String? = nil, micHeld: Bool = false,
+        names: Names = Names(),
         onMic: @escaping () -> Void, onCancel: @escaping () -> Void, onFinish: @escaping () -> Void,
         onSend: @escaping () -> Void, onSystemStop: @escaping () -> Void,
         @ViewBuilder field: @escaping () -> Field
     ) {
         self.init(
             dictation: dictation, hasWords: hasWords, canSend: canSend, sending: sending, level: level,
-            sendHint: sendHint, sendNote: sendNote, names: names, onMic: onMic, onCancel: onCancel, onFinish: onFinish,
-            onSend: onSend, onSystemStop: onSystemStop, leading: { EmptyView() }, field: field
+            sendHint: sendHint, sendNote: sendNote, micHeld: micHeld, names: names, onMic: onMic,
+            onCancel: onCancel, onFinish: onFinish, onSend: onSend, onSystemStop: onSystemStop,
+            leading: { EmptyView() }, field: field
         )
     }
 }

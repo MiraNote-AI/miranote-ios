@@ -81,6 +81,8 @@ extension CanvasScene {
                 asking: rewriteAsk != nil,
                 hint: selectionCaption == nil ? nil : String(appCopy: "Changes only the selected words."),
                 sendNote: writingDictation(into: .block) == .writingDown ? String(appCopy: "Writing it down...") : nil,
+                // While the block's take listens, the box's mic waits.
+                micHeld: writingDictation(into: .block).isListening,
                 onGo: askToRewrite,
                 onMic: { tapDictation(into: .ask) },
                 // The x: the take ends, nothing kept.

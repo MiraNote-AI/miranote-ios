@@ -1,0 +1,58 @@
+import XCTest
+
+/// The writing's two mics as the writer meets them (#292): the block's mic
+/// on the block's edge and the chat box's own.
+final class WritingMicsUITests: TextToolUITestCase {
+    private var field: XCUIElement { any("canvas.textEditor") }
+    private var blockMic: XCUIElement { app.buttons["block.mic"] }
+    private var boxMic: XCUIElement { app.buttons["style.mic"] }
+
+    private func startWriting(_ words: String) {
+        app.buttons["mode.text"].tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.typeText(words)
+    }
+
+    /// The mock transcriber takes `milliseconds`: a take's words stay on
+    /// their way.
+    private func relaunch(transcribingFor milliseconds: Int) {
+        app.terminate()
+        app.launchArguments += ["-TRANSCRIBE_DELAY", "\(milliseconds)"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Start a memory"].waitForExistence(timeout: 8))
+        app.buttons["Start a memory"].tap()
+    }
+
+    private func waitForEnabled(_ element: XCUIElement) -> Bool {
+        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: element)
+        return XCTWaiter().wait(for: [enabled], timeout: 3) == .completed
+    }
+
+    // MARK: The other mic waits
+
+    /// While one writing mic's take listens, the other mic waits --
+    /// disabled and dimmed, so VoiceOver reads it as dimmed. Once the take
+    /// is finished, its words on their way, the other mic is back.
+    func testWhileOneMicListensTheOtherWaits() {
+        relaunch(transcribingFor: 3000)
+        startWriting("we walked")
+        XCTAssertTrue(blockMic.waitForExistence(timeout: 5))
+        XCTAssertTrue(blockMic.isEnabled, "the block's mic at rest")
+        XCTAssertTrue(boxMic.isEnabled, "the box's mic at rest")
+
+        app.startTake("block.mic")
+        XCTAssertFalse(boxMic.isEnabled, "the box's mic waits while the block's take listens")
+        app.finishTake("block.mic")
+        XCTAssertTrue(app.micWritingDown("block.mic").waitForExistence(timeout: 3))
+        XCTAssertTrue(waitForEnabled(boxMic), "the box's mic is back once the block's take is finished")
+        XCTAssertTrue(waitForField("==", "we walked Transcribed voice note (mock)", timeout: 8),
+                      "the block's words land: \(fieldValue())")
+
+        XCTAssertTrue(waitForEnabled(blockMic), "the block's mic at rest again")
+        app.startTake("style.mic")
+        XCTAssertFalse(blockMic.isEnabled, "the block's mic waits while the box's take listens")
+        app.finishTake("style.mic")
+        XCTAssertTrue(app.micWritingDown("style.mic").waitForExistence(timeout: 3))
+        XCTAssertTrue(waitForEnabled(blockMic), "the block's mic is back once the box's take is finished")
+    }
+}
