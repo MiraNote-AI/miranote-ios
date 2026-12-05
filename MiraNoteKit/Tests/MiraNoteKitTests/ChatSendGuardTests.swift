@@ -49,6 +49,35 @@ final class ChatSendGuardTests: XCTestCase {
         XCTAssertEqual(queries, [summary])
     }
 
+    /// QA 2026-12-01 #10: a reply that fails with no network says so, and
+    /// Try again sends the same message again in its place.
+    func testAnOfflineFailureSaysSoAndRetrySendsTheSameMessage() async {
+        let chat = OfflineOnceChat()
+        let viewModel = makeViewModel(chat: chat)
+        await viewModel.send("noodle shop")
+        XCTAssertEqual(viewModel.messages.last?.text, BackendError.offline.errorDescription)
+        XCTAssertEqual(viewModel.failedTurn?.reply, viewModel.messages.last?.id)
+        await viewModel.retry()
+        let sent = await chat.sent
+        XCTAssertEqual(sent, ["noodle shop", "noodle shop"])
+        XCTAssertEqual(viewModel.messages.map(\.text), ["noodle shop", "ok"], "the failed turn is replaced")
+        XCTAssertNil(viewModel.failedTurn)
+    }
+
+    /// Try again sends a photo again without leaving the failed message's
+    /// copy behind.
+    func testRetryLeavesNoCopyOfAFailedMessagesPhoto() async throws {
+        let viewModel = makeViewModel(chat: OfflineOnceChat())
+        await viewModel.send("noodle shop", images: [MockImageStudioService.tinyPNG])
+        let failed = try XCTUnwrap(viewModel.messages.first?.imageFileNames.first)
+        await viewModel.retry()
+        let resent = try XCTUnwrap(viewModel.messages.first?.imageFileNames.first)
+        XCTAssertNotEqual(resent, failed)
+        let store = ImageFileStore(directory: imageDirectory)
+        XCTAssertFalse(store.exists(fileName: failed), "the failed message's copy is gone")
+        XCTAssertTrue(store.exists(fileName: resent))
+    }
+
     func testASecondSendWhileMiraAnswersIsHeld() async {
         let chat = SlowChat()
         let viewModel = makeViewModel(chat: chat)
@@ -81,6 +110,20 @@ private struct UnseeingStudio: ImageStudioService {
     func cutout(image: Data, target: String?) async throws -> Data { image }
     func stylize(image: Data, instruction: String) async throws -> Data { image }
     func outline(image: Data) async throws -> Data { image }
+}
+
+/// Fails its first reply with no network, then answers.
+private actor OfflineOnceChat: ChatService {
+    private(set) var sent: [String] = []
+
+    func reply(
+        to message: String, sessionID: String?,
+        notes: [ChatNote], page: PageContext?
+    ) async throws -> ChatReply {
+        sent.append(message)
+        if sent.count == 1 { throw BackendError.offline }
+        return ChatReply(text: "ok", sessionID: "s")
+    }
 }
 
 private struct SlowChat: ChatService {

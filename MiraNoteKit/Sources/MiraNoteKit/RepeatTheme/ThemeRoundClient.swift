@@ -227,7 +227,7 @@ public struct LiveThemeRoundClient: ThemeRoundClient {
 
     private static func roundError(_ error: BackendError) -> ThemeRoundError {
         switch error {
-        case .unreachable, .timedOut, .answerLost: return .unreachable
+        case .unreachable, .offline, .timedOut, .answerLost: return .unreachable
         case .decoding: return .server(200)
         case .limitReached: return .rateLimited
         case .server(let status, let detail):

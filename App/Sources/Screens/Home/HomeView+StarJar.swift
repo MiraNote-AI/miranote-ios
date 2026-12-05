@@ -20,16 +20,19 @@ extension HomeView {
     }
 
     /// When Home looks for dresses its jar is missing: for this month's
-    /// jar, and again once a star has landed. A star on its way keeps the
+    /// jar, again once a star has landed, and once a cover over Home has
+    /// closed (nothing is baked under one). A star on its way keeps the
     /// dress its fold cut (`StarFace.keep` as it lands), so Home bakes
     /// nothing meanwhile.
     struct DressRound: Equatable {
         let month: Date
         let arriving: Memory.ID?
+        let covered: Bool
     }
 
     var dressRound: DressRound {
-        DressRound(month: JarPeriod.month.interval(containing: .now).start, arriving: arrivingStar?.id)
+        DressRound(month: JarPeriod.month.interval(containing: .now).start, arriving: arrivingStar?.id,
+                   covered: covered)
     }
 
     /// Bakes the dresses this month's stars are missing -- pages saved
@@ -37,8 +40,10 @@ extension HomeView {
     /// Caches -- as the jar screen's stars do: `StarFace.bakeInTurn`, one
     /// at a time a frame apart, into the same cache. The header jar shows
     /// each one as it is baked, with no visit to the jar screen (#243).
+    /// Not under a cover: each bake renders a page on the main actor, and a
+    /// crowded jar's bakes kept a Save's fold waiting about a second.
     func dressTheJar() async {
-        guard arrivingStar == nil else { return }
+        guard arrivingStar == nil, !covered else { return }
         for star in jarStars where StarFace.cached(star.id) == nil {
             if Task.isCancelled { return }
             if await StarFace.bakeInTurn(star.memory) != nil { dressesBaked += 1 }
@@ -56,7 +61,9 @@ extension HomeView {
         }
         .buttonStyle(.plain)
         .circleHitTarget()
-        .accessibilityLabel("Star jar")
+        // The count in the label: DEBUG builds keep the value for the
+        // landings UI tests count.
+        .accessibilityLabel(Text("Star jar, \(jarStars.count) stars"))
         .accessibilityIdentifier("home.starJar")
     }
 
@@ -116,10 +123,18 @@ extension HomeView {
     }
 
     /// The jar takes the star in; VoiceOver, which sees none of the fold,
-    /// hears it.
+    /// hears it. A star dated another month went into that month's jar,
+    /// not the header's, and faded at its mouth: Home's save toast names
+    /// the month once the fold is over, and VoiceOver hears the toast
+    /// instead (#259).
     private func landed() {
         jarBeat += 1
-        AccessibilityNotification.Announcement(String(appCopy: "Saved to your star jar")).post()
+        if let date = arrivingStar?.memoryDate, StarJar.otherMonth(for: date, now: .now) != nil { return }
+        let words = String(appCopy: "Saved to your star jar")
+        AccessibilityNotification.Announcement(words).post()
+        #if DEBUG
+        UITestAnnouncement.said(words)
+        #endif
     }
 
     private func sleep(until ms: Double, from start: Date) async throws {

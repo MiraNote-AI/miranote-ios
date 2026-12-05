@@ -290,7 +290,7 @@ final class PushSchedulerTests: PushSchedulerTestCase {
         notifier.pendingIds = []
         await scheduler.markOpened(entry.pushId)
         await scheduler.markStoryFinished(entry.pushId)
-        await scheduler.markMadePage(entry.pushId)
+        await scheduler.markMadePage(entry.pushId, pageId: UUID())
         await scheduler.menu(.fewerLikeThis, pushId: entry.pushId)
         entry = try XCTUnwrap(ledger.load().first { $0.pushId == entry.pushId })
         XCTAssertEqual(entry.deliveredAt, entry.scheduledFor, "opened: it was delivered")

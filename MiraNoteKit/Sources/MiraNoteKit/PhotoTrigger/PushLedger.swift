@@ -46,6 +46,8 @@ public struct LedgerEntry: Codable, Equatable, Sendable {
     public var openedAt: Date?
     public var storyFinishedAt: Date?
     public var madePageAt: Date?
+    /// The page made from it; nil in entries written before it was kept.
+    public var madePageId: UUID?
     public var menuAction: MenuAction?
     public var menuActionAt: Date?
     public var removedReason: RemovalReason?
@@ -106,6 +108,7 @@ public struct LedgerEntry: Codable, Equatable, Sendable {
         openedAt = try box.decodeIfPresent(Date.self, forKey: .openedAt)
         storyFinishedAt = try box.decodeIfPresent(Date.self, forKey: .storyFinishedAt)
         madePageAt = try box.decodeIfPresent(Date.self, forKey: .madePageAt)
+        madePageId = try box.decodeIfPresent(UUID.self, forKey: .madePageId)
         // A newer build's choice loses only the choice, not the row.
         menuAction = (try? box.decodeIfPresent(MenuAction.self, forKey: .menuAction)) ?? nil
         menuActionAt = try box.decodeIfPresent(Date.self, forKey: .menuActionAt)

@@ -279,8 +279,13 @@ final class TriggerController {
     }
 
     /// The writer made a page from this push (kept the draft).
-    func madePage(_ pushId: String) {
-        Task { await scheduler.markMadePage(pushId) }
+    func madePage(_ pushId: String, pageId: Memory.ID) {
+        Task { await scheduler.markMadePage(pushId, pageId: pageId) }
+    }
+
+    /// The page made from this push, if one was.
+    func madePage(of pushId: String) async -> Memory.ID? {
+        await scheduler.madePage(of: pushId)
     }
 
     // MARK: Debug entry

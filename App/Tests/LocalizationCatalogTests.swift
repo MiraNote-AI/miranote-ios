@@ -207,4 +207,35 @@ final class LocalizationCatalogTests: XCTestCase {
         settings.language = .english
         XCTAssertEqual(AIConsentError.notNow.errorDescription, line)
     }
+
+    /// The save toast for a star gone into another month's jar (#259)
+    /// reads in the chosen language with the month as that language names
+    /// it. Restores the simulator's choice.
+    func testTheMonthJarToastFollowsTheChosenLanguage() throws {
+        let settings = AppSettings.shared
+        let domain = UserDefaults.standard.persistentDomain(forName: try XCTUnwrap(Bundle.main.bundleIdentifier))
+        let storedLanguages = domain?["AppleLanguages"]
+        let before = settings.language
+        defer {
+            settings.language = before
+            UserDefaults.standard.set(storedLanguages, forKey: "AppleLanguages")
+        }
+
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        let now = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 11, day: 2, hour: 9)))
+        let october = JarPeriod.month.interval(
+            containing: try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 10, day: 28))),
+            calendar: calendar
+        )
+        func toast(_ language: LanguageChoice) -> String {
+            settings.language = language
+            let month = StarJar.monthName(of: october, now: now, locale: language.locale, calendar: calendar)
+            return SaveToast.Message.savedToMonthJar(month).text
+        }
+
+        XCTAssertEqual(toast(.english), "Saved to October's star jar")
+        let chinese = try XCTUnwrap(value(try XCTUnwrap(catalog("Localizable")["Saved to %@'s star jar"]), "zh-Hans"))
+        XCTAssertEqual(toast(.simplifiedChinese), chinese.replacingOccurrences(of: "%@", with: "10\u{6708}"))
+    }
 }

@@ -64,7 +64,7 @@ struct RecentlyDeletedView: View {
     private func row(_ entry: TrashedMemory) -> some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(entry.memory.title.isEmpty ? String(appCopy: "Untitled") : entry.memory.title)
+                Text(title(entry))
                     .font(.miraCardTitle)
                     .foregroundStyle(Palette.ink)
                     .lineLimit(1)
@@ -84,6 +84,8 @@ struct RecentlyDeletedView: View {
             .padding(.vertical, 8)
             .background(Capsule().fill(Palette.ink))
             .buttonStyle(.plain)
+            // Every row has one: VoiceOver hears which page it brings back.
+            .accessibilityLabel(Text("Restore \(title(entry))"))
             .accessibilityIdentifier("trash.restore.\(entry.memory.title)")
         }
         .padding(14)
@@ -95,6 +97,10 @@ struct RecentlyDeletedView: View {
                         .strokeBorder(Palette.hairline, lineWidth: Metrics.hairline)
                 )
         )
+    }
+
+    private func title(_ entry: TrashedMemory) -> String {
+        entry.memory.title.isEmpty ? String(appCopy: "Untitled") : entry.memory.title
     }
 
     private func daysLeft(_ entry: TrashedMemory) -> Int {

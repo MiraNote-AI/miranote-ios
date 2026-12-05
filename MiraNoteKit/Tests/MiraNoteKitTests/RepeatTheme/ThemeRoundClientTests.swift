@@ -144,6 +144,15 @@ final class ThemeRoundClientTests: XCTestCase {
         } catch {
             XCTAssertEqual(error as? ThemeRoundError, .unreachable)
         }
+        // No network at all (`BackendError.offline`) is out of reach too, a
+        // pause, not the theme's own failure.
+        StubURLProtocol.handler = { _ in throw URLError(.notConnectedToInternet) }
+        do {
+            _ = try await client.shorten([ShortenItem(key: "pile", name: "x", samePart: "")])
+            XCTFail("expected an error")
+        } catch {
+            XCTAssertEqual(error as? ThemeRoundError, .unreachable)
+        }
     }
 
     func testEndedSignInMapsToUnauthorized() async {

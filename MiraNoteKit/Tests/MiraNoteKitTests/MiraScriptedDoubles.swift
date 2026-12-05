@@ -7,16 +7,22 @@ struct ScriptedText: TextTransformService {
     var delay: Duration = .zero
     var error: Error?
 
-    func transform(_ text: String, mode: TextTransformMode) async throws -> String {
+    func transform(_ text: String, mode: TextTransformMode, around: TextSurroundings?) async throws -> String {
         if delay > .zero { try await Task.sleep(for: delay) }
         if let error { throw error }
         return "[\(mode.rawValue)] " + text
     }
 
-    func rewrite(_ text: String, instruction: String) async throws -> String {
+    func rewrite(_ text: String, instruction: String, around: TextSurroundings?) async throws -> String {
         if delay > .zero { try await Task.sleep(for: delay) }
         if let error { throw error }
         return "[\(instruction)] " + text
+    }
+
+    func expand(inserting insert: ExpandInsert) async throws -> String {
+        if delay > .zero { try await Task.sleep(for: delay) }
+        if let error { throw error }
+        return " [expand]"
     }
 }
 

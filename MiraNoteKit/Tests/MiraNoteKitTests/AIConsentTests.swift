@@ -194,14 +194,19 @@ final class AIConsentTests: XCTestCase {
 private actor CountingTextTransform: TextTransformService {
     private(set) var calls = 0
 
-    func transform(_ text: String, mode: TextTransformMode) async throws -> String {
+    func transform(_ text: String, mode: TextTransformMode, around: TextSurroundings?) async throws -> String {
         calls += 1
         return text
     }
 
-    func rewrite(_ text: String, instruction: String) async throws -> String {
+    func rewrite(_ text: String, instruction: String, around: TextSurroundings?) async throws -> String {
         calls += 1
         return text
+    }
+
+    func expand(inserting insert: ExpandInsert) async throws -> String {
+        calls += 1
+        return insert.text
     }
 }
 

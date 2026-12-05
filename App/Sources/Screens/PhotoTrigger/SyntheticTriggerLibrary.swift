@@ -14,11 +14,14 @@ import UIKit
 /// D, whose photos are art: the `other` bucket). For the story:
 /// `-TRIGGER-SLOW-PHOTOS <s>` (each photo takes that long to arrive) and
 /// `-TRIGGER-UNREADABLE <n>` (the first n photos of a group never arrive).
+/// `-TRIGGER-DAYS-BACK <n>` moves every fragment photo n days further back:
+/// 30 puts them all in an earlier month than today's, whatever the day (#259).
 ///
 /// Beside the fragments, two repeat themes (T1: eight weekday evenings of one
 /// look at one place; T2: six weekday mornings of another look elsewhere),
 /// one photo a day, 64 to ~110 days back (beyond V1's 61-day grouping window, so the
 /// fragments and their photo counts are as they were), with seeded fake feature prints.
+/// `-TRIGGER-DAYS-BACK` leaves the theme photos where they are.
 struct SyntheticTriggerLibrary: PhotoLibraryReading, TriggerPhotoProviding, PhotoAnalyzing {
     struct Group {
         let name: String
@@ -90,11 +93,7 @@ struct SyntheticTriggerLibrary: PhotoLibraryReading, TriggerPhotoProviding, Phot
         self.calendar = calendar
     }
 
-    private var missingCount: Int {
-        guard let index = arguments.firstIndex(of: "-TRIGGER-MISSING"), arguments.indices.contains(index + 1)
-        else { return 0 }
-        return Int(arguments[index + 1]) ?? 0
-    }
+    private var missingCount: Int { number(after: "-TRIGGER-MISSING") }
 
     var all: [LibraryAsset] {
         guard !arguments.contains("-TRIGGER-EMPTY") else { return [] }
@@ -102,8 +101,10 @@ struct SyntheticTriggerLibrary: PhotoLibraryReading, TriggerPhotoProviding, Phot
     }
 
     private var fragmentAssets: [LibraryAsset] {
-        active.flatMap { group -> [LibraryAsset] in
-            let day = calendar.date(byAdding: .day, value: -group.daysAgo, to: calendar.startOfDay(for: now)) ?? now
+        let back = number(after: "-TRIGGER-DAYS-BACK")
+        return active.flatMap { group -> [LibraryAsset] in
+            let day = calendar.date(byAdding: .day, value: -(group.daysAgo + back),
+                                    to: calendar.startOfDay(for: now)) ?? now
             let start = calendar.date(bySettingHour: group.hour, minute: 0, second: 0, of: day) ?? day
             return (0..<group.count).map { index in
                 LibraryAsset(id: "synthetic-\(group.name)-\(index)",

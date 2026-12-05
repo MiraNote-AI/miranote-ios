@@ -319,6 +319,23 @@ extension PhotoTriggerUITests {
         XCTAssertTrue(app.buttons["note.\(groupADate)"].waitForExistence(timeout: 5))
     }
 
+    /// A push draft was never saved: its first Save folds it into the star
+    /// jar, as a page from Start does (#257). `home.starJar`'s value is
+    /// Home's count of landings (DEBUG builds); it also counts a star filed
+    /// in another month, as a page dated its photos' day may be.
+    func testCtaDraftsFirstSaveFoldsIntoTheJar() {
+        launch()
+        pushAndWait()
+        openLatestPush()
+        skipToEnding(photos: 8).tap()
+        let save = app.buttons["Save"]
+        XCTAssertTrue(save.waitForExistence(timeout: 10), "the canvas opened")
+        let jar = app.buttons["home.starJar"]
+        save.tap()
+        let landed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"), object: jar)
+        XCTAssertEqual(XCTWaiter().wait(for: [landed], timeout: 8), .completed, "the star folds into the jar")
+    }
+
     func testDraftSurvivesRelaunch() {
         launch()
         pushAndWait()

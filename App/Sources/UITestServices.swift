@@ -218,7 +218,7 @@ final class UITestFailingRecorder: AudioRecording {
 }
 
 /// "slowly" holds the turn long enough to show the working bar; "fail"
-/// throws; anything else replies instantly -- or after `-CHAT_DELAY <ms>`,
+/// throws as the live client does with no network; anything else replies instantly -- or after `-CHAT_DELAY <ms>`,
 /// so a test can act while a canvas ask (a title) is on its way.
 struct UITestScriptedChat: ChatService {
     func reply(
@@ -229,7 +229,7 @@ struct UITestScriptedChat: ChatService {
         if delay > 0 { try await Task.sleep(for: .milliseconds(delay)) }
         let lowered = message.lowercased()
         if lowered.contains("fail") {
-            throw URLError(.notConnectedToInternet)
+            throw BackendError.offline
         }
         if lowered.contains("slowly") {
             try await Task.sleep(for: .seconds(8))
@@ -318,6 +318,8 @@ struct DebugStateProbe: View {
         state["sceneBodies"] = RenderCounters.canvasSceneBodies
         state["imageDecodes"] = RenderCounters.displayImageDecodes
         state["liftedWidth"] = (RenderCounters.liftedCopyWidth * 10).rounded() / 10
+        // Every line announced to VoiceOver so far (`UITestAnnouncement`).
+        state["announcements"] = UITestAnnouncement.all
         StarJarProbe.add(to: &state)
         guard let data = try? JSONSerialization.data(withJSONObject: state, options: [.sortedKeys]) else { return "{}" }
         return String(decoding: data, as: UTF8.self)
@@ -370,9 +372,8 @@ struct TriggerScheduleProbe: View {
     }
 }
 
-/// -UITEST-TRIGGER only: the ledger as text ("pushId:made" or "pushId:none"
-/// per row, then ":debug" for a debug push, ";"-joined), for a test to see
-/// whether a page was made and how the push was counted.
+/// -UITEST-TRIGGER only: the ledger as text ("pushId:made:<page>" or "pushId:none" per row, then ":debug" for
+/// a debug push, ";"-joined): whether a page was made, and which, and how the push was counted.
 struct TriggerLedgerProbe: View {
     let controller: TriggerController
     @State private var text = ""
@@ -387,9 +388,9 @@ struct TriggerLedgerProbe: View {
                 .task {
                     while !Task.isCancelled {
                         let rows = await controller.scheduler.ledgerEntries()
-                        text = rows.map {
-                            "\($0.pushId):\($0.madePageAt == nil ? "none" : "made")\($0.isDebug ? ":debug" : "")"
-                        }.joined(separator: ";")
+                        text = rows.map { [$0.pushId, $0.madePageAt == nil ? "none" : "made",
+                            $0.madePageId.map { String($0.uuidString.prefix(8)) }, $0.isDebug ? "debug" : nil]
+                            .compactMap { $0 }.joined(separator: ":") }.joined(separator: ";")
                         try? await Task.sleep(for: .milliseconds(500))
                     }
                 }

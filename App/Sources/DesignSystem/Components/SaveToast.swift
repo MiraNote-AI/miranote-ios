@@ -4,12 +4,16 @@ import SwiftUI
 /// The handoff's save receipt (screen 38): a 222 x 38 near-black capsule
 /// with a check and "Saved to Files" in Bold 14 white; a failed save
 /// takes the same capsule in #8C4A3A. Home borrows it for a page kept
-/// as a draft (#137).
+/// as a draft (#137), and for a saved page's star that went into another
+/// month's jar than the one its header shows (#259).
 struct SaveToast: View {
-    enum Message: Equatable {
+    enum Message: Hashable {
         /// `photosFailed`: denied Photos access is the usual cause, so the
         /// toast names the remedy.
         case savedToFiles, savedToPhotos, failed, photosFailed, keptAsDraft
+        /// "Saved to October's star jar": the month as `StarJar.monthName`
+        /// names it.
+        case savedToMonthJar(String)
 
         var text: String {
             switch self {
@@ -18,10 +22,20 @@ struct SaveToast: View {
             case .failed: return String(appCopy: "Couldn't save -- try again")
             case .photosFailed: return String(appCopy: "Couldn't save -- allow Photos access in Settings.")
             case .keptAsDraft: return String(appCopy: "Kept as draft")
+            case .savedToMonthJar(let month): return String(appCopy: "Saved to \(month)'s star jar")
             }
         }
 
         var isFailure: Bool { self == .failed || self == .photosFailed }
+
+        /// UI tests find each of Home's toasts by its own name.
+        fileprivate var identifier: String {
+            switch self {
+            case .keptAsDraft: return "draft.toast"
+            case .savedToMonthJar: return "jar.toast"
+            default: return "export.toast"
+            }
+        }
     }
 
     let message: Message
@@ -47,7 +61,12 @@ struct SaveToast: View {
             )
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isStaticText)
-            .accessibilityIdentifier(message == .keptAsDraft ? "draft.toast" : "export.toast")
-            .onAppear { AccessibilityNotification.Announcement(message.text).post() }
+            .accessibilityIdentifier(message.identifier)
+            .onAppear {
+                AccessibilityNotification.Announcement(message.text).post()
+                #if DEBUG
+                UITestAnnouncement.said(message.text)
+                #endif
+            }
     }
 }
