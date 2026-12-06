@@ -27,7 +27,9 @@ struct ImageFilesProbe: View {
             TimelineView(.periodic(from: .now, by: 0.5)) { _ in
                 let folder = ImageFileStore().url(forFileName: "probe").deletingLastPathComponent()
                 let files = try? FileManager.default.contentsOfDirectory(atPath: folder.path)
-                Text("\(files?.count ?? 0)")
+                // A plain number, as a test reads it: `Text("\(count)")`
+                // writes 1927 files as "1,927".
+                Text(verbatim: String(files?.count ?? 0))
                     .font(.system(size: 1))
                     .opacity(0.01)
                     .frame(width: 1, height: 1)

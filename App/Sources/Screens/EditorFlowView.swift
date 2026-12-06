@@ -249,6 +249,16 @@ struct HomeFlow: View {
     /// The Mira chat the ask bar opened, kept while the user looks at a
     /// page it opened, until the user leaves it for Home (#277).
     @State private var chatVisit: ChatVisit?
+    /// An editor the chat opened was left without Save: the chat comes
+    /// back once the editor's cover is gone (#293).
+    @State private var chatReturns = false
+    /// The path as Back from a page the chat opened found it: that page
+    /// goes from under the chat once the chat is up, if it is still the
+    /// path's last (#293).
+    @State private var pageUnderChat: NavigationPath?
+    /// The toast shows over the chat that is up, not on Home under it
+    /// (#293).
+    @State private var toastOverChat = false
 
     /// Where a newly finished memory is filed by default.
     private static let inbox = "Daily Log"
@@ -457,6 +467,9 @@ struct HomeFlow: View {
                         photoSaver: Self.makePhotoSaver()
                     )
                     .navigationBarHidden(true)
+                    // Back to the chat that opened it: the edge swipe too,
+                    // not UIKit's pop onto Home (#293).
+                    .edgeSwipe(ref.fromChat ? backToChat : nil)
                 }
             }
             .navigationDestination(for: StarJarRoute.self) { _ in
@@ -511,7 +524,8 @@ struct HomeFlow: View {
             toastOnReturn = nil
             show(message)
         }
-        // The edge swipe pops a page the chat opened without its Back:
+        // A page the chat opened that goes some other way than its Back or
+        // its edge swipe (both `backToChat`, #293), popped by UIKit itself:
         // back to the chat all the same (#277).
         .onChange(of: path.isEmpty) {
             if path.isEmpty, chatVisit != nil, route == nil { route = .chat }
@@ -538,6 +552,7 @@ struct HomeFlow: View {
             await openPendingPush()
         }
         #if DEBUG
+        .task { openStrayChat() }
         .background { ChatPhotoFilesProbe() }
         .background { ImageFilesProbe() }
         .background { TriggerScheduleProbe(controller: trigger) }
@@ -546,7 +561,7 @@ struct HomeFlow: View {
             ["scene": "home", "listening": [String: Bool](), "starArriving": arrivingStar != nil]
         })
         #endif
-        .fullScreenCover(item: $route, onDismiss: showPendingToast) { presented in
+        .fullScreenCover(item: $route, onDismiss: coverGone) { presented in
             switch presented {
             case .editor, .editorIn:
                 let journal = presented.journal
@@ -607,6 +622,7 @@ struct HomeFlow: View {
                 if let chatVisit {
                     MiraChatView(
                         visit: chatVisit,
+                        toast: toastOverChat ? toast : nil,
                         onExit: {
                             endChatVisit()
                             route = nil
@@ -646,6 +662,11 @@ struct HomeFlow: View {
                         }
                     )
                     .environment(\.theme, Theme(appearance: .system))
+                    .onCoverUp(chatCameUp)
+                } else {
+                    // No chat to show (no way here leaves one): the cover
+                    // closes as soon as it is up, not left empty (#293).
+                    Color.clear.onCoverUp { if chatIsUp, chatVisit == nil { route = nil } }
                 }
             }
         }
@@ -812,30 +833,82 @@ extension HomeFlow {
     private func endChatVisit() {
         chatVisit?.viewModel.discardSentPhotos()
         chatVisit = nil
+        chatReturns = false
+        // A toast over the chat goes with it, not into the next chat.
+        if toastOverChat { toast = nil }
     }
 
-    /// Reading's Back to the chat that opened the page: the chat comes up
-    /// over it, then Reading goes from under it, so Home never shows.
+    /// Reading's Back, and its edge swipe, to the chat that opened the
+    /// page: the chat comes up over it, and Reading goes from under it once
+    /// the chat is all the way up (`chatCameUp`), so Home never shows. With
+    /// no chat to go back to, a plain Back (#293).
     private func backToChat() {
-        route = .chat
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(500))
-            var instant = Transaction()
-            instant.disablesAnimations = true
-            withTransaction(instant) { path.removeLast() }
+        guard chatVisit != nil else {
+            if !path.isEmpty { path.removeLast() }
+            return
         }
+        pageUnderChat = path
+        route = .chat
     }
 
-    /// An editor goes without Save: one the chat opened goes back to it,
-    /// once its cover is gone; any other to the screen under it.
+    /// An editor goes without Save: one the chat opened goes back to it
+    /// once its cover is gone (`coverGone`); any other to the screen under
+    /// it.
     private func leaveEditor() {
         route = nil
-        guard chatVisit != nil, path.isEmpty else { return }
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(300))
-            route = .chat
-        }
+        chatReturns = chatVisit != nil && path.isEmpty
     }
+
+    /// A cover is gone. After an editor the chat opened, the chat comes
+    /// back, its toast held for it -- only onto Home with nothing opened
+    /// over it meanwhile: a cover or a page opened then stays (#293). Else
+    /// a toast due shows now.
+    private func coverGone() {
+        if chatReturns {
+            chatReturns = false
+            #if DEBUG
+            ChatVisitHooks.coverInTheGap(homeIsBare: route == nil) { route = .editor }
+            #endif
+            if route == nil, path.isEmpty, chatVisit != nil {
+                route = .chat
+                return
+            }
+        }
+        showPendingToast()
+    }
+
+    /// The chat's cover is up. The page it opened goes from under it,
+    /// unless the path has changed since Back; a toast held for the chat
+    /// shows over it (#293).
+    private func chatCameUp() {
+        if let under = pageUnderChat {
+            pageUnderChat = nil
+            if path == under, !path.isEmpty {
+                var instant = Transaction()
+                instant.disablesAnimations = true
+                withTransaction(instant) { path.removeLast() }
+            }
+        }
+        showPendingToast()
+    }
+
+    /// Whether the chat's cover is the one up (or coming up).
+    private var chatIsUp: Bool {
+        if case .chat = route { return true }
+        return false
+    }
+
+    #if DEBUG
+    /// UI tests' chat with no visit (`ChatVisitHooks.atLaunch`): its cover,
+    /// or a page that goes back to it.
+    private func openStrayChat() {
+        ChatVisitHooks.atLaunch(openCover: { route = .chat }, openPage: {
+            guard let shelf = viewModel.collections.first(where: { !$0.memories.isEmpty }),
+                  let page = shelf.memories.first else { return }
+            path.append(NoteRef(collectionID: shelf.id, noteID: page.id, fromChat: true))
+        })
+    }
+    #endif
 }
 
 /// Home's toasts, "Kept as draft" (#137), another month's star jar
@@ -843,9 +916,10 @@ extension HomeFlow {
 /// that may show one, kept out of HomeFlow's body.
 extension HomeFlow {
     /// The export toast's look; taps go through to the screen under it.
-    /// Each message is a toast of its own, which VoiceOver hears.
+    /// Each message is a toast of its own, which VoiceOver hears. One that
+    /// showed over the chat is the chat's alone (#293).
     @ViewBuilder private var homeToast: some View {
-        if let toast {
+        if let toast, !toastOverChat {
             SaveToast(message: toast)
                 .id(toast)
                 .padding(.bottom, 8)
@@ -892,14 +966,16 @@ extension HomeFlow {
         return .savedToMonthJar(StarJar.monthName(of: month, now: .now, locale: locale))
     }
 
-    /// Shows `message` for two seconds, in place of any toast showing; with
-    /// the app away, once it is back.
+    /// Shows `message` for two seconds, in place of any toast showing --
+    /// over the chat when the chat is up (#293); with the app away, once it
+    /// is back.
     private func show(_ message: SaveToast.Message) {
         guard scenePhase == .active else {
             toastOnReturn = message
             return
         }
         toastDismiss?.cancel()
+        toastOverChat = chatIsUp
         withAnimation(.spring(duration: 0.3)) { toast = message }
         toastDismiss = Task {
             try? await Task.sleep(for: .seconds(2))
