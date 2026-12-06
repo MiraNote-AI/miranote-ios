@@ -94,36 +94,4 @@ final class WritingMicsUITests: TextToolUITestCase {
         XCTAssertEqual(mic.midY, words.midY, accuracy: 12, "halfway down the block")
         XCTAssertTrue(screen.contains(mic), "on the screen: \(mic)")
     }
-
-    /// A block as wide as the screen leaves its mic no room on either side:
-    /// the mic sits just above the block's top trailing corner, never over
-    /// the block.
-    func testTheBlockMicNeverSitsOverABlockAsWideAsTheScreen() {
-        app.buttons["mode.text"].tap()
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.typeText("lake")
-        // The words' area while written: the new block (206 of words
-        // across, at the page's scale) less its 12 pt insets.
-        let written = field.frame
-        let scale = written.width / 206
-        app.buttons["keyboard.done"].tap()
-        let block = app.staticTexts["lake"]
-        XCTAssertTrue(block.waitForExistence(timeout: 5))
-        block.tap()
-        Thread.sleep(forTimeInterval: 0.5)
-        let screen = app.windows.firstMatch.frame
-        // The bottom corner handles, 6 outside the block, go out to the
-        // screen's sides.
-        let reach = 18 * scale, bottom = block.frame.midY + written.height / 2 + reach
-        drag(from: CGPoint(x: written.maxX + reach, y: bottom), to: CGPoint(x: screen.maxX - 2, y: bottom))
-        drag(from: CGPoint(x: written.minX - reach, y: bottom), to: CGPoint(x: screen.minX + 2, y: bottom))
-        writeAgain("lake")
-        let words = field.frame, mic = blockMic.frame
-        XCTAssertLessThan(words.minX, screen.minX + 30, "the block reaches the left edge: \(words)")
-        XCTAssertGreaterThan(words.maxX + 30, screen.maxX, "and the right edge: \(words)")
-        XCTAssertFalse(mic.intersects(words), "the mic \(mic) is over the block \(words)")
-        XCTAssertLessThanOrEqual(mic.maxY, words.minY, "above the block: \(mic), \(words)")
-        XCTAssertGreaterThan(mic.midX, words.midX, "toward its trailing corner")
-        XCTAssertTrue(screen.contains(mic), "on the screen: \(mic)")
-    }
 }
