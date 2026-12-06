@@ -286,13 +286,14 @@ struct ChatPhotoFilesProbe: View {
         if ProcessInfo.processInfo.arguments.contains("-UITEST") {
             TimelineView(.periodic(from: .now, by: 0.5)) { _ in
                 let files = try? FileManager.default.contentsOfDirectory(atPath: MiraChatView.photoDirectory.path)
-                Text("\(files?.count ?? 0)")
+                // Plain numbers, as `debug.imageFiles`: never "1,927".
+                Text(verbatim: String(files?.count ?? 0))
                     .font(.system(size: 1))
                     .opacity(0.01)
                     .frame(width: 1, height: 1)
                     .accessibilityIdentifier("debug.chatPhotoFiles")
                     .background {
-                        Text("\(Self.leftBehind)")
+                        Text(verbatim: String(Self.leftBehind))
                             .font(.system(size: 1))
                             .opacity(0.01)
                             .accessibilityIdentifier("debug.chatPhotosLeftBehind")
