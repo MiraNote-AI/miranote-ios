@@ -66,6 +66,22 @@ public enum AIStatus: Equatable, Sendable {
     case notSent
 }
 
+/// What the debug page shows of the repeat-theme plan: the numbers, where
+/// the rotation stands and why each theme rests tonight. Nil in a build
+/// without repeat themes.
+public struct RepeatPlanSnapshot: Equatable, Sendable {
+    public let tuning: RepeatTuning
+    /// Life pushes delivered since the last repeat push.
+    public let lifeSinceRepeat: Int
+    /// The first of the seven nights that is a repeat turn (or holds a
+    /// repeat push); nil when none is.
+    public let nextTurnDay: String?
+    /// The night the cooldowns are for: the first of the seven.
+    public let cooldownDay: String?
+    /// Theme id -> why it cannot be pushed that night; free themes are absent.
+    public let cooldowns: [String: String]
+}
+
 /// Everything the debug page shows (handoff 6.8).
 public struct SchedulerSnapshot: Equatable, Sendable {
     /// One of the next seven nights.
@@ -99,6 +115,7 @@ public struct SchedulerSnapshot: Equatable, Sendable {
     public let categories: CategoryReport
     public let threshold: ThresholdResult?
     public let isRunning: Bool
+    public let repeatPlan: RepeatPlanSnapshot?
 }
 
 /// What "preview the scheduled push" did.

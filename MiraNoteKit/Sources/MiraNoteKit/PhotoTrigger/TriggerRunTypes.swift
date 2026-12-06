@@ -16,16 +16,46 @@ public protocol PhotoLibraryReading: Sendable {
     func assets(since date: Date, knownFilenames: [String: String]) async -> [LibraryAsset]
     /// The photo's bytes for upload (any size from about 1000 px), or nil.
     func uploadData(for id: String) async -> Data?
+    /// The ids among `ids` the app can read now (limited access: only the
+    /// allowed ones), looked up by id: no library scan.
+    func existing(_ ids: [String]) async -> Set<String>
+}
+
+/// What the repeat-theme finder reads from a photo beside V1's analysis.
+public struct ThemeVision: Equatable, Sendable {
+    /// The Vision classification labels kept, with their confidences.
+    public let labels: [LabelScore]
+    /// The image feature print as Vision gave it (not yet unit length).
+    public let print: [Float]
+    /// The revision of the feature print algorithm that made `print`.
+    public let printRevision: Int
+
+    public init(labels: [LabelScore], print: [Float], printRevision: Int) {
+        self.labels = labels
+        self.print = print
+        self.printRevision = printRevision
+    }
 }
 
 /// On-device Vision.
 public protocol PhotoAnalyzing: Sendable {
     /// Nil when the photo cannot be read: it sits the run out and is tried
-    /// again a day later (`TriggerRanking.retryAfter`).
+    /// again a day later (`PhotoCheckupRunner.retryAfter`).
     func analyze(_ id: String) async -> PhotoAnalysis?
+    /// One read of the photo for both trigger modes: V1's analysis and the
+    /// repeat theme's vision (nil where it cannot be had, a simulator).
+    /// Nil when the photo cannot be read, as `analyze`.
+    func checkup(_ id: String) async -> (analysis: PhotoAnalysis, theme: ThemeVision?)?
     /// FeaturePrint distance between two photos' archived prints (the ids
     /// let an implementation keep the unarchived prints by photo).
     func distance(_ first: (id: String, print: Data), _ second: (id: String, print: Data)) -> Float?
+}
+
+public extension PhotoAnalyzing {
+    /// V1's analysis alone, no theme vision.
+    func checkup(_ id: String) async -> (analysis: PhotoAnalysis, theme: ThemeVision?)? {
+        await analyze(id).map { ($0, nil) }
+    }
 }
 
 /// Apple's reverse geocoder.
@@ -93,6 +123,16 @@ public enum TriggerProgress: Equatable, Sendable {
     /// were when fewer.
     case allFailed(tried: Int)
     case failed(TriggerFailure)
+    /// "Test-push this theme": round-2 try `attempt` (1-3) asks about
+    /// `theme` with `candidates` photos, one a day.
+    case checkingTheme(attempt: Int, theme: String, candidates: Int)
+    /// That try did not pass and another follows; `reason` is the English
+    /// line the ledger keeps (`roundTwoTries`).
+    case themeTryFailed(attempt: Int, reason: String)
+    /// Round 2 passed: the push is written from `photos` photos.
+    case composingTheme(theme: String, photos: Int)
+    /// The theme is not pushed, and nothing more is sent.
+    case themeStopped(ThemePushStop)
 }
 
 /// A pushable fragment and its place in the ranking.
@@ -121,6 +161,8 @@ public struct TriggerDependencies: Sendable {
     public var zh: @Sendable (String) -> String
     /// Receives each press's grouping as JSON (`GroupingReport`); nil keeps none.
     public var groupingReport: (@Sendable (Data) -> Void)?
+    /// Where the repeat-theme records go as photos are read; nil keeps none.
+    public var themes: ThemePhotoStore?
 
     public init(
         library: PhotoLibraryReading, analyzer: PhotoAnalyzing, places: PlaceNaming, client: ComposeClient,
@@ -129,7 +171,7 @@ public struct TriggerDependencies: Sendable {
         now: @escaping @Sendable () -> Date = { Date() },
         sleep: @escaping @Sendable (TimeInterval) async throws -> Void = { try await Task.sleep(for: .seconds($0)) },
         fakeAI: @escaping @Sendable () -> Bool, zh: @escaping @Sendable (String) -> String,
-        groupingReport: (@Sendable (Data) -> Void)? = nil
+        groupingReport: (@Sendable (Data) -> Void)? = nil, themes: ThemePhotoStore? = nil
     ) {
         self.library = library
         self.analyzer = analyzer
@@ -144,5 +186,6 @@ public struct TriggerDependencies: Sendable {
         self.fakeAI = fakeAI
         self.zh = zh
         self.groupingReport = groupingReport
+        self.themes = themes
     }
 }

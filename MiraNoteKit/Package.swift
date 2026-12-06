@@ -23,7 +23,7 @@ let package = Package(
             name: "MiraNoteKitTests",
             dependencies: ["MiraNoteKit", "StickerEdgeCore"],
             // Read by path (Fixtures.url), not bundled as resources.
-            exclude: ["Fixtures/compose_ok.json"]
+            exclude: ["Fixtures/compose_ok.json", "Fixtures/phase1"]
         )
     ]
 )

@@ -43,10 +43,14 @@ class PushSchedulerTestCase: XCTestCase {
     var log: ScheduleLogStore { ScheduleLogStore(file: folder.appendingPathComponent("schedule-log.json")) }
     var state: SchedulerStateStore { SchedulerStateStore(file: folder.appendingPathComponent("state.json")) }
     var lastRun: LastRunStore { LastRunStore(file: folder.appendingPathComponent("last-run.json")) }
+    var themeTries: ThemeTryStore { ThemeTryStore(file: folder.appendingPathComponent("themes/tries.json")) }
+    var repeatTuning: RepeatTuningStore {
+        RepeatTuningStore(file: folder.appendingPathComponent("repeat-tuning.json"))
+    }
 
     /// `fakeAI` switches mid-test when given; else `fake` as the scheduler is made.
     func makeScheduler(client other: ComposeClient? = nil, notifications: PushNotificationCenter? = nil,
-                       fakeAI flag: FlagBox? = nil) -> PushScheduler {
+                       fakeAI flag: FlagBox? = nil, themeEngine: ThemeEngine? = nil) -> PushScheduler {
         let clock = self.clock!
         let sleeps = self.sleeps!
         let hook = self.hook!
@@ -70,7 +74,8 @@ class PushSchedulerTestCase: XCTestCase {
                 sleeps.record(seconds)
                 await hook.fire()
             },
-            fakeAI: { flag?.value ?? fake }, zh: { "[\($0)]" }))
+            fakeAI: { flag?.value ?? fake }, zh: { "[\($0)]" }, themeEngine: themeEngine, tuning: repeatTuning,
+            tries: themeTries))
     }
 
     /// The belongs-to day of group `prefix`.

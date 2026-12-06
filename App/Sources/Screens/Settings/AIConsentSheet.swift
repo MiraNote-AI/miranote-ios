@@ -144,8 +144,9 @@ struct AIDataDetails: View {
                         Each photo you add is described by Google (Gemini) so Mira can talk about it.
                         """)
                     row("Photo memories (beta)", """
-                        Has its own switch. Up to 10 photos with when and roughly where they were taken, to Alibaba \
-                        Cloud (Qwen, China). What the AI wrote about them is kept for 7 days.
+                        Has its own switch. Up to 20 photos at a time, with when and roughly where they were \
+                        taken, to Alibaba Cloud (Qwen, China), also overnight while charging. What the AI wrote \
+                        about them is kept for 7 days.
                         """)
                     row("On your phone", "Plain cutouts and outlines never leave your phone.")
                 }

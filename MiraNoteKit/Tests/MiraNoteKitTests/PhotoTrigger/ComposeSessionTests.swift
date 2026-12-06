@@ -46,6 +46,46 @@ final class ComposeSessionTests: XCTestCase {
         XCTAssertEqual(failure, .backend("model_error"))
     }
 
+    /// A repeat meta whose photos read span under 5 days is not sent:
+    /// it ends as too few photos read, however many photos that is.
+    func testRepeatMetaReadOnUnderFiveDaysIsNotSent() async {
+        let days = ["01", "01", "02", "03", "04", "04"]
+        let photos = days.enumerated().map { index, day in
+            RepeatComposeMeta.Photo(id: "P\(index + 1)", takenAt: "2026-10-\(day)T19:00:00-05:00", labels: [],
+                                    faces: 0, favorite: false, edited: false)
+        }
+        let meta = RepeatComposeMeta(groupKey: "repeat_g", tz: "America/Chicago",
+                                     theme: .init(id: "t", name: "T", noun: "", samePart: "", where: nil),
+                                     recentQuestionTypes: [], photos: photos)
+        let session = ComposeSession(library: FakeLibrary(now: .now, groups: []), client: client, sleep: { _ in })
+        let ids = Dictionary(uniqueKeysWithValues: photos.map { ($0.id, "id-\($0.id)") })
+        guard case .failure(let box) = await session.run(meta, photoIds: ids),
+              case .rejected(let message) = box.attempt else { return XCTFail("sent") }
+        XCTAssertEqual(message, ComposeSession.unreadableMessage)
+        XCTAssertTrue(client.repeatMetas.isEmpty, "nothing submitted")
+    }
+
+    /// A read that gave nothing far past its limit, by the clock, was lost
+    /// to a suspension of the app; one that gave up on time was not, nor
+    /// one that answered however late.
+    func testAReadThatGaveNothingFarPastItsLimitWasSuspended() async {
+        let clock = TestClock(Date(timeIntervalSince1970: 0))
+        func read(taking seconds: TimeInterval, answer: Data?) async -> (value: Data?, suspended: Bool) {
+            await ComposeSession.read(within: 20, now: { clock.now }, {
+                clock.advance(seconds)
+                return answer
+            })
+        }
+        let late = 20 + ComposeSession.suspendedSlack + 1
+        let onTime = await read(taking: 20 + ComposeSession.suspendedSlack, answer: nil)
+        XCTAssertFalse(onTime.suspended)
+        let lost = await read(taking: late, answer: nil)
+        XCTAssertTrue(lost.suspended)
+        let answered = await read(taking: late, answer: Data([1]))
+        XCTAssertEqual(answered.value, Data([1]))
+        XCTAssertFalse(answered.suspended)
+    }
+
     /// A sign-in the server refused even after a renewal ends there (#231):
     /// the entry says the writer was signed out, not that the backend is
     /// out of reach.

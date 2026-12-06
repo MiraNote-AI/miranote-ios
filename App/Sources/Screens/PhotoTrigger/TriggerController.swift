@@ -4,8 +4,9 @@ import UIKit
 
 /// The photo trigger as the app holds it for its lifetime: the
 /// `PushScheduler` that plans the pushes whenever the app comes to the
-/// front, the steps of the current debug press, the fake-AI switch, and
-/// where pushes and photos are read back from.
+/// front, the repeat-theme finder that runs after it and while charging,
+/// the steps of the current debug press, the fake-AI switch, and where
+/// pushes and photos are read back from.
 @MainActor
 @Observable
 final class TriggerController {
@@ -46,6 +47,15 @@ final class TriggerController {
     let photos: TriggerPhotoProviding
     let records: PushRecordStore
     let scheduler: PushScheduler
+    /// The repeat-theme finder (`SchedulerDependencies.themeEngine`); nil
+    /// in a build that finds no themes.
+    @ObservationIgnored let themes: ThemeRunning?
+    /// The same finder, as the debug page "Themes" reads and blocks it.
+    @ObservationIgnored let themeEngine: ThemeEngine?
+    /// The repeat plan's numbers, as the debug page edits them.
+    @ObservationIgnored let tuning: RepeatTuningStore
+    /// Asks iOS for the next background theme run.
+    @ObservationIgnored private let themeTask: ThemeBackgroundTask
     @ObservationIgnored private let permissions: TriggerPermissions
     /// False under `-TRIGGER-NO-SCHEDULE` (UI tests of the debug buttons):
     /// coming to the front plans nothing, so every group is "outside".
@@ -75,7 +85,8 @@ final class TriggerController {
 
     init(photos: TriggerPhotoProviding, records: PushRecordStore, dependencies: (FakeAIFlag) -> SchedulerDependencies,
          permissions: TriggerPermissions, schedulesAutomatically: Bool = true, fakeAI: Bool, optedIn: Bool = false,
-         prefetchFonts: @escaping @Sendable () -> Void = DetailFont.prefetch) {
+         prefetchFonts: @escaping @Sendable () -> Void = DetailFont.prefetch,
+         themeTask: ThemeBackgroundTask = .live) {
         self.schedulesAutomatically = schedulesAutomatically
         self.prefetchFonts = prefetchFonts
         self.photos = photos
@@ -84,7 +95,12 @@ final class TriggerController {
         self.optedIn = optedIn
         self.permissions = permissions
         fakeAIFlag.value = fakeAI
-        scheduler = PushScheduler(dependencies(fakeAIFlag))
+        let deps = dependencies(fakeAIFlag)
+        scheduler = PushScheduler(deps)
+        themes = deps.themeEngine
+        themeEngine = deps.themeEngine
+        tuning = deps.tuning
+        self.themeTask = themeTask
         Task {
             // The zone is read afresh at each run; this drops the system's
             // cached one so a trip across zones shows up on the next return.
@@ -99,7 +115,10 @@ final class TriggerController {
     /// The app is in front (also its first appearance): first launch asks
     /// Photos, then notifications -- each only while undecided -- and the
     /// scheduler plans the nights, inside a stretch of background time so a
-    /// quick switch away does not freeze it half-way.
+    /// quick switch away does not freeze it half-way. Then the repeat
+    /// themes are looked for in the same stretch (V1 has planned by then),
+    /// and the next background run is asked for. When the stretch runs out
+    /// the theme run stops early; the next run goes on from there.
     func sceneBecameActive() async {
         guard schedulesAutomatically else { return }
         let sequence = nextPhase()
@@ -110,9 +129,37 @@ final class TriggerController {
         if await openGates()?.schedulesAutomatically == false { return }
         let time = BackgroundTime()
         background = time
-        time.begin { [scheduler] in await scheduler.backgroundTimeExpired() }
+        time.begin { [scheduler, themes] in
+            themes?.stopEarly()
+            await scheduler.backgroundTimeExpired()
+        }
         await scheduler.appBecameActive(sequence: sequence)
+        // The switch may have gone off while V1 planned.
+        if let themes, await openGates()?.schedulesAutomatically == true {
+            themeTask.submit()
+            _ = await themes.run(trigger: .foreground, deadline: nil)
+        }
         time.end()
+    }
+
+    /// iOS woke the app for the theme task (on power, online): one run,
+    /// only once this install's gates are open with the switch read in --
+    /// a background launch shows no Home, so they are resolved here.
+    func runThemesInBackground(_ task: ThemeProcessingTask) async {
+        guard let themes else { return task.setTaskCompleted(success: true) }
+        await themeTask.run(task, engine: themes) {
+            await self.resolveGates { await InstallSource.live() }
+                .applying(optedIn: self.optedIn).schedulesAutomatically
+        }
+    }
+
+    /// At every launch, before it finishes: the theme task's handler. It
+    /// asks for no run (only an open-gated foreground or background run
+    /// does), and the handler checks the full gates before running.
+    static func registerBackgroundThemes() {
+        ThemeBackgroundTask.live.register { task in
+            Task { @MainActor in await TriggerController.shared.runThemesInBackground(task) }
+        }
     }
 
     func sceneEnteredBackground() {
@@ -177,14 +224,15 @@ final class TriggerController {
     }
 
     /// The switch turned: on, the scheduler may run again and the fonts
-    /// start downloading; off, the scheduler is turned off (`turnOff`). Each
+    /// start downloading; off, the scheduler is turned off (`turnOff`) and
+    /// a theme run in flight stops early (no more round photos go out). Each
     /// turn reaches the scheduler after the one before. Only a TestFlight
     /// install has the switch; gates not resolved yet, `resolveGates` acts
     /// on the switch as it then is.
     private func optInChanged() {
         guard let resolved, resolved.offersOptIn else { return }
         let on = optedIn
-        if on { prefetchFonts() }
+        if on { prefetchFonts() } else { themes?.stopEarly() }
         let previous = optInChange
         optInChange = Task { [scheduler] in
             await previous?.value
@@ -205,6 +253,22 @@ final class TriggerController {
             let replan = await self.openGates()?.schedulesAutomatically ?? false
             await scheduler.menu(action, pushId: pushId, replan: replan)
         }
+    }
+
+    /// The story's "Not this theme": true when the push names a theme this
+    /// build can block (the block goes on after); false, nothing changed and
+    /// the story closes quietly.
+    func notThisTheme(_ pushId: String) async -> Bool {
+        await blockTheme(ofPush: pushId) != nil
+    }
+
+    /// "Not this theme"'s block, under way: the theme blocked and its pushes
+    /// taken back, then -- only where this install may schedule
+    /// automatically (decision 8), as `menu` does -- the nights replanned.
+    /// Gates not resolved: no replan. Nil when there is nothing to block.
+    func blockTheme(ofPush pushId: String) async -> Task<Void, Never>? {
+        let replan = await openGates()?.schedulesAutomatically ?? false
+        return await scheduler.notThisTheme(pushId, replan: replan)
     }
 
     /// The switch went off with the app open: the scheduler takes back what
@@ -273,6 +337,23 @@ final class TriggerController {
         time.begin(onExpire: nil)
         Task {
             for await step in await scheduler.tryOutside() { record(step) }
+            isRunning = false
+            time.end()
+        }
+    }
+
+    /// "Test-push this theme": round 2 on the theme's photos, the repeat
+    /// compose and a debug push in 10 s, its steps shown as a press's are.
+    /// Like "Try a group outside the schedule", it asks for background time.
+    func tryTheme(_ themeId: String) {
+        guard !isRunning else { return }
+        isRunning = true
+        notice = nil
+        fakeAIFlag.value = fakeAI
+        let time = BackgroundTime()
+        time.begin(onExpire: nil)
+        Task {
+            for await step in await scheduler.tryTheme(themeId) { record(step) }
             isRunning = false
             time.end()
         }

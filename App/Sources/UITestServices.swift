@@ -309,6 +309,7 @@ struct TriggerScheduleProbe: View {
                 .frame(width: 1, height: 1)
                 .accessibilityIdentifier("debug.triggerSchedule")
                 .background { TriggerLedgerProbe(controller: controller) }
+                .overlay { TriggerNotifierProbe() }
                 .task {
                     while !Task.isCancelled {
                         let snapshot = await controller.scheduler.snapshot()
@@ -322,9 +323,8 @@ struct TriggerScheduleProbe: View {
     }
 }
 
-/// -UITEST-TRIGGER only: the ledger as text ("pushId:made:<page>" or
-/// "pushId:none" per row, ";"-joined), for a test to see whether a page was
-/// made, and which.
+/// -UITEST-TRIGGER only: the ledger as text ("pushId:made:<page>" or "pushId:none" per row, then ":debug" for
+/// a debug push, ";"-joined): whether a page was made, and which, and how the push was counted.
 struct TriggerLedgerProbe: View {
     let controller: TriggerController
     @State private var text = ""
@@ -339,9 +339,9 @@ struct TriggerLedgerProbe: View {
                 .task {
                     while !Task.isCancelled {
                         let rows = await controller.scheduler.ledgerEntries()
-                        text = rows.map { "\($0.pushId):\($0.madePageAt == nil ? "none" : "made")"
-                            + ($0.madePageId.map { ":" + $0.uuidString.prefix(8) } ?? "") }
-                            .joined(separator: ";")
+                        text = rows.map { [$0.pushId, $0.madePageAt == nil ? "none" : "made",
+                            $0.madePageId.map { String($0.uuidString.prefix(8)) }, $0.isDebug ? "debug" : nil]
+                            .compactMap { $0 }.joined(separator: ":") }.joined(separator: ";")
                         try? await Task.sleep(for: .milliseconds(500))
                     }
                 }

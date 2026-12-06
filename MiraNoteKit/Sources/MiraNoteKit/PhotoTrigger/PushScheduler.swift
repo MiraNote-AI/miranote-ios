@@ -25,6 +25,14 @@ public struct SchedulerDependencies: Sendable {
     public var zh: @Sendable (String) -> String
     /// Receives each run's grouping as JSON (`GroupingReport`); nil keeps none.
     public var groupingReport: (@Sendable (Data) -> Void)?
+    /// Where the repeat-theme records go as photos are read; nil keeps none.
+    public var themes: ThemePhotoStore?
+    /// The repeat-theme finder, for "test-push this theme"; nil: no themes.
+    public var themeEngine: ThemeEngine?
+    /// The repeat-theme numbers, read at each run.
+    public var tuning: RepeatTuningStore
+    /// When each theme last failed its checks.
+    public var tries: ThemeTryStore
 
     public init(
         library: PhotoLibraryReading, analyzer: PhotoAnalyzing, places: PlaceNaming, client: ComposeClient,
@@ -41,7 +49,10 @@ public struct SchedulerDependencies: Sendable {
         now: @escaping @Sendable () -> Date = { Date() },
         sleep: @escaping @Sendable (TimeInterval) async throws -> Void = { try await Task.sleep(for: .seconds($0)) },
         fakeAI: @escaping @Sendable () -> Bool, zh: @escaping @Sendable (String) -> String,
-        groupingReport: (@Sendable (Data) -> Void)? = nil
+        groupingReport: (@Sendable (Data) -> Void)? = nil, themes: ThemePhotoStore? = nil,
+        themeEngine: ThemeEngine? = nil,
+        tuning: RepeatTuningStore = RepeatTuningStore(file: RepeatTuningStore.defaultFile),
+        tries: ThemeTryStore = ThemeTryStore(file: ThemeTryStore.defaultFile)
     ) {
         self.library = library
         self.analyzer = analyzer
@@ -62,6 +73,10 @@ public struct SchedulerDependencies: Sendable {
         self.fakeAI = fakeAI
         self.zh = zh
         self.groupingReport = groupingReport
+        self.themes = themes
+        self.themeEngine = themeEngine
+        self.tuning = tuning
+        self.tries = tries
     }
 }
 
@@ -110,11 +125,15 @@ public actor PushScheduler {
     var outsideGeneration = 0
     /// The current press, cancelled by `turnOff`.
     var press: Task<Void, Never>?
+    /// A "test-push this theme" press runs (`tryTheme`); cancelled by `turnOff`.
+    var themePressing = false
+    var themePress: Task<Void, Never>?
     var lastReport: LastRunReport?
     var lastRanking: TriggerRanking?
-    /// Notifications being added whose ledger row is not written yet: not
-    /// orphans to `reconcile`.
+    /// Notifications being added whose ledger row is not written yet: not orphans to `reconcile`.
     var adding: Set<String> = []
+    /// Repeat work runs (`keepRepeats`, `repeatWalk`): ended there, nights may be left unplanned.
+    var repeatInFlight = false
 
     public init(_ dependencies: SchedulerDependencies) {
         deps = dependencies
@@ -243,24 +262,38 @@ public actor PushScheduler {
         guard mine == generation else { return }
         lastRanking = ranking
         await dropDisallowed()
-        let context = plan(ranking, slots: slots, calendar: calendar, generation: mine)
+        // Turns and fills wait for the life walk (I3). No repeat themes (nil): life has every night.
+        let kept = await keepRepeats(slots: slots, calendar: calendar, generation: mine)
+        guard kept == nil || mine == generation else { return }
+        let context = plan(ranking, slots: slots.filter { kept?.repeatSlots.contains($0) != true },
+                           calendar: calendar, generation: mine)
         run.fragments = ranking.fragments.count
         run.candidates = context.candidateCount
         await walk(context)
         guard mine == generation else { return }
+        let held = await runRepeats(&run, kept: kept, context: context, slots: slots)
+        guard mine == generation else { return }
         run.groups = work.outcomes
         run.aiSent = work.aiSent
         run.questionClashes = work.questionClashes
+        tally(&run, slots: slots, repeatSlots: held, calendar: calendar)
+        let unfilled = run.emptyDays.values.contains { $0 == "aiError" || $0 == "leftBeforeResult" }
+        saveReport(context, emptyDays: run.emptyDays, calendar: calendar, firstSlot: slots.first)
+        finish(run, generation: mine, calendar: calendar, unfilled: unfilled)
+    }
+
+    /// Each night's outcome, in night order; a night a repeat push holds is scheduled.
+    private func tally(_ run: inout ScheduleRun, slots: [Date], repeatSlots: Set<Date>, calendar: Calendar) {
+        var scheduled = Set(repeatSlots.map { SchedulePlanner.day($0, calendar: calendar) })
         for day in work.days {
             switch day.state {
-            case .scheduled, .kept: run.scheduledDays.append(day.plan.slotDay)
-            case .empty(let reason): run.emptyDays[day.plan.slotDay] = reason
+            case .scheduled, .kept: scheduled.insert(day.plan.slotDay)
+            case .empty(let reason):
+                if !scheduled.contains(day.plan.slotDay) { run.emptyDays[day.plan.slotDay] = reason }
             default: run.emptyDays[day.plan.slotDay] = "aiError"
             }
         }
-        let unfilled = run.emptyDays.values.contains { $0 == "aiError" || $0 == "leftBeforeResult" }
-        saveReport(context, emptyDays: run.emptyDays, calendar: calendar)
-        finish(run, generation: mine, calendar: calendar, unfilled: unfilled)
+        run.scheduledDays = slots.map { SchedulePlanner.day($0, calendar: calendar) }.filter(scheduled.contains)
     }
 
     private func finish(_ run: ScheduleRun, generation mine: Int, calendar: Calendar, unfilled: Bool) {
@@ -288,7 +321,8 @@ public actor PushScheduler {
         let stale = state.needsThreshold(now: now)
         let ranking = await TriggerRanking.make(
             library: deps.library, analyzer: deps.analyzer, analyses: deps.analyses, now: now, calendar: calendar,
-            threshold: stale ? nil : state.threshold, groupingReport: deps.groupingReport, report: report)
+            threshold: stale ? nil : state.threshold, groupingReport: deps.groupingReport, themes: deps.themes,
+            report: report)
         if stale, mine == generation {
             try? deps.state.update {
                 $0.threshold = ranking.threshold
@@ -319,11 +353,11 @@ public actor PushScheduler {
                 pastLocations: ranking.pastLocations, pushedDays: pushed, pushedPhotos: pushedPhotos,
                 preferences: preferences, cache: { verdicts[$0] })
         }
-        let lastBucket = entries.filter { $0.deliveredAt != nil && !$0.isDebug }
+        let lastBucket = entries.filter { $0.deliveredAt != nil && !$0.isDebug && !$0.isRepeat }
             .max { ($0.deliveredAt ?? .distantPast) < ($1.deliveredAt ?? .distantPast) }?.bucket
         let plans = SchedulePlanner.plan(slots: slots, rankedFor: { bySlot[$0] ?? [] },
-                                         active: entries.filter(\.isActive), lastDeliveredBucket: lastBucket,
-                                         now: now, calendar: calendar)
+                                         active: entries.filter { $0.isActive && !$0.isRepeat },
+                                         lastDeliveredBucket: lastBucket, now: now, calendar: calendar)
         work.verdicts = verdicts
         work.days = plans.map(DayWork.init)
         let candidates = Set(bySlot.values.flatMap { $0.map(\.groupKey) }).count
@@ -332,14 +366,14 @@ public actor PushScheduler {
                           pushedPhotos: pushedPhotos, firstSlot: slots.first ?? now)
     }
 
-    /// Keeps the debug page's view of this run, in memory and on disk.
-    func saveReport(_ context: RunContext, emptyDays: [String: String], calendar: Calendar) {
+    /// Keeps the debug page's view of this run, in memory and on disk (scored at `firstSlot`: all nights).
+    func saveReport(_ context: RunContext, emptyDays: [String: String], calendar: Calendar, firstSlot: Date? = nil) {
         let ranking = context.ranking
         let fragments = ranking.fragments.map { fragment -> FragmentReport in
             let key = ComposeMeta.groupKey(fragment)
             let ids = (context.picks[key] ?? []).map(\.id)
             let bucket = FragmentScorer.bucket(of: fragment, analyses: ranking.analyses)
-            let slot = context.firstSlot
+            let slot = firstSlot ?? context.firstSlot
             let verdicts = work.verdicts
             let result = PushCandidates.evaluate(
                 fragment, bucket: bucket, aiPhotoIds: ids, at: slot, analyses: ranking.analyses,
