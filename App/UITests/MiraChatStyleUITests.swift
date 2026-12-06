@@ -132,6 +132,25 @@ final class MiraChatStyleUITests: XCTestCase {
         }
     }
 
+    /// The transcriber unreachable (offline, or a 503): the hint shows over
+    /// the composer, nothing lands, and VoiceOver hears the hint on the mic
+    /// (#292).
+    func testAnUnreachableTranscriberSaysSoOnTheMic() {
+        app.terminate()
+        app.launchArguments = ["-UITEST", "-FAIL_FIRST_TAKE"]
+        app.launch()
+        openChat()
+        app.buttons["chat.mic"].tap()
+        XCTAssertTrue(app.buttons["chat.voice.finish"].waitForExistence(timeout: 5))
+        sleep(1)
+        app.buttons["chat.voice.finish"].tap()
+        let hint = "Couldn't reach the transcriber -- try again?"
+        XCTAssertTrue(app.staticTexts[hint].waitForExistence(timeout: 8), "the hint shows")
+        XCTAssertTrue(app.descendants(matching: .any)["chat.hint"].exists, "over the composer")
+        XCTAssertEqual(app.buttons["chat.mic"].value as? String, hint, "VoiceOver hears it on the mic")
+        XCTAssertFalse((field.value as? String ?? "").contains("Transcribed"), "nothing landed")
+    }
+
     func testCancelKeepsNothing() {
         openChat()
         app.buttons["chat.mic"].tap()
