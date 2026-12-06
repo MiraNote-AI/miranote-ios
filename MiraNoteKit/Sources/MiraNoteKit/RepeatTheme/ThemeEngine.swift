@@ -268,7 +268,8 @@ public actor ThemeEngine {
 
     /// Steps 4-6: old themes claim tonight's piles (the results go on the
     /// rows), then round 1 for new piles and grown themes only, while the
-    /// deadline allows (the asks left are asked on the next run).
+    /// deadline allows and no call has failed (`AskOutcome.callFailed`; the
+    /// asks left are asked on the next run).
     private func claimAndAsk(_ scene: Scene, rows stored: [ThemeRow], deadline: RunDeadline,
                              report: inout ThemeRunReport) async {
         let inWindow = Set(scene.moments.values.flatMap(\.photoIds))
@@ -299,6 +300,11 @@ public actor ThemeEngine {
             if var updated = outcome.rows {
                 save(&updated)
                 rows = updated
+            }
+            if outcome.callFailed {
+                let left = asks.count - index - 1
+                if left > 0 { report.failures.append("Round 1 call failed: \(left) asks left for the next run") }
+                break
             }
         }
     }

@@ -67,6 +67,8 @@ final class FakeRoundClient: ThemeRoundClient, @unchecked Sendable {
         #"{"sensitive": false, "pile_name": "Theme\#(number)", "chosen": "none", "groups": []}"#
     }
     var shortenReply: @Sendable ([ShortenItem]) -> String = { _ in #"{"items": []}"# }
+    /// Thrown by the next shorten calls, one each.
+    var shortenErrors: [Error] = []
     /// Runs inside each round-1 call (a slow answer).
     var onRoundOne: (@Sendable () -> Void)?
     static let usage = RoundUsage(promptTokens: 100, completionTokens: 20, costCny: 0.0006, model: "qwen-test")
@@ -111,7 +113,10 @@ final class FakeRoundClient: ThemeRoundClient, @unchecked Sendable {
     }
 
     func shorten(_ items: [ShortenItem]) async throws -> RoundReply {
-        lock.withLock { shortenCalls.append(items) }
+        try lock.withLock {
+            shortenCalls.append(items)
+            if !shortenErrors.isEmpty { throw shortenErrors.removeFirst() }
+        }
         return RoundReply(reply: shortenReply(items), where: [:], usage: Self.usage)
     }
 }

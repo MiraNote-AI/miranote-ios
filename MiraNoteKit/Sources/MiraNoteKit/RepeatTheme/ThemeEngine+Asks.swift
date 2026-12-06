@@ -34,6 +34,11 @@ extension ThemeEngine {
     struct AskOutcome {
         var sent = false
         var failure: String?
+        /// A call failed (round 1 or its shorten round: unreachable, a
+        /// timeout, 401, 429, 404, any other HTTP error). Not about the pile,
+        /// so the run asks nothing more, as round 2's chain stops; an
+        /// unusable answer instead cools only its own pile.
+        var callFailed = false
         /// The whole library after the answer; nil when nothing changed.
         var rows: [ThemeRow]?
     }
@@ -98,6 +103,7 @@ extension ThemeEngine {
         case .success(let valid): answer = valid
         case .failure(let reason):
             outcome.failure = "\(ask.label): \(reason.text)"
+            outcome.callFailed = reason.isCall
             recordUnusable(reason, ask: ask, scene: scene)
             return outcome
         }
@@ -106,6 +112,7 @@ extension ThemeEngine {
         case .success(let short): named = short
         case .failure(let reason):
             outcome.failure = "\(ask.label): \(reason.text)"
+            outcome.callFailed = reason.isCall
             recordUnusable(reason, ask: ask, scene: scene)
             return outcome
         }
@@ -175,6 +182,13 @@ extension ThemeEngine {
             case .call(let error): return "round 1 call failed (\(Self.describe(error)))"
             case .answer(let problem): return "round 1 answer not used (\(problem.rawValue))"
             }
+        }
+
+        /// The call itself failed (any `ThemeRoundError`), as opposed to a
+        /// photo of the pile that could not be read or an unusable answer.
+        var isCall: Bool {
+            if case .call = self { return true }
+            return false
         }
 
         static func describe(_ error: ThemeRoundError) -> String {
