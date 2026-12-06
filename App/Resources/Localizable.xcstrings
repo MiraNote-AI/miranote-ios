@@ -3129,14 +3129,14 @@
         }
       }
     },
-    "Has its own switch. Up to 10 photos with when and roughly where they were taken, to Alibaba Cloud (Qwen, China). What the AI wrote about them is kept for 7 days." : {
+    "Has its own switch. Up to 20 photos at a time, with when and roughly where they were taken, to Alibaba Cloud (Qwen, China), also overnight while charging. What the AI wrote about them is kept for 7 days." : {
       "comment" : "AI consent Details list (#151): photo memories, which has its own Settings switch.",
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "有单独的开关。最多 10 张照片及其大致拍摄时间和地点，发送给阿里云（通义千问，中国）。AI 对这些照片写下的文字会保留 7 天。"
+            "value" : "有单独的开关。每次最多 20 张照片及其大致拍摄时间和地点，发送给阿里云（通义千问，中国），夜间充电时也可能发送。AI 对这些照片写下的文字会保留 7 天。"
           }
         }
       }
@@ -4295,14 +4295,14 @@
         }
       }
     },
-    "MiraNote will look through your recent photos on this iPhone. For each moment it considers, it sends up to 10 photos, with when and roughly where they were taken and what is in them, to our server and an AI service that writes the reminder. This is a test feature." : {
+    "MiraNote will look through the photos on this iPhone, going back to about four months before you turn this on. To find moments and themes that keep coming back, it sends up to 20 photos at a time, with when and roughly where they were taken and what is in them, to our server and an AI service that writes the reminder. It may also do this overnight while your iPhone charges. This is a test feature." : {
       "comment" : "Settings: confirmation body before the photo trigger is turned on; what is uploaded and where.",
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "MiraNote 会查看这台 iPhone 上最近的照片。每考虑一段回忆，就会把最多 10 张照片，连同拍摄时间、大致地点和照片内容，发送到我们的服务器和一个 AI 服务，用来生成回忆提醒。这是测试中的功能。"
+            "value" : "MiraNote 会查看这台 iPhone 上的照片，最早到开启前大约四个月。为了找出值得回忆的时刻和反复出现的主题，它每次会把最多 20 张照片，连同拍摄时间、大致地点和照片内容，发送到我们的服务器和一个 AI 服务，用来生成回忆提醒。iPhone 夜间充电时也可能进行。这是测试中的功能。"
           }
         }
       }

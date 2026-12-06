@@ -85,9 +85,11 @@ struct SettingsView: View {
             Button("Turn On") { photoTriggerOptIn?.wrappedValue = true }
         } message: {
             Text("""
-            MiraNote will look through your recent photos on this iPhone. For each moment it considers, it \
-            sends up to 10 photos, with when and roughly where they were taken and what is in them, to our \
-            server and an AI service that writes the reminder. This is a test feature.
+            MiraNote will look through the photos on this iPhone, going back to about four months before you \
+            turn this on. To find moments and themes that keep coming back, it sends up to 20 photos at a \
+            time, with when and roughly where they were taken and what is in them, to our server and an AI \
+            service that writes the reminder. It may also do this overnight while your iPhone charges. This \
+            is a test feature.
             """)
         }
     }
