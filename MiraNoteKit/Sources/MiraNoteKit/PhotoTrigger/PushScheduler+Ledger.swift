@@ -33,7 +33,11 @@ extension PushScheduler {
     /// was turned off may have left some).
     func dropDisallowed() async {
         let preferences = deps.preferences.load()
-        await removeActive(.menuDay) { preferences.isBlocked($0.belongsTo, photoIds: $0.photoIds) }
+        // A repeat push has no day of its own: only a shared photo takes it back.
+        await removeActive(.menuDay) {
+            $0.isRepeat ? preferences.isPhotoBlocked($0.photoIds)
+                : preferences.isBlocked($0.belongsTo, photoIds: $0.photoIds)
+        }
         await removeActive(.menuBucket) { preferences.multiplier(for: $0.bucket, at: $0.scheduledFor) == nil }
         if !deps.fakeAI() { _ = await takeBackFakeCopy() }
     }
@@ -41,8 +45,10 @@ extension PushScheduler {
     /// Takes back every active (non-debug) push `matching`: pending
     /// request removed, ledger row marked. A push whose time has passed
     /// already fired (or iOS dropped it): it is left for the reconcile to
-    /// settle, so a delivered day never reads as taken back.
-    func removeActive(_ reason: RemovalReason, matching: (LedgerEntry) -> Bool) async {
+    /// settle, so a delivered day never reads as taken back. True when any
+    /// push was taken back.
+    @discardableResult
+    func removeActive(_ reason: RemovalReason, matching: (LedgerEntry) -> Bool) async -> Bool {
         let now = deps.now()
         var entries = deps.ledger.load()
         var identifiers: [String] = []
@@ -52,8 +58,9 @@ extension PushScheduler {
             entries[index].removedAt = now
             identifiers.append(entries[index].identifier)
         }
-        guard !identifiers.isEmpty else { return }
+        guard !identifiers.isEmpty else { return false }
         try? deps.ledger.save(entries)
         await deps.notifications.removePending(identifiers.filter(PushIdentifier.isOurs))
+        return true
     }
 }

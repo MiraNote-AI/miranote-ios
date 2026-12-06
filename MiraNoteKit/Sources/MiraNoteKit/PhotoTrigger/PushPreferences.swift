@@ -30,7 +30,17 @@ public struct PushPreferences: Codable, Equatable, Sendable {
     /// The day is blocked, or any of the photos was in a blocked push.
     public func isBlocked(_ day: String, photoIds: [String]) -> Bool {
         guard !isBlocked(day) else { return true }
-        return blockedPhotos.values.contains { !Set($0).isDisjoint(with: photoIds) }
+        return isPhotoBlocked(photoIds)
+    }
+
+    /// Any of the photos was in a blocked push (a repeat push has no day of its own to block).
+    public func isPhotoBlocked(_ photoIds: [String]) -> Bool {
+        blockedPhotos.values.contains { !Set($0).isDisjoint(with: photoIds) }
+    }
+
+    /// Every photo that was in a blocked push.
+    var blockedPhotoIds: Set<String> {
+        Set(blockedPhotos.values.joined())
     }
 
     /// nil while the bucket is blocked (under 30 days since "fewer"), 0.6

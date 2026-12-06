@@ -67,6 +67,15 @@ final class FakeLibrary: PhotoLibraryReading, @unchecked Sendable {
         await beforeUpload?()
         return unreadable.contains(id) ? nil : ComposeMetaTests.tinyJPEG
     }
+
+    private var existingLog: [[String]] = []
+    /// The ids of each `existing` lookup, in order.
+    var existingLookups: [[String]] { lock.withLock { existingLog } }
+    /// The ids still listed (an unreadable photo is still there, only not downloaded).
+    func existing(_ ids: [String]) async -> Set<String> {
+        lock.withLock { existingLog.append(ids) }
+        return Set(ids).intersection(assetsList.map(\.id))
+    }
 }
 
 final class FakeAnalyzer: PhotoAnalyzing, @unchecked Sendable {
@@ -75,6 +84,8 @@ final class FakeAnalyzer: PhotoAnalyzing, @unchecked Sendable {
     var analyzed: [String] { lock.withLock { analyzedIds } }
     /// Group prefix ("g3") -> its label; everything else is food.
     var labels: [String: String] = [:]
+    /// The photos it calls utility shots: never grouped into a fragment.
+    var isUtility: @Sendable (String) -> Bool = { _ in false }
 
     func analyze(_ id: String) async -> PhotoAnalysis? {
         let label = lock.withLock { () -> String in
@@ -82,7 +93,7 @@ final class FakeAnalyzer: PhotoAnalyzing, @unchecked Sendable {
             return labels[String(id.split(separator: "-").first ?? "")] ?? "food"
         }
         return PhotoAnalysis(id: id, labels: [label], broad: BroadCategory.from(labels: [label]), faces: 0,
-                             aesthetics: nil, isUtility: false, featurePrint: nil)
+                             aesthetics: nil, isUtility: isUtility(id), featurePrint: nil)
     }
 
     func distance(_ first: (id: String, print: Data), _ second: (id: String, print: Data)) -> Float? { nil }
@@ -115,9 +126,12 @@ final class FakeNotifier: PushNotificationCenter, @unchecked Sendable {
     private var removedPendingList: [String] = []
     private var removedDeliveredList: [String] = []
     private var atList: [DateComponents?] = []
+    private var relevanceList: [Double] = []
     var scheduled: [PushRecord] { lock.withLock { recordsList } }
     /// The `at` of each `schedule` call, in order (nil: 10 s out).
     var scheduledAt: [DateComponents?] { lock.withLock { atList } }
+    /// The `relevance` of each `schedule` call, in order.
+    var scheduledRelevance: [Double] { lock.withLock { relevanceList } }
     /// The identifier of each `schedule` call, in order.
     var scheduledIdentifiers: [String] { lock.withLock { identifiersList } }
     var removedPending: [String] { lock.withLock { removedPendingList } }
@@ -144,6 +158,7 @@ final class FakeNotifier: PushNotificationCenter, @unchecked Sendable {
             recordsList.append(record)
             identifiersList.append(identifier)
             atList.append(at)
+            relevanceList.append(relevance)
             pendingSet.insert(identifier)
         }
         await onSchedule?()
@@ -169,15 +184,25 @@ final class FakeClient: ComposeClient, @unchecked Sendable {
     var scripts: [String: [Answer]] = [:]
     var questions: [TriggerMemory.Ending.Question]?
     var submitErrors: [ComposeError] = []
+    /// Thrown by the next repeat-theme submits, before `submitErrors`
+    /// (any error, such as `AccountError.signedOut`).
+    var repeatSubmitErrors: [Error] = []
     /// The message of a `.failed` answer.
     var failedMessage = "failed"
     /// Thrown by the next polls, one per `poll` or `pollMany` call.
     var pollErrors: [ComposeError] = []
+    /// Thrown by the next polls of a repeat-theme job, before `pollErrors`
+    /// (a life fragment's polls go on).
+    var repeatPollErrors: [ComposeError] = []
     private(set) var submitted: [String] = []
     private(set) var lastMeta: ComposeMeta?
     /// Every meta submitted, in order.
     private(set) var metas: [ComposeMeta] = []
     private(set) var lastPhotoNumbers: [String] = []
+    /// Every repeat-theme meta submitted, as sent; its job answers as the
+    /// group dated `repeatDate` (script it there).
+    private(set) var repeatMetas: [Data] = []
+    static let repeatDate = "repeat"
     private var polls: [String: Int] = [:]
     private var jobs: [String: ComposeMeta] = [:]
     private var eventList: [String] = []
@@ -199,6 +224,28 @@ final class FakeClient: ComposeClient, @unchecked Sendable {
         }
     }
 
+    /// A life-fragment meta goes on as before; a repeat one is recorded.
+    func submit(metaJSON: Data, photos: [(id: String, jpeg: Data)]) async throws -> String {
+        if let meta = try? JSONDecoder().decode(ComposeMeta.self, from: metaJSON) {
+            return try await submit(meta, photos: photos)
+        }
+        let object = try JSONSerialization.jsonObject(with: metaJSON) as? [String: Any]
+        let stand = ComposeMeta(groupKey: object?["group_key"] as? String ?? "", date: Self.repeatDate, weekday: 1,
+                                startTime: "", endTime: "", place: nil, rawCount: photos.count, coversAll: true,
+                                recentQuestionTypes: [], bucket: "other", tz: "", photos: [])
+        return try lock.withLock {
+            if !repeatSubmitErrors.isEmpty { throw repeatSubmitErrors.removeFirst() }
+            if !submitErrors.isEmpty { throw submitErrors.removeFirst() }
+            submitted.append(Self.repeatDate)
+            eventList.append("submit \(Self.repeatDate)")
+            repeatMetas.append(metaJSON)
+            lastPhotoNumbers = photos.map(\.id)
+            let job = "job-\(submitted.count)"
+            jobs[job] = stand
+            return job
+        }
+    }
+
     func pollMany(_ jobIds: [String]) async throws -> [String: ComposeJobStatus] {
         try lock.withLock {
             eventList.append("pollMany \(jobIds.count)")
@@ -211,6 +258,7 @@ final class FakeClient: ComposeClient, @unchecked Sendable {
 
     func poll(_ jobId: String) async throws -> ComposeJobStatus {
         try lock.withLock {
+            if jobs[jobId]?.date == Self.repeatDate, !repeatPollErrors.isEmpty { throw repeatPollErrors.removeFirst() }
             if !pollErrors.isEmpty { throw pollErrors.removeFirst() }
         }
         return try answer(jobId)

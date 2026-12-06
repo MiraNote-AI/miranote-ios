@@ -9,7 +9,8 @@ import Foundation
 /// connection, the app went to the background) is tried up to three times,
 /// as is a poll answered by a server error or a body that is not JSON.
 /// The budget counts the waits, so time spent suspended in the background
-/// does not use it up.
+/// does not use it up. A repeat theme's meta goes the same way
+/// (`ComposeRequest`), with its own fewest photos and days.
 struct ComposeSession {
     static let pollInterval: TimeInterval = 5
     static let rateLimitWait: TimeInterval = 10
@@ -18,18 +19,32 @@ struct ComposeSession {
     static let transportRetries = 3
     /// How long one photo may take to read before it is left out.
     static let readTimeout: TimeInterval = 20
+    /// How much longer than its limit, by the clock, a read that gave
+    /// nothing may have taken before the app is taken to have been
+    /// suspended meanwhile (the limit's wait runs on while it is).
+    static let suspendedSlack: TimeInterval = 10
     /// The message of a group with too few readable photos (a catalog key).
     static let unreadableMessage = "Too few of its photos could be read"
+    /// The message of a group whose reads a suspension of the app cut
+    /// short: on resume the read limit had long passed.
+    static let suspendedMessage = "Too few of its photos were read before the app was suspended"
+    /// A meta that cannot be encoded is never sent (it cannot happen with
+    /// the metas the Kit builds); it stops as the backend's 400 would.
+    static let unencodable = TriggerFailure.backend("HTTP 400")
 
     let library: PhotoLibraryReading
     let client: ComposeClient
     let sleep: @Sendable (TimeInterval) async throws -> Void
+    /// The clock a read lost to a suspension of the app is told by.
+    let now: @Sendable () -> Date
 
     init(library: PhotoLibraryReading, client: ComposeClient,
-         sleep: @escaping @Sendable (TimeInterval) async throws -> Void) {
+         sleep: @escaping @Sendable (TimeInterval) async throws -> Void,
+         now: @escaping @Sendable () -> Date = { Date() }) {
         self.library = library
         self.client = client
         self.sleep = sleep
+        self.now = now
     }
 
     init(deps: TriggerDependencies) {
@@ -65,19 +80,23 @@ struct ComposeSession {
     }
 
     /// The meta's photos, read and prepared for upload (768 px, no
-    /// metadata), keyed by their localIdentifiers.
-    private func uploads(_ meta: ComposeMeta, photoIds: [String: String]) async -> [String: Data] {
+    /// metadata), keyed by their localIdentifiers; and whether a read was
+    /// lost to a suspension of the app (`read(within:now:)`).
+    private func uploads(_ numbers: [String], photoIds: [String: String]) async
+        -> (jpegs: [String: Data], suspended: Bool) {
         var prepared: [String: Data] = [:]
+        var suspended = false
         let library = self.library
-        for number in meta.photos.map(\.id) {
+        for number in numbers {
             // Cancelled (the trigger turned off): no more photos are read.
             guard !Task.isCancelled else { break }
-            guard let id = photoIds[number],
-                  let data = await Self.first(within: Self.readTimeout, { await library.uploadData(for: id) }),
-                  let jpeg = UploadImage.prepare(data) else { continue }
+            guard let id = photoIds[number] else { continue }
+            let read = await Self.read(within: Self.readTimeout, now: now) { await library.uploadData(for: id) }
+            suspended = suspended || read.suspended
+            guard let data = read.value, let jpeg = UploadImage.prepare(data) else { continue }
             prepared[id] = jpeg
         }
-        return prepared
+        return (prepared, suspended)
     }
 
     /// `meta` with only the photos that could be read, numbered P1... again.
@@ -105,29 +124,56 @@ struct ComposeSession {
 
     /// The photos read and the meta renumbered; nil when under three could be read.
     func prepare(_ meta: ComposeMeta, photoIds: [String: String]) async -> Prepared? {
-        let prepared = await uploads(meta, photoIds: photoIds)
-        let sent = Self.keeping(meta, photoIds: photoIds, read: Set(prepared.keys))
-        guard sent.meta.photos.count >= FragmentGrouper.minimumUnique else { return nil }
-        let photos = sent.meta.photos.compactMap { photo in
-            sent.photoIds[photo.id].flatMap { prepared[$0] }.map { UploadPhoto(id: photo.id, jpeg: $0) }
-        }
-        return Prepared(meta: sent.meta, photoIds: sent.photoIds, photos: photos)
+        guard let sent = await prepared(meta, photoIds: photoIds).ready else { return nil }
+        return Prepared(meta: sent.meta, photoIds: sent.photoIds, photos: sent.photos)
     }
 
-    func run(_ meta: ComposeMeta, photoIds: [String: String]) async -> Result<Composed, TriggerAttemptBox> {
-        guard let sent = await prepare(meta, photoIds: photoIds) else {
-            return .failure(TriggerAttemptBox(.rejected(Self.unreadableMessage)))
-        }
-        return await compose(sent.meta, photos: sent.uploads).map { Composed(memory: $0, photoIds: sent.photoIds) }
+    /// Any meta ready to submit, as `Prepared`.
+    private struct Ready<Meta: ComposeRequest> {
+        let meta: Meta
+        let photoIds: [String: String]
+        let photos: [UploadPhoto]
     }
 
-    private func compose(_ meta: ComposeMeta, photos: [(id: String, jpeg: Data)])
+    /// The photos read and `meta` renumbered (P1... again); nil when those
+    /// read are not enough to go (`ComposeRequest.isEnough`). `suspended`:
+    /// a read was lost to a suspension of the app.
+    private func prepared<Meta: ComposeRequest>(_ meta: Meta, photoIds: [String: String]) async
+        -> (ready: Ready<Meta>?, suspended: Bool) {
+        let (read, suspended) = await uploads(meta.photoNumbers, photoIds: photoIds)
+        let kept = meta.keeping(Set(meta.photoNumbers.filter { photoIds[$0].map { read[$0] != nil } ?? false }))
+        guard kept.meta.isEnough else { return (nil, suspended) }
+        var ids: [String: String] = [:]
+        var photos: [UploadPhoto] = []
+        for number in kept.meta.photoNumbers {
+            guard let old = kept.numbers[number], let id = photoIds[old], let jpeg = read[id] else { continue }
+            ids[number] = id
+            photos.append(UploadPhoto(id: number, jpeg: jpeg))
+        }
+        return (Ready(meta: kept.meta, photoIds: ids, photos: photos), suspended)
+    }
+
+    func run<Meta: ComposeRequest>(_ meta: Meta, photoIds: [String: String]) async
+        -> Result<Composed, TriggerAttemptBox> {
+        let read = await prepared(meta, photoIds: photoIds)
+        guard let sent = read.ready else {
+            // A read lost to a suspension says nothing of the photos (the repeat pass tells it apart).
+            return .failure(TriggerAttemptBox(.rejected(Self.unreadableMessage), readsSuspended: read.suspended))
+        }
+        guard let json = try? sent.meta.encoded() else {
+            return .failure(TriggerAttemptBox(.stop(Self.unencodable), status: 400))
+        }
+        let uploads = sent.photos.map { (id: $0.id, jpeg: $0.jpeg) }
+        return await compose(metaJSON: json, photos: uploads).map { Composed(memory: $0, photoIds: sent.photoIds) }
+    }
+
+    private func compose(metaJSON: Data, photos: [(id: String, jpeg: Data)])
         async -> Result<TriggerMemory, TriggerAttemptBox> {
         var waited: TimeInterval = 0
         var resubmitted = false
         var transportFailures = 0
         var jobId: String
-        switch await submit(meta, photos: photos, waited: &waited) {
+        switch await submit(metaJSON: metaJSON, photos: photos, waited: &waited) {
         case .success(let id): jobId = id
         case .failure(let box): return .failure(box)
         }
@@ -143,7 +189,7 @@ struct ComposeSession {
             case .resubmit:
                 guard !resubmitted else { return .failure(TriggerAttemptBox(.stop(.aiTimeout))) }
                 resubmitted = true
-                switch await submit(meta, photos: photos, waited: &waited) {
+                switch await submit(metaJSON: metaJSON, photos: photos, waited: &waited) {
                 case .success(let id): jobId = id
                 case .failure(let box): return .failure(box)
                 }
@@ -163,11 +209,11 @@ struct ComposeSession {
             return .wait
         } catch {
             guard Self.isTransient(error) else {
-                return .done(.failure(TriggerAttemptBox(.stop(Self.failure(for: error)))))
+                return .done(.failure(Self.stop(for: error)))
             }
             transportFailures += 1
             guard transportFailures >= Self.transportRetries else { return .wait }
-            return .done(.failure(TriggerAttemptBox(.stop(Self.failure(for: error)))))
+            return .done(.failure(Self.stop(for: error)))
         }
         switch status {
         case .running: return .wait
@@ -176,7 +222,7 @@ struct ComposeSession {
         case .failed(let reason, let message):
             let failure: TriggerFailure = reason == "timeout" ? .aiTimeout
                 : .backend(message.isEmpty ? reason : message)
-            return .done(.failure(TriggerAttemptBox(.stop(failure))))
+            return .done(.failure(TriggerAttemptBox(.stop(failure), jobReason: reason)))
         case .expired: return .resubmit
         }
     }
@@ -184,11 +230,19 @@ struct ComposeSession {
     /// The job id. No connection is tried again, 5 s apart, three times in all.
     func submit(_ meta: ComposeMeta, photos: [(id: String, jpeg: Data)], waited: inout TimeInterval)
         async -> Result<String, TriggerAttemptBox> {
+        guard let json = try? meta.encoded() else {
+            return .failure(TriggerAttemptBox(.stop(Self.unencodable), status: 400))
+        }
+        return await submit(metaJSON: json, photos: photos, waited: &waited)
+    }
+
+    private func submit(metaJSON: Data, photos: [(id: String, jpeg: Data)], waited: inout TimeInterval)
+        async -> Result<String, TriggerAttemptBox> {
         var transportFailures = 0
         // A cancelled task's sleeps return at once: stop instead of polling nonstop.
         while waited < Self.budget, !Task.isCancelled {
             do {
-                return .success(try await client.submit(meta, photos: photos))
+                return .success(try await client.submit(metaJSON: metaJSON, photos: photos))
             } catch ComposeError.rateLimited {
                 try? await sleep(Self.rateLimitWait)
                 waited += Self.rateLimitWait
@@ -200,7 +254,7 @@ struct ComposeSession {
                 try? await sleep(Self.pollInterval)
                 waited += Self.pollInterval
             } catch {
-                return .failure(TriggerAttemptBox(.stop(Self.failure(for: error))))
+                return .failure(Self.stop(for: error))
             }
         }
         return .failure(TriggerAttemptBox(.stop(.aiTimeout)))
@@ -220,6 +274,24 @@ struct ComposeSession {
         }
     }
 
+    /// `work`'s answer within `seconds` (`first(within:)`), and whether it
+    /// was lost to a suspension of the app: nothing came back, far later
+    /// than `seconds` by `now` (`overran`).
+    static func read<Value: Sendable>(within seconds: TimeInterval, now: @Sendable () -> Date,
+                                      _ work: @escaping @Sendable () async -> Value?) async
+        -> (value: Value?, suspended: Bool) {
+        let began = now()
+        let value = await first(within: seconds, work)
+        return (value, value == nil && overran(seconds, since: began, now: now()))
+    }
+
+    /// `now` is more than `suspendedSlack` past `limit` after `began`: a
+    /// wait of `limit` (which runs on while the app is suspended) ended so
+    /// late that the app was not running for most of it.
+    static func overran(_ limit: TimeInterval, since began: Date, now: Date) -> Bool {
+        now.timeIntervalSince(began) > limit + suspendedSlack
+    }
+
     /// A poll error worth asking again: no connection, a server or gateway
     /// error (5xx, a tunnel's 52x), or a body that is not the JSON asked for
     /// (a captive portal's page). It counts toward `transportRetries`.
@@ -228,6 +300,22 @@ struct ComposeSession {
         case .unreachable: return true
         case .server(let status): return status >= 500 || status == 200
         default: return false
+        }
+    }
+
+    /// The stop for `error`, with its HTTP status when it carries one.
+    static func stop(for error: Error) -> TriggerAttemptBox {
+        TriggerAttemptBox(.stop(failure(for: error)), status: status(of: error))
+    }
+
+    /// The HTTP status behind `error`; nil for no connection or a non-HTTP error.
+    static func status(of error: Error) -> Int? {
+        switch error as? ComposeError {
+        case .badRequest: return 400
+        case .unauthorized: return 401
+        case .rateLimited: return 429
+        case .server(let status): return status
+        case .unreachable, .none: return nil
         }
     }
 
@@ -242,6 +330,31 @@ struct ComposeSession {
         case .rateLimited: return .aiTimeout
         case .server(let status): return .backend("HTTP \(status)")
         }
+    }
+}
+
+/// A meta `ComposeSession` can send: its photo numbers, whether its photos
+/// are enough to go, and itself with only some photos, numbered P1... again.
+protocol ComposeRequest: Sendable {
+    /// "P1"..., in the order sent.
+    var photoNumbers: [String] { get }
+    /// Its photos may go. False once too few were read: the group does not pass.
+    var isEnough: Bool { get }
+    /// Only the photos numbered in `read`, in the same order, numbered
+    /// P1... again; and each new number's old one.
+    func keeping(_ read: Set<String>) -> (meta: Self, numbers: [String: String])
+    /// The `meta` field as sent.
+    func encoded() throws -> Data
+}
+
+extension ComposeMeta: ComposeRequest {
+    var photoNumbers: [String] { photos.map(\.id) }
+    var isEnough: Bool { photos.count >= FragmentGrouper.minimumUnique }
+
+    func keeping(_ read: Set<String>) -> (meta: ComposeMeta, numbers: [String: String]) {
+        let own = Dictionary(photoNumbers.map { ($0, $0) }, uniquingKeysWith: { first, _ in first })
+        let kept = ComposeSession.keeping(self, photoIds: own, read: read)
+        return (kept.meta, kept.photoIds)
     }
 }
 

@@ -100,7 +100,7 @@ extension PushScheduler {
     // swiftlint:enable function_parameter_count
 
     /// A memory the fake AI made is scheduled only while the switch is on.
-    private func fakeAIAllows(_ memory: TriggerMemory) -> Bool {
+    func fakeAIAllows(_ memory: TriggerMemory) -> Bool {
         !memory.isFakeMade || deps.fakeAI()
     }
 

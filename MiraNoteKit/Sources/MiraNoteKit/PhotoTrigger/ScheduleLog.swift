@@ -42,6 +42,49 @@ public struct ScheduleRun: Codable, Equatable, Sendable {
         }
     }
 
+    /// What one repeat turn (or a night a repeat push holds) came to (J1, I4).
+    public struct RepeatNight: Codable, Equatable, Sendable {
+        public enum Outcome: String, Codable, Sendable {
+            /// The night already held a repeat push: it stays.
+            case kept
+            case scheduled
+            /// Round 2 or the compose found no theme, or turned down the one
+            /// tried (it rests): a life night, the turn still owed.
+            case owed
+            /// Round 2 or the compose could not be reached, could not read
+            /// the theme's photos or erred on its request: a life night, no
+            /// theme rests (until its third such ending in a row: `owed`).
+            case unavailable
+            /// Round 2 passed but the push could not be scheduled (notifications
+            /// refused, the fake AI switched off, the night's life push now
+            /// locked): a life night, no theme rests.
+            case notScheduled
+
+            /// An outcome a newer build wrote reads as `owed`: a life night.
+            public init(from decoder: Decoder) throws {
+                let raw = try decoder.singleValueContainer().decode(String.self)
+                self = Outcome(rawValue: raw) ?? .owed
+            }
+        }
+
+        public var slotDay: String
+        public var outcome: Outcome
+        public var themeName: String?
+        /// Why the round-2 tries of this turn failed, one each.
+        public var tries: [String]
+        /// Round-2 calls this turn made.
+        public var calls: Int
+
+        public init(slotDay: String, outcome: Outcome, themeName: String? = nil, tries: [String] = [],
+                    calls: Int = 0) {
+            self.slotDay = slotDay
+            self.outcome = outcome
+            self.themeName = themeName
+            self.tries = tries
+            self.calls = calls
+        }
+    }
+
     public var startedAt: Date
     public var finishedAt: Date
     /// `foreground`, `menu`, `replan`, `timeZone`, `clearAll`.
@@ -57,10 +100,14 @@ public struct ScheduleRun: Codable, Equatable, Sendable {
     public var error: String?
     /// Nights that asked a question whose type was taken nearby.
     public var questionClashes: [QuestionClash]
+    /// The repeat turns and repeat-held nights, in night order; nil in runs
+    /// without repeat themes and in runs logged before them.
+    public var repeatNights: [RepeatNight]?
 
     public init(startedAt: Date, finishedAt: Date, trigger: String, fragments: Int = 0, candidates: Int = 0,
                 aiSent: Int = 0, groups: [GroupOutcome] = [], scheduledDays: [String] = [],
-                emptyDays: [String: String] = [:], error: String? = nil, questionClashes: [QuestionClash] = []) {
+                emptyDays: [String: String] = [:], error: String? = nil, questionClashes: [QuestionClash] = [],
+                repeatNights: [RepeatNight]? = nil) {
         self.startedAt = startedAt
         self.finishedAt = finishedAt
         self.trigger = trigger
@@ -72,11 +119,12 @@ public struct ScheduleRun: Codable, Equatable, Sendable {
         self.emptyDays = emptyDays
         self.error = error
         self.questionClashes = questionClashes
+        self.repeatNights = repeatNights
     }
 
     private enum CodingKeys: String, CodingKey {
         case startedAt, finishedAt, trigger, fragments, candidates, aiSent, groups, scheduledDays, emptyDays, error
-        case questionClashes
+        case questionClashes, repeatNights
     }
 
     /// Runs logged before question clashes were kept decode with none.
@@ -93,6 +141,7 @@ public struct ScheduleRun: Codable, Equatable, Sendable {
         emptyDays = try container.decode([String: String].self, forKey: .emptyDays)
         error = try container.decodeIfPresent(String.self, forKey: .error)
         questionClashes = try container.decodeIfPresent([QuestionClash].self, forKey: .questionClashes) ?? []
+        repeatNights = try container.decodeIfPresent([RepeatNight].self, forKey: .repeatNights)
     }
 
     /// A run error, or a group that failed.

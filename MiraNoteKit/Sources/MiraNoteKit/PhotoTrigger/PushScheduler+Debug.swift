@@ -14,10 +14,11 @@ extension PushScheduler {
     }
 
     /// Back to the first launch: this feature's pending and delivered
-    /// notifications, the ledger, preferences, AI cache, log, state, push
-    /// records and last report are gone. The per-photo analyses stay
-    /// (re-analysing the library costs minutes). Nothing runs until the
-    /// app next comes to the front.
+    /// notifications, the ledger, preferences, AI cache, log, state (the
+    /// repeat backoff with it), push records, last report and the themes'
+    /// failed tries are gone. The per-photo analyses and the repeat tuning
+    /// stay (re-analysing the library costs minutes; the tester chose the
+    /// numbers). Nothing runs until the app next comes to the front.
     public func clearAll() async {
         generation += 1
         pendingRerun = nil
@@ -32,6 +33,7 @@ extension PushScheduler {
         try? deps.state.clear()
         try? deps.records.removeAll()
         try? deps.lastRun.clear()
+        try? deps.tries.clear()
         // `work` stays: a run in flight sees the new generation and stops.
         outsideCursor = nil
         lastReport = nil
@@ -118,17 +120,21 @@ extension PushScheduler {
 
     // swiftlint:disable function_parameter_count
     /// Saves a debug record, schedules it 10 s out, writes its ledger row --
-    /// unless `clearAll` ran since the press began (`generation`).
+    /// unless `clearAll` ran since the press began (`generation`). A repeat
+    /// theme's push (`theme`) is marked so on both.
     func pushDebug(memory: TriggerMemory, photoIds: [String: String], rank: Int, score: FragmentScore,
                    bucket: PushBucket, belongsTo: String, groupKey: String, groupPhotos: [String],
-                   place: String?, generation mine: Int) async -> DebugPush {
+                   place: String?, generation mine: Int, theme: RepeatPushInfo? = nil) async -> DebugPush {
         guard mine == generation else { return .cleared }
         let pushId = UUID().uuidString
         let now = deps.now()
         let record = PushRecord(pushId: pushId, memory: memory, photoIds: photoIds, createdAt: now, rank: rank,
                                 score: score.total, bucket: memory.bucket.isEmpty ? deps.zh(bucket.catalogKey)
                                     : memory.bucket,
-                                bucketId: bucket, belongsTo: belongsTo, isDebug: true)
+                                bucketId: bucket, belongsTo: belongsTo, isDebug: true,
+                                mode: theme.map { _ in RepeatComposeMeta.mode }, themeId: theme?.themeId,
+                                themeName: theme?.themeName, roundUsages: theme?.roundUsages,
+                                roundTwoTries: theme?.roundTwoTries)
         guard (try? deps.records.save(record)) != nil else { return .refused }
         let identifier = PushIdentifier.make(pushId)
         adding.insert(identifier)
@@ -144,10 +150,12 @@ extension PushScheduler {
             try? deps.records.remove(pushId)
             return .cleared
         }
-        try? deps.ledger.append(LedgerEntry(
+        var entry = LedgerEntry(
             pushId: pushId, isDebug: true, belongsTo: belongsTo, groupKey: groupKey, photoIds: groupPhotos,
             bucket: bucket, place: place, score: score, body: memory.push.body, question: memory.ending.question,
-            questionType: memory.ending.questionType, scheduledFor: now.addingTimeInterval(Self.debugDelay)))
+            questionType: memory.ending.questionType, scheduledFor: now.addingTimeInterval(Self.debugDelay))
+        if let theme { entry.mark(theme) }
+        try? deps.ledger.append(entry)
         return .pushed
     }
     // swiftlint:enable function_parameter_count
@@ -346,7 +354,7 @@ extension PushScheduler {
         return SchedulerSnapshot(
             days: days, runs: deps.log.runs(), counters: deps.log.counters(), preferences: deps.preferences.load(),
             groups: groups, utilityPhotoIds: report?.utility ?? [], categories: report?.categories ?? .empty,
-            threshold: report?.threshold, isRunning: isRunning)
+            threshold: report?.threshold, isRunning: isRunning, repeatPlan: repeatPlan(days: days, active: active))
     }
 }
 
@@ -359,7 +367,7 @@ enum DebugPush {
     case cleared
 }
 
-private extension AsyncStream<TriggerProgress>.Continuation {
+extension AsyncStream<TriggerProgress>.Continuation {
     /// `yield` without its result, so a guard can `return` it.
     func step(_ progress: TriggerProgress) {
         yield(progress)

@@ -28,13 +28,25 @@ public struct SchedulerState: Codable, Equatable, Sendable {
     /// The copy rules the scheduled pushes were written under
     /// (`TriggerMemory.copyVersion`); nil before versions were kept.
     public var copyVersion: String?
+    /// When a repeat or fill turn last could not reach round 2 or the
+    /// compose (or the sign-in had ended): no new repeat turn runs for
+    /// `PushScheduler.repeatBackoff` after it. Nil when none is held back,
+    /// and in state saved before it was kept.
+    public var repeatUnavailableAt: Date?
+    /// Theme id -> how many repeat or fill turns in a row ended in trouble:
+    /// its photos could not be read, or round 2 or the compose erred on its
+    /// request (`PushScheduler.troubledTriesBeforeRest`). Nil when none is
+    /// counting, and in state saved before it was kept. Stored under its
+    /// first name, `repeatUnreadable`, so a count saved then still loads.
+    public var repeatTroubles: [String: Int]?
 
     /// T is recomputed when older than this.
     static let thresholdMaxAge: TimeInterval = 7 * 86_400
 
     public init(lastFullRunAt: Date? = nil, lastRunLeftDaysUnfilled: Bool = false, timeZoneId: String? = nil,
                 threshold: ThresholdResult? = nil, thresholdComputedAt: Date? = nil,
-                outstanding: [String: OutstandingJob] = [:], copyVersion: String? = nil) {
+                outstanding: [String: OutstandingJob] = [:], copyVersion: String? = nil,
+                repeatUnavailableAt: Date? = nil, repeatTroubles: [String: Int]? = nil) {
         self.lastFullRunAt = lastFullRunAt
         self.lastRunLeftDaysUnfilled = lastRunLeftDaysUnfilled
         self.timeZoneId = timeZoneId
@@ -42,6 +54,14 @@ public struct SchedulerState: Codable, Equatable, Sendable {
         self.thresholdComputedAt = thresholdComputedAt
         self.outstanding = outstanding
         self.copyVersion = copyVersion
+        self.repeatUnavailableAt = repeatUnavailableAt
+        self.repeatTroubles = repeatTroubles
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case lastFullRunAt, lastRunLeftDaysUnfilled, timeZoneId, threshold, thresholdComputedAt, outstanding
+        case copyVersion, repeatUnavailableAt
+        case repeatTroubles = "repeatUnreadable"
     }
 
     /// No T yet, or T is 7 days old or more.
