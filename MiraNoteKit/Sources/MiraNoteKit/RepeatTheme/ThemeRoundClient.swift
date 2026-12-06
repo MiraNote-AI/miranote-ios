@@ -29,6 +29,20 @@ public enum ThemeRoundError: Error, Equatable, Sendable {
     case model(reason: String, usage: RoundUsage)
     /// Any other status, or a body that does not decode.
     case server(Int)
+
+    /// An error on the request's own content, not on the way to the model:
+    /// its meta or images refused (400), or the model failing on them other
+    /// than by timing out (an empty reason too). Round 2 counts it against
+    /// the theme (`ThemeRoundChain.isThemeError`); round 1 cools the pile.
+    var isAboutTheRequest: Bool {
+        switch self {
+        case .badRequest: return true
+        case .model(let reason, _):
+            let said = reason.lowercased()
+            return !said.contains("timeout") && !said.contains("timed")
+        case .unreachable, .unauthorized, .rateLimited, .server: return false
+        }
+    }
 }
 
 /// The meta of the backend's round-2 call (`POST /collections/rounds/2`):

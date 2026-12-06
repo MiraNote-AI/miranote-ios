@@ -180,15 +180,11 @@ enum ThemeRoundChain {
 
     /// A round-2 failure that is an error on the theme's own request: its
     /// images refused (400), or the model failing on them other than by
-    /// timing out (an empty reason too).
+    /// timing out (an empty reason too). Shared with round 1
+    /// (`ThemeRoundError.isAboutTheRequest`).
     static func isThemeError(_ failure: RoundTwoFailure) -> Bool {
-        switch failure {
-        case .call(.badRequest): return true
-        case .call(.model(let reason, _)):
-            let said = reason.lowercased()
-            return !said.contains("timeout") && !said.contains("timed")
-        default: return false
-        }
+        if case .call(let error) = failure { return error.isAboutTheRequest }
+        return false
     }
 
     /// Why round 2 is not asked about `row` with these candidates (one a

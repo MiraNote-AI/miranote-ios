@@ -34,11 +34,11 @@ extension ThemeEngine {
     struct AskOutcome {
         var sent = false
         var failure: String?
-        /// A call failed (round 1 or its shorten round: unreachable, a
-        /// timeout, 401, 429, 404, any other HTTP error). Not about the pile,
-        /// so the run asks nothing more, as round 2's chain stops; an
-        /// unusable answer instead cools only its own pile.
-        var callFailed = false
+        /// A call (round 1 or its shorten round) failed for a reason not
+        /// about the pile (`AskFailure.stopsTheRun`): the run asks nothing
+        /// more, as round 2's chain stops. A failure about the pile cools it
+        /// instead (`AskFailure.coolsThePile`) and the run goes on.
+        var stopsRun = false
         /// The whole library after the answer; nil when nothing changed.
         var rows: [ThemeRow]?
     }
@@ -103,8 +103,8 @@ extension ThemeEngine {
         case .success(let valid): answer = valid
         case .failure(let reason):
             outcome.failure = "\(ask.label): \(reason.text)"
-            outcome.callFailed = reason.isCall
-            recordUnusable(reason, ask: ask, scene: scene)
+            outcome.stopsRun = reason.stopsTheRun
+            coolIfAboutThePile(reason, ask: ask, scene: scene)
             return outcome
         }
         let named: RoundOneAnswer
@@ -112,8 +112,8 @@ extension ThemeEngine {
         case .success(let short): named = short
         case .failure(let reason):
             outcome.failure = "\(ask.label): \(reason.text)"
-            outcome.callFailed = reason.isCall
-            recordUnusable(reason, ask: ask, scene: scene)
+            outcome.stopsRun = reason.stopsTheRun
+            coolIfAboutThePile(reason, ask: ask, scene: scene)
             return outcome
         }
 
@@ -132,9 +132,10 @@ extension ThemeEngine {
         return outcome
     }
 
-    /// An unusable answer (not a failed call) puts the ask on cooldown.
-    private func recordUnusable(_ reason: AskFailure, ask: Ask, scene: Scene) {
-        guard case .answer = reason else { return }
+    /// A failure about the pile (an unusable answer, or its request refused
+    /// or failed by the model) puts the ask on cooldown; any other does not.
+    private func coolIfAboutThePile(_ reason: AskFailure, ask: Ask, scene: Scene) {
+        guard reason.coolsThePile else { return }
         try? deps.cooldown.record(FailedAsk(at: deps.now(), photoIds: Self.photoIds(of: ask.pile, scene: scene)))
     }
 
@@ -184,11 +185,22 @@ extension ThemeEngine {
             }
         }
 
-        /// The call itself failed (any `ThemeRoundError`), as opposed to a
-        /// photo of the pile that could not be read or an unusable answer.
-        var isCall: Bool {
-            if case .call = self { return true }
+        /// The call failed for a reason not about the pile: no connection, a
+        /// timeout (the model's too), 401, 429, 404 or another HTTP error.
+        var stopsTheRun: Bool {
+            if case .call(let error) = self { return !error.isAboutTheRequest }
             return false
+        }
+
+        /// About the pile itself, so the ask cools down: an unusable answer,
+        /// or its request refused (400) or failed by the model other than by
+        /// a timeout (`ThemeRoundError.isAboutTheRequest`, as round 2 judges).
+        var coolsThePile: Bool {
+            switch self {
+            case .answer: return true
+            case .call(let error): return error.isAboutTheRequest
+            case .unreadableImage: return false
+            }
         }
 
         static func describe(_ error: ThemeRoundError) -> String {
