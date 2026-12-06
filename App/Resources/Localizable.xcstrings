@@ -8925,14 +8925,14 @@
         }
       }
     },
-    "When on, MiraNote looks through your recent photos and sends some of them to an AI service to write memory reminders." : {
+    "When on, MiraNote looks through your photos and sends some of them to an AI service to write memory reminders." : {
       "comment" : "Settings: line under the photo trigger's switch; says photos go to an AI service.",
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打开后，MiraNote 会查看你最近的照片，并把其中部分照片发送给 AI 服务来生成回忆提醒。"
+            "value" : "打开后，MiraNote 会查看你的照片，并把其中部分照片发送给 AI 服务来生成回忆提醒。"
           }
         }
       }

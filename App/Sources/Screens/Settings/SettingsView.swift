@@ -310,7 +310,7 @@ private struct PhotoTriggerOptInCard: View {
             .frame(minHeight: 44)
             .accessibilityIdentifier("settings.photoTrigger")
             Text("""
-            When on, MiraNote looks through your recent photos and sends some of them to an AI service \
+            When on, MiraNote looks through your photos and sends some of them to an AI service \
             to write memory reminders.
             """)
                 .font(Sans.font(size: 13, weight: 500))
