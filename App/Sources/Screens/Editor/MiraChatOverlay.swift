@@ -65,6 +65,8 @@ struct MiraChatOverlay: View {
             dictation: dictation,
             hasWords: !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
             canSend: canSend,
+            // The caption over the box: VoiceOver hears it on the mic too.
+            micNote: caption,
             names: .init(mic: "mira.dictation", send: "mira.ask", cancel: "mira.dictation.cancel",
                          finish: "mira.dictation.finish", listening: "mira.dictation.listening",
                          writingDown: "mira.dictation.writingDown"),

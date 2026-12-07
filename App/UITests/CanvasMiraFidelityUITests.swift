@@ -175,6 +175,7 @@ final class CanvasMiraFidelityUITests: XCTestCase {
         let caption = app.staticTexts["mira.caption"]
         XCTAssertTrue(caption.waitForExistence(timeout: 8), "the hint shows")
         XCTAssertEqual(caption.label, hint)
+        XCTAssertEqual(miraMic.value as? String, hint, "VoiceOver hears it on the mic (#292)")
         XCTAssertLessThan(caption.frame.maxY, miraMic.frame.minY + 6, "over the box, by the mic")
         XCTAssertEqual(app.miraInput.value as? String ?? "", "", "nothing landed")
     }

@@ -100,6 +100,9 @@ struct MiraChatComposer: View {
                 dictation: dictation,
                 hasWords: showsSend,
                 canSend: viewModel.canSend,
+                // A take's hint over the composer: VoiceOver hears it on
+                // the mic too. A photo's is not the mic's.
+                micNote: viewModel.hint.flatMap { $0.aboutATake ? $0.text : nil },
                 names: .init(mic: "chat.mic", send: "chat.send", cancel: "chat.voice.cancel",
                              finish: "chat.voice.finish", listening: "chat.voice.recording",
                              writingDown: "chat.voice.writingDown"),
