@@ -18,6 +18,9 @@ struct MiraNoteApp: App {
         // The repeat-theme background task: iOS wants its handler before
         // the app finishes launching.
         TriggerController.registerBackgroundThemes()
+        // Photos a chat sent before the app was killed: no chat comes back
+        // to them (#293). Before any chat of this launch sends one.
+        MiraChatView.forgetPhotosLeftBehind()
     }
 
     var body: some Scene {
