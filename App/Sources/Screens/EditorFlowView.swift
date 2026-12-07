@@ -252,6 +252,8 @@ struct HomeFlow: View {
     /// An editor the chat opened was left without Save: the chat comes
     /// back once the editor's cover is gone (#293).
     @State private var chatReturns = false
+    /// What a chat "open X" action swaps to once its cover is gone (#299).
+    @State private var chatSwap: ChatSwap?
     /// The path as Back from a page the chat opened found it: that page
     /// goes from under the chat once the chat is up, if it is still the
     /// path's last (#293).
@@ -279,6 +281,12 @@ struct HomeFlow: View {
         let noteID: Memory.ID
         /// Opened from the Mira chat, which Back returns to.
         var fromChat = false
+    }
+
+    /// A route to present, or a page to push (#299).
+    private enum ChatSwap {
+        case route(Route)
+        case page(NoteRef)
     }
 
     /// UI tests keep the avatar in a folder of their own, emptied at launch
@@ -628,21 +636,13 @@ struct HomeFlow: View {
                             route = nil
                         },
                         onOpenCanvas: {
+                            chatSwap = .route(.editor)
                             route = nil
-                            // Swap covers only after this one is gone.
-                            Task { @MainActor in
-                                try? await Task.sleep(for: .milliseconds(300))
-                                route = .editor
-                            }
                         },
                         onOpenPage: { hit in
+                            chatSwap = .page(NoteRef(collectionID: hit.collectionID, noteID: hit.memory.id,
+                                                     fromChat: true))
                             route = nil
-                            // Let the cover dismiss before pushing reading mode.
-                            Task { @MainActor in
-                                try? await Task.sleep(for: .milliseconds(300))
-                                path.append(NoteRef(collectionID: hit.collectionID, noteID: hit.memory.id,
-                                                    fromChat: true))
-                            }
                         },
                         onOpenDraft: { draft, message in
                             // Back in the chat, a card opened before opens
@@ -650,15 +650,11 @@ struct HomeFlow: View {
                             let kept = chatVisit.draftPages[message].flatMap(viewModel.memory)
                             let page = kept ?? Memory(title: draft.title, body: draft.body, isDraft: true)
                             chatVisit.draftPages[message] = page.id
+                            // A kept page is edited as one from the shelf:
+                            // emptied after an autosave, it goes back as
+                            // it opened, never off the shelf (#282).
+                            chatSwap = .route(kept == nil ? .draft(page) : .editMemory(page))
                             route = nil
-                            // Same dance: swap covers only after this one is gone.
-                            Task { @MainActor in
-                                try? await Task.sleep(for: .milliseconds(300))
-                                // A kept page is edited as one from the shelf:
-                                // emptied after an autosave, it goes back as
-                                // it opened, never off the shelf (#282).
-                                route = kept == nil ? .draft(page) : .editMemory(page)
-                            }
                         }
                     )
                     .environment(\.theme, Theme(appearance: .system))
@@ -861,8 +857,8 @@ extension HomeFlow {
 
     /// A cover is gone. After an editor the chat opened, the chat comes
     /// back, its toast held for it -- only onto Home with nothing opened
-    /// over it meanwhile: a cover or a page opened then stays (#293). Else
-    /// a toast due shows now.
+    /// over it meanwhile: a cover or a page opened then stays (#293, #299).
+    /// Else a toast due shows now.
     private func coverGone() {
         if chatReturns {
             chatReturns = false
@@ -871,6 +867,18 @@ extension HomeFlow {
             #endif
             if route == nil, path.isEmpty, chatVisit != nil {
                 route = .chat
+                return
+            }
+        } else if let chatSwap {
+            self.chatSwap = nil
+            #if DEBUG
+            ChatVisitHooks.coverInTheSwapGap(homeIsBare: route == nil) { if let gap = gapCover() { route = gap } }
+            #endif
+            if route == nil {
+                switch chatSwap {
+                case .route(let next): route = next
+                case .page(let ref): path.append(ref)
+                }
                 return
             }
         }
@@ -907,6 +915,11 @@ extension HomeFlow {
                   let page = shelf.memories.first else { return }
             path.append(NoteRef(collectionID: shelf.id, noteID: page.id, fromChat: true))
         })
+    }
+
+    /// `coverInTheSwapGap`'s stand-in cover (#299).
+    private func gapCover() -> Route? {
+        viewModel.collections.first { $0.title == "Food Diary" }?.memories.first.map { .editMemory($0) }
     }
     #endif
 }
