@@ -16,6 +16,9 @@ struct MiraChatView: View {
     /// Mira drafted a page from the conversation (in the message with that
     /// id); open it in the editor.
     var onOpenDraft: (ChatPageDraft, ChatMessage.ID) -> Void = { _, _ in }
+    /// One of Home's toasts, shown over the chat that came back: "Kept as
+    /// draft" for a page the chat opened and the user left (#293).
+    var toast: SaveToast.Message?
 
     /// The conversation: Home's own while the user looks at a page it
     /// opened (#277), else this view's.
@@ -30,6 +33,7 @@ struct MiraChatView: View {
     init(
         visit: ChatVisit,
         seed: String? = nil,
+        toast: SaveToast.Message? = nil,
         onExit: @escaping () -> Void = {},
         onOpenCanvas: @escaping () -> Void = {},
         onOpenPage: @escaping (PageHit) -> Void = { _ in },
@@ -37,6 +41,7 @@ struct MiraChatView: View {
     ) {
         _visit = State(initialValue: visit)
         self.seed = seed
+        self.toast = toast
         self.onExit = onExit
         self.onOpenCanvas = onOpenCanvas
         self.onOpenPage = onOpenPage
@@ -47,6 +52,8 @@ struct MiraChatView: View {
         VStack(spacing: 0) {
             header
             transcript
+                // Above the field, which it leaves in view.
+                .overlay(alignment: .bottom) { toastView }
             // Back from a page it opened, the chat is as it was: no keyboard
             // over the place the user was reading.
             MiraChatComposer(viewModel: viewModel, focusOnAppear: seed == nil && viewModel.messages.isEmpty)
@@ -74,6 +81,18 @@ struct MiraChatView: View {
     private func leave(then action: () -> Void) {
         viewModel.discardSentPhotos()
         action()
+    }
+
+    /// As on Home: taps go through to the chat under it, and VoiceOver
+    /// hears it once.
+    @ViewBuilder private var toastView: some View {
+        if let toast {
+            SaveToast(message: toast)
+                .id(toast)
+                .padding(.bottom, 8)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .allowsHitTesting(false)
+        }
     }
 
     /// Handoff screen 02: Home on frosted white, Canvas on forest, no title.
@@ -299,7 +318,7 @@ extension MiraChatView {
     /// Where sent chat photos live; UI tests get the process's own folder,
     /// so a test can count it.
     static let photoDirectory: URL = {
-        var name = "ChatPhotos"
+        var name = photoFolder
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-UITEST") {
             name += "-uitest-\(ProcessInfo.processInfo.processIdentifier)"
@@ -307,6 +326,23 @@ extension MiraChatView {
         #endif
         return FileManager.default.temporaryDirectory.appendingPathComponent(name, isDirectory: true)
     }()
+
+    private static let photoFolder = "ChatPhotos"
+
+    /// A folder of sent chat photos, this launch's or another's.
+    static func isPhotoFolder(_ name: String) -> Bool {
+        name == photoFolder || name.hasPrefix(photoFolder + "-")
+    }
+
+    /// At launch: the photos a chat sent before the app was killed (#293).
+    /// The visit lives in memory only, so no chat is back to show them, and
+    /// no page holds them (a chat's draft carries its words, not its photos).
+    static func forgetPhotosLeftBehind(in folder: URL = FileManager.default.temporaryDirectory) {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+        for name in names where isPhotoFolder(name) {
+            try? FileManager.default.removeItem(at: folder.appendingPathComponent(name, isDirectory: true))
+        }
+    }
 
     #if DEBUG
     /// -UITEST only: `-AUDIO_INTERRUPT_AFTER <ms>` interrupts the audio

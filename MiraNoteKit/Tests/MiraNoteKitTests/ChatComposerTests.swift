@@ -245,6 +245,24 @@ final class ChatComposerTests: XCTestCase {
         XCTAssertEqual(viewModel.voice, .idle)
     }
 
+    /// #292: a take's hint is the mic's, for VoiceOver to hear on it; a
+    /// photo's is not.
+    func testATakesHintIsTheMicsAndAPhotosIsNot() async {
+        let silent = makeViewModel(transcription: FixedTranscription(text: " "))
+        silent.startVoice()
+        await silent.finishVoice()
+        XCTAssertEqual(silent.hint?.aboutATake, true, "no words caught")
+
+        let denied = makeViewModel(recorder: { DeniedRecorder() })
+        denied.startVoice()
+        await denied.finishVoice()
+        XCTAssertEqual(denied.hint?.aboutATake, true, "the mic could not start")
+
+        XCTAssertTrue(ChatHint.transcriberUnreachable.aboutATake)
+        XCTAssertFalse(ChatHint.photoUnseen.aboutATake)
+        XCTAssertFalse(ChatHint.photoNotLoaded.aboutATake)
+    }
+
     func testCancelKeepsNothing() async {
         let viewModel = makeViewModel(transcription: FixedTranscription(text: "should not land"))
         viewModel.startVoice()

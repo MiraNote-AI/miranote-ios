@@ -112,8 +112,8 @@ extension CanvasScene {
                 guard var now = rewrite, now.original.id == id, now.scope == scope else { return }
                 now.session.fail(choice, of: source)
                 rewrite = now
-                dictationHint = AIConsentError.message(for: error)
-                    ?? String(appCopy: "Couldn't rewrite -- try again?")
+                showHint(AIConsentError.message(for: error)
+                    ?? String(appCopy: "Couldn't rewrite -- try again?"), about: .ask)
             }
         }
     }

@@ -271,6 +271,8 @@ struct DebugStateProbe: View {
         state["liftedWidth"] = (RenderCounters.liftedCopyWidth * 10).rounded() / 10
         // Every line announced to VoiceOver so far (`UITestAnnouncement`).
         state["announcements"] = UITestAnnouncement.all
+        // Frames Home was on screen so far (`HomeShowing`, #293).
+        state["homeFrames"] = HomeShowing.frames
         StarJarProbe.add(to: &state)
         guard let data = try? JSONSerialization.data(withJSONObject: state, options: [.sortedKeys]) else { return "{}" }
         return String(decoding: data, as: UTF8.self)
@@ -284,12 +286,30 @@ struct ChatPhotoFilesProbe: View {
         if ProcessInfo.processInfo.arguments.contains("-UITEST") {
             TimelineView(.periodic(from: .now, by: 0.5)) { _ in
                 let files = try? FileManager.default.contentsOfDirectory(atPath: MiraChatView.photoDirectory.path)
-                Text("\(files?.count ?? 0)")
+                // Plain numbers, as `debug.imageFiles`: never "1,927".
+                Text(verbatim: String(files?.count ?? 0))
                     .font(.system(size: 1))
                     .opacity(0.01)
                     .frame(width: 1, height: 1)
                     .accessibilityIdentifier("debug.chatPhotoFiles")
+                    .background {
+                        Text(verbatim: String(Self.leftBehind))
+                            .font(.system(size: 1))
+                            .opacity(0.01)
+                            .accessibilityIdentifier("debug.chatPhotosLeftBehind")
+                    }
             }
+        }
+    }
+
+    /// Sent chat photos in other launches' folders (#293).
+    private static var leftBehind: Int {
+        let manager = FileManager.default, tmp = manager.temporaryDirectory
+        let own = MiraChatView.photoDirectory.lastPathComponent
+        let folders = ((try? manager.contentsOfDirectory(atPath: tmp.path)) ?? [])
+            .filter { MiraChatView.isPhotoFolder($0) && $0 != own }
+        return folders.reduce(0) { count, folder in
+            count + ((try? manager.contentsOfDirectory(atPath: tmp.appendingPathComponent(folder).path))?.count ?? 0)
         }
     }
 }
