@@ -148,6 +148,8 @@ struct HomeView: View {
         // UI tests read the theme Home is drawn in (VoiceOver users of a
         // release build are not read it).
         .accessibilityValue(theme.appearance.rawValue)
+        // Every frame Home shows, counted for UI tests (#293).
+        .background { HomeShowingProbe() }
         #endif
         .alert("New collection", isPresented: $addingCollection) {
             TextField("Name", text: $newCollectionName)
