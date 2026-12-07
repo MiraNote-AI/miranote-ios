@@ -1,3 +1,4 @@
+import AVFoundation
 import MiraNoteKit
 import SwiftUI
 
@@ -59,6 +60,9 @@ struct MiraChatView: View {
             return ["scene": "chat", "listening": ["chat": recording], "staged": viewModel.staged.count,
                     "loading": viewModel.loadingImages, "responding": viewModel.isResponding]
         })
+        .onChange(of: viewModel.voice) { _, voice in
+            if case .recording = voice { interruptAudioIfAsked() }
+        }
         #endif
         .task { await viewModel.seedIfNeeded(seed) }
     }
@@ -303,6 +307,26 @@ extension MiraChatView {
         #endif
         return FileManager.default.temporaryDirectory.appendingPathComponent(name, isDirectory: true)
     }()
+
+    #if DEBUG
+    /// -UITEST only: `-AUDIO_INTERRUPT_AFTER <ms>` interrupts the audio
+    /// session that long after the mic goes live, as a call would, the way
+    /// `CanvasScene` does it for the canvas (#218).
+    func interruptAudioIfAsked() {
+        guard ProcessInfo.processInfo.arguments.contains("-UITEST") else { return }
+        let delay = UserDefaults.standard.integer(forKey: "AUDIO_INTERRUPT_AFTER")
+        guard delay > 0 else { return }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(delay))
+            guard case .recording = viewModel.voice else { return }
+            NotificationCenter.default.post(
+                name: AVAudioSession.interruptionNotification,
+                object: AVAudioSession.sharedInstance(),
+                userInfo: [AVAudioSessionInterruptionTypeKey: AVAudioSession.InterruptionType.began.rawValue]
+            )
+        }
+    }
+    #endif
 }
 
 extension MiraChatView {
