@@ -214,11 +214,8 @@ extension CanvasScene {
         self.recorder = nil
         miraListening = false
         miraTakesOut += 1
-        let earlier = lastMiraTake
         lastMiraTake = Task {
             let words = await miraWords(from: recorder)
-            // Takes land in the order spoken, whichever is written down first.
-            await earlier?.value
             miraTakesOut -= 1
             guard let words, let landed = DictatedWords.insert(words, into: miraPrompt, at: miraTakeCaret) else {
                 return

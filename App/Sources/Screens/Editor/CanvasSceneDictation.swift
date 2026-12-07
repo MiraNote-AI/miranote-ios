@@ -264,13 +264,6 @@ extension CanvasScene {
     /// Ends the writing, then does what the tap that asked for it does
     /// (deselect, select another element), if a tap did.
     private func finishWaitingDone(caught: Bool) {
-        // A take still live keeps recording: the writing ends once it is
-        // finished and its words land. No cap runs while it listens.
-        if dictating || startingMic == .text {
-            doneWaiting = UUID()
-            if !caught { flashHint("Couldn't catch those words.") }
-            return
-        }
         doneWaiting = nil
         let then = afterWritingDown
         afterWritingDown = nil
