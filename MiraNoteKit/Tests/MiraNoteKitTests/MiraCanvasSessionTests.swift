@@ -65,6 +65,20 @@ final class MiraCanvasSessionTests: XCTestCase {
         XCTAssertEqual(sessions, [nil, "s-1", nil], "the resend went out with no session")
     }
 
+    /// The server's 404 drops the dead session even when the resend then
+    /// fails (offline): the next turn starts fresh, as in the Home chat.
+    func testASecondTryThatFailsDropsTheForgottenSession() async {
+        let chat = SessionScript([.reply("s-1"), .unknownSession, .offline, .reply("s-2")])
+        let mira = coordinator(chat)
+        let board = editor()
+        await turn("hello mira", mira, on: board)
+        await turn("still there?", mira, on: board)
+        guard case .failure = mira.phase else { return XCTFail("expected a failure, got \(mira.phase)") }
+        await turn("and now", mira, on: board)
+        let sessions = await chat.sessions
+        XCTAssertEqual(sessions, [nil, "s-1", nil, nil], "the dead session is not sent again")
+    }
+
     /// Any other 404 (a wrong route, the tunnel's page) is not resent.
     func testAnotherNotFoundIsNotResent() async {
         let chat = SessionScript([.reply("s-1"), .notFound])
@@ -99,6 +113,7 @@ private actor SessionScript: ChatService {
         case edit(String)
         case unknownSession
         case notFound
+        case offline
     }
 
     private var turns: [Turn]
@@ -125,6 +140,8 @@ private actor SessionScript: ChatService {
             throw BackendError.server(status: 404, detail: #"{"detail":"unknown session_id"}"#)
         case .notFound:
             throw BackendError.server(status: 404, detail: #"{"detail":"Not Found"}"#)
+        case .offline:
+            throw URLError(.notConnectedToInternet)
         }
     }
 }
