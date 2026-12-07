@@ -79,6 +79,24 @@ final class MiraCanvasSessionTests: XCTestCase {
         XCTAssertEqual(sessions, [nil, "s-1", nil, nil], "the dead session is not sent again")
     }
 
+    /// A turn's 404 can reach the coordinator after a newer turn started:
+    /// the stale turn's forget leaves the newer turn's session alone.
+    func testALateForgetLeavesTheNewerTurnsSessionAlone() async {
+        let chat = SessionScript([.reply("s-1"), .unknownSessionAfter(.milliseconds(300)),
+                                  .reply("s-2"), .reply("s-stale"), .reply("s-3")])
+        let mira = coordinator(chat)
+        let board = editor()
+        await turn("hello mira", mira, on: board)
+        mira.ask("still there?", editor: board)
+        await chat.waitForCalls(2)
+        await turn("something else", mira, on: board)
+        // The stale turn's resend: its forget ran just before it.
+        await chat.waitForCalls(4)
+        await turn("and now", mira, on: board)
+        let sessions = await chat.sessions
+        XCTAssertEqual(sessions, [nil, "s-1", "s-1", nil, "s-2"], "the newer turn's session is kept")
+    }
+
     /// Any other 404 (a wrong route, the tunnel's page) is not resent.
     func testAnotherNotFoundIsNotResent() async {
         let chat = SessionScript([.reply("s-1"), .notFound])
@@ -112,6 +130,9 @@ private actor SessionScript: ChatService {
         case reply(String)
         case edit(String)
         case unknownSession
+        /// The unknown-session 404, after `delay`, even for a turn
+        /// cancelled meanwhile: its answer was already on its way back.
+        case unknownSessionAfter(Duration)
         case notFound
         case offline
     }
@@ -122,6 +143,13 @@ private actor SessionScript: ChatService {
 
     init(_ turns: [Turn]) {
         self.turns = turns
+    }
+
+    func waitForCalls(_ count: Int) async {
+        let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+        while sessions.count < count, ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(5))
+        }
     }
 
     func reply(
@@ -137,6 +165,10 @@ private actor SessionScript: ChatService {
             return ChatReply(text: "Moved it up.", sessionID: session,
                              pageEdits: [ElementChange(handle: "t1", x: 28, y: 24)])
         case .unknownSession:
+            throw BackendError.server(status: 404, detail: #"{"detail":"unknown session_id"}"#)
+        case .unknownSessionAfter(let delay):
+            let end = ContinuousClock.now.advanced(by: delay)
+            while ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(10)) }
             throw BackendError.server(status: 404, detail: #"{"detail":"unknown session_id"}"#)
         case .notFound:
             throw BackendError.server(status: 404, detail: #"{"detail":"Not Found"}"#)
