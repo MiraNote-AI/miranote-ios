@@ -202,6 +202,9 @@ struct CanvasScene: View {
     /// The text rows' caption when the mic is not live: why nothing
     /// landed, or why a rewrite failed.
     @State var dictationHint: String?
+    /// The writing mic that caption is about, whose VoiceOver value says
+    /// it (#292): set with it by `showHint`.
+    @State var dictationHintMic: DictationInto = .ask
     @FocusState var textFocus: CanvasItem.ID?
     /// The caret is in the chat box while writing: still writing (F6B).
     @FocusState var writingAskFocus: Bool
@@ -683,7 +686,7 @@ struct CanvasScene: View {
                 if editing == nil {
                     flashHint(String(appCopy: "Couldn't catch those words."))
                 } else {
-                    dictationHint = String(appCopy: "Couldn't catch those words.")
+                    showHint(String(appCopy: "Couldn't catch those words."), about: .block)
                 }
             }
             dictationTarget = nil

@@ -14,6 +14,18 @@ enum DictationInto {
     case ask
 }
 
+/// Where the writer is, as `CanvasScene.writerPlace` reads it: the box's
+/// words, landing, take the caret only if it is unchanged since the take
+/// was let go of (#292).
+struct WriterPlace: Equatable {
+    let caret: CanvasItem.ID?
+    let inBox: Bool
+    let block: TextBlock?
+    let selection: NSRange?
+    let row: TextTool?
+    let blockTake: ComposerDictation
+}
+
 extension CanvasScene {
     /// A writing mic, tapped: it goes live, its words for `into`. A take
     /// already finished and being written down is not live: a tap records
@@ -23,7 +35,7 @@ extension CanvasScene {
         // over (or its finish would transcribe the take into the block).
         // An armed Voice tool holds nothing yet.
         if case .recording = recorderState {
-            dictationHint = String(appCopy: "Stop the voice recording first.")
+            showHint(String(appCopy: "Stop the voice recording first."), about: into)
             return
         }
         guard !dictating, recorder == nil else { return }
@@ -32,6 +44,15 @@ extension CanvasScene {
         // is hidden, and the block's words land at the block's caret.
         writingAskFocus = false
         startDictation()
+    }
+
+    /// The caption over the rows says why, and VoiceOver hears it as the
+    /// value of the mic it is about (#292): a take's on its own mic; a
+    /// rewrite's (the free limit among them) on the box's, the Mira
+    /// composer whose Send asks for rewrites.
+    func showHint(_ hint: String, about mic: DictationInto) {
+        dictationHint = hint
+        dictationHintMic = mic
     }
 
     /// Ends a dictation that lost its editing session (keyboard dismissed,
@@ -105,6 +126,7 @@ extension CanvasScene {
     func startDictation() {
         guard recorder == nil else { return }
         dictationHint = nil
+        let into = dictationInto
         let newRecorder = recorderFactory()
         recorder = newRecorder
         startingMic = .text
@@ -122,11 +144,11 @@ extension CanvasScene {
                 dictating = true
             } catch {
                 // The sheet's Not now lets go of the mic: it still says why.
-                if error is AIConsentError { dictationHint = error.localizedDescription }
+                if error is AIConsentError { showHint(error.localizedDescription, about: into) }
                 guard holdsMic(newRecorder) else { return }
                 startingMic = nil
                 recorder = nil
-                dictationHint = error.localizedDescription
+                showHint(error.localizedDescription, about: into)
                 endDeferredWriting()
             }
         }
@@ -153,6 +175,9 @@ extension CanvasScene {
         pendingTakes.append(take)
         let into = dictationInto
         if into == .ask { askTakes.insert(take) }
+        // Where the writer is as the box's take is let go of: its words
+        // take the caret only if the writer is still there (#292).
+        let place = into == .ask ? writerPlace : nil
         // The writing's end waited for this take to be let go of: its words
         // get the whole wait from here.
         if doneWaiting != nil {
@@ -161,7 +186,7 @@ extension CanvasScene {
         }
         let earlier = lastTake
         lastTake = Task {
-            let words = await transcribe(recorder, for: id)
+            let words = await transcribe(recorder, for: id, into: into)
             await earlier?.value
             let queued = pendingTakes.contains(take)
             pendingTakes.removeAll { $0 == take }
@@ -170,7 +195,7 @@ extension CanvasScene {
             if let words {
                 switch into {
                 case .block: append(words, to: id)
-                case .ask: ask(words)
+                case .ask: ask(words, withTheCaret: writerPlace == place)
                 }
             }
             // The last take on its way lets go of the block (and Done).
@@ -181,23 +206,25 @@ extension CanvasScene {
     }
 
     /// The take's words, or nil with the caption saying why -- a silent
-    /// return looked like a dead feature.
-    private func transcribe(_ recorder: AudioRecording, for id: CanvasItem.ID?) async -> String? {
+    /// return looked like a dead feature -- by the take's own mic.
+    private func transcribe(
+        _ recorder: AudioRecording, for id: CanvasItem.ID?, into: DictationInto
+    ) async -> String? {
         guard let data = try? await recorder.stop(), !data.isEmpty else {
-            dictationHint = String(appCopy: "I couldn't catch any words -- try again?")
+            showHint(String(appCopy: "I couldn't catch any words -- try again?"), about: into)
             return nil
         }
         guard id != nil else {
-            dictationHint = String(appCopy: "Tap a text block first, then dictate.")
+            showHint(String(appCopy: "Tap a text block first, then dictate."), about: into)
             return nil
         }
         guard let transcript = await transcribeAcrossATripAway(data) else {
-            dictationHint = String(appCopy: "Couldn't reach the transcriber -- try again?")
+            showHint(String(appCopy: "Couldn't reach the transcriber -- try again?"), about: into)
             return nil
         }
         let words = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !words.isEmpty else {
-            dictationHint = String(appCopy: "I couldn't catch any words -- try again?")
+            showHint(String(appCopy: "I couldn't catch any words -- try again?"), about: into)
             return nil
         }
         return words
@@ -278,12 +305,30 @@ extension CanvasScene {
         if !caught { flashHint(String(appCopy: "Couldn't catch those words.")) }
     }
 
-    /// The words join the chat box's, after them, the caret back in the
-    /// box to edit them before Send.
-    private func ask(_ words: String) {
+    /// The words join the chat box's, after them. With the caret, it moves
+    /// into the box to edit them before Send; without it, the caret stays
+    /// where the writer is and the words wait in the box (#292).
+    private func ask(_ words: String, withTheCaret: Bool) {
         guard let landed = DictatedWords.insert(words, into: writingAsk, at: nil) else { return }
         writingAsk = landed.text
-        writingAskFocus = true
+        if withTheCaret { writingAskFocus = true }
+    }
+
+    /// Where the writer is while writing: which field has the caret, the
+    /// block (its words and style), its selection, the open row, and the
+    /// block mic's take. Typing, a tap in the block, a tool or the block
+    /// mic all change it. The app's own move of the caret back to the
+    /// block, as the box's take starts, comes before the take is let go
+    /// of, so it never reads as the writer's.
+    private var writerPlace: WriterPlace {
+        WriterPlace(
+            caret: textFocus,
+            inBox: writingAskFocus,
+            block: editingBlock,
+            selection: WrittenSelection.field.flatMap { WrittenSelection.selection(of: $0)?.range },
+            row: textRow,
+            blockTake: writingDictation(into: .block)
+        )
     }
 
     /// The words land at the block's caret (after its last word when its
@@ -305,36 +350,5 @@ extension CanvasScene {
         remeasureEditedText(id)
         // Once the field shows the new words.
         Task { @MainActor in WrittenSelection.select(NSRange(location: landed.caret, length: 0), in: landed.text) }
-    }
-}
-
-extension CanvasScene {
-    /// The block mic at rest sits on the block's dashed frame (6 outside
-    /// it), halfway down its trailing edge; its take is a capsule just
-    /// under the block (over it when the text tools leave no room), its
-    /// trailing end there. Both stay on the screen, above the text tools
-    /// (`toolsTop`, global) -- a tall block's middle may be under them.
-    func blockMic(on block: CGRect, in screen: CGRect, above toolsTop: CGFloat?) -> some View {
-        let dictation = writingDictation(into: .block)
-        let edge = block.maxX + 6 - screen.minX
-        let atRest = dictation == .idle
-        let half = atRest ? 22 : BlockMic.takeWidth / 2
-        let across = min(max(atRest ? edge : edge + 17 - half, half + 8), screen.width - half - 8)
-        let halfHeight: CGFloat = atRest ? 22 : 27
-        let lowest = (toolsTop ?? screen.maxY) - screen.minY - 8 - halfHeight
-        let highest = screen.height * 0.1 + halfHeight
-        var down = atRest ? block.midY - screen.minY : block.maxY + 6 + 8 + 27 - screen.minY
-        if !atRest, down > lowest { down = block.minY - 6 - 8 - 27 - screen.minY }
-        down = min(max(down, highest), lowest)
-        return BlockMic(
-            dictation: dictation,
-            recorder: dictating && dictationInto == .block ? recorder : nil,
-            onMic: { tapDictation(into: .block) },
-            // The x: the take ends, nothing kept.
-            onCancel: cancelDictationIfNeeded,
-            onFinish: stopDictation,
-            onSystemStop: stopDictationForBackground
-        )
-        .position(x: across, y: down)
     }
 }

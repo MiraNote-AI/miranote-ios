@@ -219,6 +219,12 @@ struct WritingChatBox: View {
     var hint: String?
     /// Why Send waits on the block's own take, for VoiceOver.
     var sendNote: String?
+    /// The block's take is listening (or coming up): the box's mic is held,
+    /// dimmed, until it is finished (#292).
+    var micHeld = false
+    /// Why the box's mic's last take (or a rewrite) brought nothing, while
+    /// the caption says so: the mic's VoiceOver value (#292).
+    var micNote: String?
     var onGo: () -> Void
     var onMic: () -> Void
     var onCancel: () -> Void
@@ -244,6 +250,8 @@ struct WritingChatBox: View {
             level: recorder.map { recorder in { recorder.level } },
             sendHint: hint,
             sendNote: sendNote,
+            micHeld: micHeld,
+            micNote: micNote,
             names: .init(mic: "style.mic", send: "writing.send", cancel: "style.mic.cancel",
                          finish: "style.mic.finish", listening: "style.mic.listening",
                          writingDown: "style.mic.writingDown"),
@@ -303,6 +311,12 @@ struct BlockMic: View {
     let dictation: ComposerDictation
     /// The live take's recorder, for the waveform's level.
     let recorder: AudioRecording?
+    /// The box's take is listening (or coming up): the mic at rest is
+    /// held, dimmed, until it is finished (#292).
+    var held = false
+    /// Why its last take brought no words, while the caption says so: the
+    /// mic's VoiceOver value (#292).
+    var note: String?
     var onMic: () -> Void
     var onCancel: () -> Void
     var onFinish: () -> Void
@@ -312,6 +326,8 @@ struct BlockMic: View {
         switch dictation {
         case .idle:
             mic
+                .disabled(held)
+                .opacity(held ? 0.35 : 1)
         case .listening:
             MiraComposer(
                 dictation: dictation,
@@ -363,6 +379,7 @@ struct BlockMic: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Dictate into page")
+        .accessibilityValue(note ?? "")
         .accessibilityHint("Your words go into the block at the caret.")
         .accessibilityIdentifier("block.mic")
     }

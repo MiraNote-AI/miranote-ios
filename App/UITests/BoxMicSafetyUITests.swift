@@ -67,13 +67,16 @@ final class BoxMicSafetyUITests: XCTestCase {
     }
 
     /// The transcriber unreachable (offline, or a 503): the caption over the
-    /// rows says so under either mic, and nothing lands.
+    /// rows says so under either mic, and nothing lands. VoiceOver hears it
+    /// on the mic whose take it was, and only there (#292).
     func testAnUnreachableTranscriberSaysSoUnderEitherMic() {
         let hint = "Couldn't reach the transcriber -- try again?"
-        for mic in ["style.mic", "block.mic"] {
+        for (mic, other) in [("style.mic", "block.mic"), ("block.mic", "style.mic")] {
             startWriting(["-FAIL_FIRST_TAKE"])
             app.take(mic)
             XCTAssertTrue(app.staticTexts[hint].waitForExistence(timeout: 8), "\(mic): the hint shows")
+            XCTAssertEqual(app.buttons[mic].value as? String, hint, "\(mic): VoiceOver hears it on the mic")
+            XCTAssertEqual(app.buttons[other].value as? String ?? "", "", "\(mic): not on the other mic")
             XCTAssertEqual(field.value as? String, "Lunch", "\(mic): nothing landed in the block")
             XCTAssertFalse(askValue.contains("Transcribed"), "\(mic): nothing landed in the box: \(askValue)")
         }
