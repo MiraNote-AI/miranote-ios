@@ -10,15 +10,22 @@ public struct LiveVoiceTranscriptionService: VoiceTranscriptionService {
     private let baseURL: URL
     private let client: HTTPClient
     private let language: String
+    /// A cached read of the on-device lexicon and corrections (the
+    /// per-user context); defaults to the real on-device store.
+    private let contextProvider: @Sendable () async -> TranscriptionContext?
 
     public init(
         baseURL: URL = MiraNoteConfig.Backend.voiceBaseURL,
         client: HTTPClient = HTTPClient(),
-        language: String = "auto"
+        language: String = "auto",
+        contextProvider: @escaping @Sendable () async -> TranscriptionContext? = {
+            await DictationContextStore.shared.currentContext()
+        }
     ) {
         self.baseURL = baseURL
         self.client = client
         self.language = language
+        self.contextProvider = contextProvider
     }
 
     public func transcribe(audio: Data, filename: String) async throws -> String {
@@ -46,7 +53,8 @@ public struct LiveVoiceTranscriptionService: VoiceTranscriptionService {
             fieldName: "file",
             filename: filename,
             mimeType: "audio/m4a",
-            fileData: audio
+            fileData: audio,
+            context: await contextProvider()
         )
 
         let data = try await client.send(request)
@@ -58,16 +66,26 @@ public struct LiveVoiceTranscriptionService: VoiceTranscriptionService {
         }
     }
 
-    /// Build a single-file `multipart/form-data` body.
+    /// A `multipart/form-data` body with the audio file, plus an optional
+    /// `context` text field carrying the per-user lexicon and corrections
+    /// as JSON (miranote-api `poc/voice-to-text/README.md`, "Per-user
+    /// context"); omitted entirely when there is nothing to send.
     static func multipartBody(
         boundary: String,
         fieldName: String,
         filename: String,
         mimeType: String,
-        fileData: Data
+        fileData: Data,
+        context: TranscriptionContext? = nil
     ) -> Data {
         var body = Data()
         func append(_ string: String) { body.append(Data(string.utf8)) }
+        if let contextJSON = context?.multipartFieldValue() {
+            append("--\(boundary)\r\n")
+            append("Content-Disposition: form-data; name=\"context\"\r\n\r\n")
+            append(contextJSON)
+            append("\r\n")
+        }
         append("--\(boundary)\r\n")
         append("Content-Disposition: form-data; name=\"\(fieldName)\"; filename=\"\(filename)\"\r\n")
         append("Content-Type: \(mimeType)\r\n\r\n")

@@ -352,6 +352,7 @@ extension CanvasScene {
         }
         guard let landed = DictatedWords.insert(words, into: block.text, at: caret) else { return }
         editor.setText(itemID: id, to: landed.text)
+        editor.noteDictationInsertion(itemID: id, text: landed.text)
         // Grow the box to the new text like typing does, or the dictated
         // words land clipped below the fold and read as "nothing happened."
         remeasureEditedText(id)

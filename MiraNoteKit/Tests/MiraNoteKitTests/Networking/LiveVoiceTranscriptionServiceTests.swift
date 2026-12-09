@@ -7,11 +7,15 @@ final class LiveVoiceTranscriptionServiceTests: XCTestCase {
         super.tearDown()
     }
 
+    // contextProvider: { nil } keeps these tests off the real, disk-backed
+    // DictationContextStore.shared -- otherwise whatever it happens to
+    // hold on this machine would leak into the captured body.
     private func service(language: String = "en") -> LiveVoiceTranscriptionService {
         LiveVoiceTranscriptionService(
             baseURL: URL(string: "http://localhost:8005")!,
             client: HTTPClient(session: StubURLProtocol.makeSession()),
-            language: language
+            language: language,
+            contextProvider: { nil }
         )
     }
 
@@ -57,7 +61,8 @@ final class LiveVoiceTranscriptionServiceTests: XCTestCase {
 
         let service = LiveVoiceTranscriptionService(
             baseURL: URL(string: "http://localhost:8005")!,
-            client: HTTPClient(session: StubURLProtocol.makeSession())
+            client: HTTPClient(session: StubURLProtocol.makeSession()),
+            contextProvider: { nil }
         )
         _ = try await service.transcribe(audio: Data("x".utf8), filename: "r.m4a")
 
@@ -80,6 +85,45 @@ final class LiveVoiceTranscriptionServiceTests: XCTestCase {
         }
         let result = try await service().transcribe(audio: Data("x".utf8), filename: "r.m4a")
         XCTAssertEqual(result, "raw only")
+    }
+
+    func testContextFieldCarriesTheProvidedLexiconAndCorrections() async throws {
+        var bodyString: String?
+        StubURLProtocol.handler = { request in
+            bodyString = request.capturedBody.flatMap { String(data: $0, encoding: .utf8) }
+            let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (response, Data(#"{"raw_text":"hi","corrected_text":null}"#.utf8))
+        }
+        let context = TranscriptionContext(hotwords: ["MiraNote"], corrections: [.init(from: "TJ", to: "Trader Joe's")])
+        let service = LiveVoiceTranscriptionService(
+            baseURL: URL(string: "http://localhost:8005")!,
+            client: HTTPClient(session: StubURLProtocol.makeSession()),
+            contextProvider: { context }
+        )
+        _ = try await service.transcribe(audio: Data("x".utf8), filename: "r.m4a")
+
+        let body = try XCTUnwrap(bodyString)
+        XCTAssertTrue(body.contains(#"name="context""#), "must carry a context field")
+        XCTAssertTrue(body.contains(#""hotwords":["MiraNote"]"#), "got \(body)")
+        XCTAssertTrue(body.contains(#""from":"TJ""#) && body.contains(#""to":"Trader Joe's""#), "got \(body)")
+    }
+
+    func testNoContextFieldWhenTheProviderHasNothingToSend() async throws {
+        var bodyString: String?
+        StubURLProtocol.handler = { request in
+            bodyString = request.capturedBody.flatMap { String(data: $0, encoding: .utf8) }
+            let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (response, Data(#"{"raw_text":"hi","corrected_text":null}"#.utf8))
+        }
+        let service = LiveVoiceTranscriptionService(
+            baseURL: URL(string: "http://localhost:8005")!,
+            client: HTTPClient(session: StubURLProtocol.makeSession()),
+            contextProvider: { nil }
+        )
+        _ = try await service.transcribe(audio: Data("x".utf8), filename: "r.m4a")
+
+        let body = try XCTUnwrap(bodyString)
+        XCTAssertFalse(body.contains(#"name="context""#), "nothing to send means no field at all")
     }
 
     func testServerErrorPropagatesAsBackendError() async {

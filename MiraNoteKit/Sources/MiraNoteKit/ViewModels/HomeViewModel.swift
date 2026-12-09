@@ -111,6 +111,7 @@ public final class HomeViewModel {
         library.collections[collectionIndex].memories[noteIndex].body = body
         library.collections[collectionIndex].memories[noteIndex].savedAt = .now
         store.save(library)
+        noteSavedText(library.collections[collectionIndex].memories[noteIndex])
     }
 
     /// Filing a saved memory under a collection, creating it on first use.
@@ -129,6 +130,7 @@ public final class HomeViewModel {
                 if unchanged == shelved { memory.savedAt = shelved.savedAt }
                 library.collections[index].memories[existing] = memory
                 store.save(library)
+                noteSavedText(memory)
                 return
             }
         }
@@ -138,6 +140,7 @@ public final class HomeViewModel {
             library.collections.append(MemoryCollection(title: title, memories: [memory]))
         }
         store.save(library)
+        noteSavedText(memory)
     }
 
     /// A page started in a journal ("+ New memory") goes to that journal by
@@ -151,6 +154,17 @@ public final class HomeViewModel {
         }
         library.collections[index].memories.append(memory)
         store.save(library)
+        noteSavedText(memory)
+    }
+
+    /// Feeds the page's own text to the on-device dictation lexicon
+    /// (debounced, off the main thread inside the store) so later
+    /// transcriptions can bias toward the names and words this writer
+    /// actually uses. Local only -- the journal text itself never leaves
+    /// the device.
+    private func noteSavedText(_ memory: Memory) {
+        let text = memory.lexiconText
+        Task { await DictationContextStore.shared.rebuildLexicon(fromPageText: text) }
     }
 
     /// Takes a page off the shelf, not to the bin: one only the background
@@ -257,5 +271,15 @@ private extension Memory {
             guard case .sound(let clip) = item.content, !clip.fileName.isEmpty else { return nil }
             return clip.fileName
         }
+    }
+
+    /// Everything worth scanning for the dictation lexicon: title, body,
+    /// and every text block's words.
+    var lexiconText: String {
+        let blocks = items.compactMap { item -> String? in
+            guard case .text(let block) = item.content else { return nil }
+            return block.text
+        }
+        return ([title, body] + blocks).joined(separator: "\n")
     }
 }
