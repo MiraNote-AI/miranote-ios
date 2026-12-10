@@ -17,18 +17,61 @@ final class TranscriptionContextTests: XCTestCase {
         XCTAssertEqual(context?.corrections, [.init(from: "TJ", to: "Trader Joe's")])
     }
 
-    func testHotwordsAreDedupedCaseInsensitively() {
+    func testHotwordsAreDedupedExactlyKeepingCaseVariants() {
         let context = TranscriptionContext.build(
-            lexicon: ["MiraNote", "miranote"],
-            corrections: [CorrectionPair(from: "x", to: "MIRANOTE", lastUsed: now)]
+            lexicon: ["MiraNote", "miranote", "MiraNote"],
+            corrections: [CorrectionPair(from: "x", to: "miranote", lastUsed: now)]
         )
-        XCTAssertEqual(context?.hotwords, ["MIRANOTE"], "the correction target wins the de-dup, being first")
+        XCTAssertEqual(context?.hotwords, ["miranote", "MiraNote"], "the correction target leads; exact repeats go")
     }
 
-    func testHotwordsAreCappedAt200() {
-        let lexicon = (0..<250).map { "term\($0)" }
-        let context = TranscriptionContext.build(lexicon: lexicon, corrections: [])
-        XCTAssertEqual(context?.hotwords.count, 200)
+    func testHotwordsAreCappedAt500KeepingTheRankingWithCorrectionTargetsFirst() {
+        let lexicon = (0..<600).map { "term\($0)" }
+        let corrections = [CorrectionPair(from: "TJ", to: "Trader Joe's", lastUsed: now)]
+        let context = TranscriptionContext.build(lexicon: lexicon, corrections: corrections)
+        XCTAssertEqual(context?.hotwords.count, 500)
+        XCTAssertEqual(context?.hotwords.first, "Trader Joe's")
+        XCTAssertEqual(context?.hotwords[1], "term0")
+        XCTAssertEqual(context?.hotwords.last, "term498", "the lexicon's own order survives the cap")
+    }
+
+    func testLexiconStoreKeeps500Terms() {
+        let terms = (0..<600).map { "term\($0)" }
+        XCTAssertEqual(LexiconStore.merging(terms, into: [], at: now).count, 500)
+    }
+
+    func testHistoryKeepsTheLast300CharactersAndTravelsWithoutAnyLexicon() throws {
+        let page = String(repeating: "a", count: 50) + String(repeating: "\u{6211}", count: 300)
+        let context = try XCTUnwrap(TranscriptionContext.adding(history: page, to: nil))
+        XCTAssertEqual(context.history, String(repeating: "\u{6211}", count: 300))
+        XCTAssertEqual(context.hotwords, [])
+        let value = try XCTUnwrap(context.multipartFieldValue())
+        let decoded = try JSONSerialization.jsonObject(with: Data(value.utf8)) as? [String: Any]
+        XCTAssertEqual(decoded?["history"] as? String, context.history)
+    }
+
+    func testBlankHistoryAddsNothing() {
+        XCTAssertNil(TranscriptionContext.adding(history: "", to: nil))
+        XCTAssertNil(TranscriptionContext.adding(history: nil, to: nil))
+        let lexicon = TranscriptionContext(hotwords: ["MiraNote"], corrections: [])
+        XCTAssertEqual(TranscriptionContext.adding(history: nil, to: lexicon), lexicon)
+    }
+
+    func testNoHistoryKeyWhenThereIsNone() throws {
+        let value = try XCTUnwrap(TranscriptionContext(hotwords: ["MiraNote"], corrections: []).multipartFieldValue())
+        XCTAssertFalse(value.contains("history"), "got \(value)")
+    }
+
+    func testFieldOver16KBDropsTheLeastImportantHotwordsFirst() throws {
+        let hotwords = (0..<500).map { String(repeating: "\u{6211}", count: 12) + "\($0)" }
+        let context = TranscriptionContext(hotwords: hotwords, corrections: [], history: "h")
+        let value = try XCTUnwrap(context.multipartFieldValue())
+        XCTAssertLessThanOrEqual(value.utf8.count, TranscriptionContext.maxFieldBytes)
+        let decoded = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(value.utf8)) as? [String: Any])
+        let sent = try XCTUnwrap(decoded["hotwords"] as? [String])
+        XCTAssertGreaterThan(sent.count, 300)
+        XCTAssertEqual(sent, Array(hotwords.prefix(sent.count)), "only the tail is dropped")
+        XCTAssertEqual(decoded["history"] as? String, "h")
     }
 
     func testCorrectionsAreCappedAt100() {

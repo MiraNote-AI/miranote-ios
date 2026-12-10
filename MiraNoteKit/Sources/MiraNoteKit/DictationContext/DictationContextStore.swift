@@ -13,25 +13,34 @@ public actor DictationContextStore {
 
     private let lexiconStore: LexiconStore
     private let correctionStore: CorrectionStore
+    private let styleStore: DictationStyleStore
     /// Several page saves in a row (autosave ticks) coalesce into one
     /// rebuild instead of writing the lexicon file after every one.
     private let debounce: Duration
 
     private var lexicon: [LexiconEntry]
     private var corrections: [CorrectionPair]
-    private var dictationBaselines: [UUID: String] = [:]
+    private var style: DictationStyle
+    /// Transcripts whose two versions differ, waiting to be matched to the
+    /// insertion that landed them; a few, since chat dictation also passes
+    /// through here and never lands in a block.
+    private var recentTranscripts: [DictatedTranscript] = []
+    private var dictationBaselines: [UUID: (text: String, transcript: DictatedTranscript?)] = [:]
     private var pendingLexiconWrite: Task<Void, Never>?
 
     public init(
         lexiconStore: LexiconStore = LexiconStore(),
         correctionStore: CorrectionStore = CorrectionStore(),
+        styleStore: DictationStyleStore = DictationStyleStore(),
         debounce: Duration = .seconds(1.5)
     ) {
         self.lexiconStore = lexiconStore
         self.correctionStore = correctionStore
+        self.styleStore = styleStore
         self.debounce = debounce
         self.lexicon = lexiconStore.load()
         self.corrections = correctionStore.load()
+        self.style = styleStore.load()
     }
 
     /// Call on every page save with that page's own text, not the whole
@@ -57,22 +66,47 @@ public actor DictationContextStore {
         try? lexiconStore.save(lexicon)
     }
 
-    /// The raw text just after a dictation insertion landed in `itemID`'s
-    /// block -- the baseline a later edit is diffed against. A second
-    /// dictation into the same block before it is edited just replaces
-    /// the baseline with the newer text.
-    public func noteDictationBaseline(itemID: UUID, text: String) {
-        dictationBaselines[itemID] = text
+    /// Which of a transcript's two versions to insert (the learned style
+    /// preference); remembers the pair when they differ, so the edit that
+    /// follows can vote on the preference.
+    public func chooseText(raw: String, clean: String?) -> String {
+        let shown = style.choose(raw: raw, clean: clean)
+        if let clean, !clean.isEmpty, clean != raw {
+            recentTranscripts.append(DictatedTranscript(raw: raw, clean: clean, shown: shown))
+            recentTranscripts = Array(recentTranscripts.suffix(8))
+        }
+        return shown
     }
 
-    /// Called once an editing session on `itemID` ends: diffs its current
-    /// text against the dictation baseline (if any), records a correction
-    /// pair when the edit is a single short replacement, and always
-    /// clears the baseline -- a second edit without new dictation has
-    /// nothing to diff against.
+    /// The block's text just after a dictation insertion landed in
+    /// `itemID`'s block -- the baseline a later edit is diffed against --
+    /// and the dictated `words` it carried. A second dictation into the
+    /// same block before it is edited just replaces the baseline with the
+    /// newer text.
+    public func noteDictationBaseline(itemID: UUID, text: String, words: String? = nil) {
+        let key = words?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let index = recentTranscripts.lastIndex {
+            $0.shown.trimmingCharacters(in: .whitespacesAndNewlines) == key
+        }
+        dictationBaselines[itemID] = (text, index.map { recentTranscripts.remove(at: $0) })
+    }
+
+    /// Called once an editing session on `itemID` ends: casts the
+    /// dictation's style vote (when its two versions differed), diffs the
+    /// current text against the dictation baseline (if any), records a
+    /// correction pair when the edit is a single short replacement, and
+    /// always clears the baseline -- a second edit without new dictation
+    /// has nothing to diff against.
     public func captureCorrection(itemID: UUID, currentText: String) {
         guard let baseline = dictationBaselines.removeValue(forKey: itemID) else { return }
-        guard let found = CorrectionStore.diff(baseline: baseline, edited: currentText) else { return }
+        var diffBase = baseline.text
+        if let transcript = baseline.transcript,
+           let review = DictationStyle.review(baseline: baseline.text, edited: currentText, transcript: transcript) {
+            style = style.recording(wantsRaw: review.wantsRaw)
+            try? styleStore.save(style)
+            diffBase = review.diffBase
+        }
+        guard let found = CorrectionStore.diff(baseline: diffBase, edited: currentText) else { return }
         corrections = CorrectionStore.recording(from: found.from, to: found.to, into: corrections)
         try? correctionStore.save(corrections)
         mergeAndSaveLexicon(terms: [found.to])

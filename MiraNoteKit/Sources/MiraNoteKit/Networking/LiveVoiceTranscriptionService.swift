@@ -13,6 +13,9 @@ public struct LiveVoiceTranscriptionService: VoiceTranscriptionService {
     /// A cached read of the on-device lexicon and corrections (the
     /// per-user context); defaults to the real on-device store.
     private let contextProvider: @Sendable () async -> TranscriptionContext?
+    /// Picks the text to insert from the raw and clean transcripts (the
+    /// learned style preference); defaults to the real on-device store.
+    private let textChooser: @Sendable (_ raw: String, _ clean: String?) async -> String
 
     public init(
         baseURL: URL = MiraNoteConfig.Backend.voiceBaseURL,
@@ -20,15 +23,23 @@ public struct LiveVoiceTranscriptionService: VoiceTranscriptionService {
         language: String = "auto",
         contextProvider: @escaping @Sendable () async -> TranscriptionContext? = {
             await DictationContextStore.shared.currentContext()
+        },
+        textChooser: @escaping @Sendable (_ raw: String, _ clean: String?) async -> String = {
+            await DictationContextStore.shared.chooseText(raw: $0, clean: $1)
         }
     ) {
         self.baseURL = baseURL
         self.client = client
         self.language = language
         self.contextProvider = contextProvider
+        self.textChooser = textChooser
     }
 
     public func transcribe(audio: Data, filename: String) async throws -> String {
+        try await transcribe(audio: audio, filename: filename, history: nil)
+    }
+
+    public func transcribe(audio: Data, filename: String, history: String?) async throws -> String {
         var components = URLComponents(
             url: baseURL.appendingPathComponent("transcribe"),
             resolvingAgainstBaseURL: false
@@ -54,21 +65,22 @@ public struct LiveVoiceTranscriptionService: VoiceTranscriptionService {
             filename: filename,
             mimeType: "audio/m4a",
             fileData: audio,
-            context: await contextProvider()
+            context: TranscriptionContext.adding(history: history, to: await contextProvider())
         )
 
         let data = try await client.send(request)
+        let response: Response
         do {
-            let response = try JSONDecoder().decode(Response.self, from: data)
-            return response.correctedText ?? response.rawText
+            response = try JSONDecoder().decode(Response.self, from: data)
         } catch {
             throw BackendError.decoding
         }
+        return await textChooser(response.correctedText ?? response.rawText, response.cleanText)
     }
 
     /// A `multipart/form-data` body with the audio file, plus an optional
-    /// `context` text field carrying the per-user lexicon and corrections
-    /// as JSON (miranote-api `poc/voice-to-text/README.md`, "Per-user
+    /// `context` text field carrying the per-user lexicon, corrections and
+    /// history as JSON (miranote-api `poc/voice-to-text/README.md`, "Per-user
     /// context"); omitted entirely when there is nothing to send.
     static func multipartBody(
         boundary: String,
@@ -95,14 +107,17 @@ public struct LiveVoiceTranscriptionService: VoiceTranscriptionService {
     }
 
     /// The POC returns several fields; v1 only needs the text (spec D8 skips
-    /// emotion and per-segment data).
+    /// emotion and per-segment data). `clean_text` is the self-hosted
+    /// engine's filler-free version, absent on every other engine.
     private struct Response: Decodable {
         let rawText: String
         let correctedText: String?
+        let cleanText: String?
 
         enum CodingKeys: String, CodingKey {
             case rawText = "raw_text"
             case correctedText = "corrected_text"
+            case cleanText = "clean_text"
         }
     }
 }

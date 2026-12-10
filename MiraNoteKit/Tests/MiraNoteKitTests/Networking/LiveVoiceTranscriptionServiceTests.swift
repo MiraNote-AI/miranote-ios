@@ -108,6 +108,50 @@ final class LiveVoiceTranscriptionServiceTests: XCTestCase {
         XCTAssertTrue(body.contains(#""from":"TJ""#) && body.contains(#""to":"Trader Joe's""#), "got \(body)")
     }
 
+    func testHistoryIsSentInTheContextField() async throws {
+        var bodyString: String?
+        StubURLProtocol.handler = { request in
+            bodyString = request.capturedBody.flatMap { String(data: $0, encoding: .utf8) }
+            let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (response, Data(#"{"raw_text":"hi","corrected_text":null}"#.utf8))
+        }
+        _ = try await service().transcribe(audio: Data("x".utf8), filename: "r.m4a", history: "Lunch at Joe's.")
+
+        let body = try XCTUnwrap(bodyString)
+        XCTAssertTrue(body.contains(#""history":"Lunch at Joe's.""#), "got \(body)")
+    }
+
+    func testCleanTextGoesThroughTheChooserWithTheRawText() async throws {
+        StubURLProtocol.handler = { request in
+            let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (response, Data(#"{"raw_text":"um I went","corrected_text":null,"clean_text":"I went"}"#.utf8))
+        }
+        let seen = SeenTexts()
+        let service = LiveVoiceTranscriptionService(
+            baseURL: URL(string: "http://localhost:8005")!,
+            client: HTTPClient(session: StubURLProtocol.makeSession()),
+            contextProvider: { nil },
+            textChooser: { raw, clean in
+                await seen.record(raw, clean)
+                return clean ?? raw
+            }
+        )
+        let result = try await service.transcribe(audio: Data("x".utf8), filename: "r.m4a")
+        XCTAssertEqual(result, "I went")
+        let pairs = await seen.pairs
+        XCTAssertEqual(pairs.first?.0, "um I went")
+        XCTAssertEqual(pairs.first?.1, "I went")
+    }
+
+    func testNoCleanTextShowsTheCorrectedTextAsBefore() async throws {
+        StubURLProtocol.handler = { request in
+            let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (response, Data(#"{"raw_text":"helo","corrected_text":"Hello.","clean_text":null}"#.utf8))
+        }
+        let result = try await service().transcribe(audio: Data("x".utf8), filename: "r.m4a")
+        XCTAssertEqual(result, "Hello.")
+    }
+
     func testNoContextFieldWhenTheProviderHasNothingToSend() async throws {
         var bodyString: String?
         StubURLProtocol.handler = { request in
@@ -141,4 +185,9 @@ final class LiveVoiceTranscriptionServiceTests: XCTestCase {
             XCTFail("expected BackendError, got \(error)")
         }
     }
+}
+
+private actor SeenTexts {
+    var pairs: [(String, String?)] = []
+    func record(_ raw: String, _ clean: String?) { pairs.append((raw, clean)) }
 }

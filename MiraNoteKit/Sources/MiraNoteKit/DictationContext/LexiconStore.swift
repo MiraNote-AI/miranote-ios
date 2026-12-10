@@ -1,7 +1,7 @@
 import Foundation
 
 /// One remembered term: how often it has shown up in saved pages and when
-/// it last did, which together decide whether it makes the top 200 sent
+/// it last did, which together decide whether it makes the top 500 sent
 /// with each dictation request.
 public struct LexiconEntry: Codable, Equatable, Sendable {
     public var text: String
@@ -19,7 +19,7 @@ public struct LexiconEntry: Codable, Equatable, Sendable {
 /// pulled from the user's own saved pages. Persisted as one small JSON file
 /// under Application Support, like `PhotoTrigger`'s caches; never synced.
 public struct LexiconStore: Sendable {
-    public static let capacity = 200
+    public static let capacity = TranscriptionContext.maxHotwords
 
     private let file: URL
 
