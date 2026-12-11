@@ -7,8 +7,9 @@ import XCTest
 /// dictates a clip whose term the server mishears, makes the user's fix
 /// through the same store calls the canvas editor makes, and dictates
 /// again with the context the store now sends. Same opt-in as
-/// `STTEndToEndTests`: skipped unless `STT_E2E_DATA_DIR` points at the
-/// stt-eval dataset root; `STT_E2E_BASE_URL` / `STT_E2E_TOKEN` likewise.
+/// `STTEndToEndTests`: skipped unless `STT_E2E_BASE_URL` names a temporary
+/// backend (no default) and `STT_E2E_DATA_DIR` points at the stt-eval
+/// dataset root; `STT_E2E_TOKEN` likewise.
 /// Only counts and terms are printed, never transcripts.
 final class STTFixOnceEndToEndTests: XCTestCase {
     private struct Case {
@@ -47,9 +48,8 @@ final class STTFixOnceEndToEndTests: XCTestCase {
 
     /// The app's transcription client, wired to `store` exactly as the
     /// default arguments wire it to `DictationContextStore.shared`.
-    private func service(store: DictationContextStore) -> LiveVoiceTranscriptionService {
+    private func service(baseURL: URL, store: DictationContextStore) -> LiveVoiceTranscriptionService {
         let environment = ProcessInfo.processInfo.environment
-        let baseURL = URL(string: environment["STT_E2E_BASE_URL"] ?? "http://127.0.0.1:8005")!
         let token = environment["STT_E2E_TOKEN"] ?? "test-token"
         let client = HTTPClient(session: .shared, betaToken: token, userTokens: nil)
         return LiveVoiceTranscriptionService(
@@ -60,6 +60,7 @@ final class STTFixOnceEndToEndTests: XCTestCase {
     }
 
     func testOneCorrectionFixesTheTermNextTime() async throws {
+        let baseURL = try STTEndToEndTests.backendURL()
         guard let dataDir = ProcessInfo.processInfo.environment["STT_E2E_DATA_DIR"] else {
             throw XCTSkip("set STT_E2E_DATA_DIR to the stt-eval debug dataset root to run")
         }
@@ -68,7 +69,7 @@ final class STTFixOnceEndToEndTests: XCTestCase {
 
         for testCase in Self.cases {
             let store = emptyStore()
-            let transcription = service(store: store)
+            let transcription = service(baseURL: baseURL, store: store)
             let audio = try Data(contentsOf: root.appendingPathComponent(testCase.clips[0]))
             let name = (testCase.clips[0] as NSString).lastPathComponent
 

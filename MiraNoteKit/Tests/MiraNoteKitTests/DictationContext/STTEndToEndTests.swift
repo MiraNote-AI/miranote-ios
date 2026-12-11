@@ -7,11 +7,12 @@ import XCTest
 /// context wire path end to end rather than against a stub. Set
 /// `STT_E2E_DATA_DIR` to the stt-eval debug dataset root (containing
 /// `data/manifest_real.jsonl`, `data/clips/*.wav`, and
-/// `ctx_eval/results.json`) to run; everywhere else -- including CI --
-/// this skips. `STT_E2E_BASE_URL` (default `http://127.0.0.1:8005`) and
-/// `STT_E2E_TOKEN` (default `test-token`, the repo's own dev/test
-/// convention -- see `poc/voice-to-text/tests/conftest.py`) can point at
-/// a different temporary backend.
+/// `ctx_eval/results.json`) and `STT_E2E_BASE_URL` to a temporary backend
+/// to run; with either unset -- in CI too -- this skips. The backend has
+/// no default: on the team Mac 127.0.0.1:8005 is the live beta's voice
+/// service, which these tests must never reach. `STT_E2E_TOKEN` (default
+/// `test-token`, the repo's own dev/test convention -- see
+/// `poc/voice-to-text/tests/conftest.py`) authenticates to it.
 final class STTEndToEndTests: XCTestCase {
     private struct Clip {
         let id: String
@@ -51,9 +52,18 @@ final class STTEndToEndTests: XCTestCase {
         return clips.sorted { $0.id < $1.id }
     }
 
-    private func service(context: TranscriptionContext?) -> LiveVoiceTranscriptionService {
+    /// The backend the end-to-end tests call: `STT_E2E_BASE_URL`, required.
+    /// Unset or empty, they skip rather than fall back to a default.
+    static func backendURL() throws -> URL {
+        let value = ProcessInfo.processInfo.environment["STT_E2E_BASE_URL"] ?? ""
+        guard let url = URL(string: value), url.host != nil else {
+            throw XCTSkip("set STT_E2E_BASE_URL to a temporary backend to run; there is no default")
+        }
+        return url
+    }
+
+    private func service(baseURL: URL, context: TranscriptionContext?) -> LiveVoiceTranscriptionService {
         let environment = ProcessInfo.processInfo.environment
-        let baseURL = URL(string: environment["STT_E2E_BASE_URL"] ?? "http://127.0.0.1:8005")!
         let token = environment["STT_E2E_TOKEN"] ?? "test-token"
         let client = HTTPClient(session: .shared, betaToken: token, userTokens: nil)
         return LiveVoiceTranscriptionService(
@@ -81,13 +91,14 @@ final class STTEndToEndTests: XCTestCase {
     /// uses to read `DictationContextStore.shared` in the app -- so this
     /// exercises the real request-building and multipart-encoding path.
     func testContextImprovesEntityRecallAgainstTheLiveBackend() async throws {
+        let baseURL = try Self.backendURL()
         let clips = try loadClips()
         XCTAssertGreaterThanOrEqual(clips.count, 3, "expected at least 3 of the 5 requested clips to be present")
 
         for clip in clips {
-            let withoutContext = try await service(context: nil)
+            let withoutContext = try await service(baseURL: baseURL, context: nil)
                 .transcribe(audio: clip.audio, filename: "\(clip.id).wav")
-            let withContext = try await service(context: clip.context)
+            let withContext = try await service(baseURL: baseURL, context: clip.context)
                 .transcribe(audio: clip.audio, filename: "\(clip.id).wav")
 
             print("STTEndToEndTests: \(clip.id) ref=\(clip.ref)")
