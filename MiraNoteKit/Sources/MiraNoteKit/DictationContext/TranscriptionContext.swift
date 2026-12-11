@@ -62,15 +62,20 @@ public struct TranscriptionContext: Codable, Equatable, Sendable {
 
     /// The JSON string for the request's `context` multipart field, or nil
     /// when there is nothing to send. Over 16 KB, the least important
-    /// hotwords (the tail) go first.
+    /// hotwords (the tail) go first, then the oldest corrections (their
+    /// tail): long pairs alone can pass the limit.
     public func multipartFieldValue() -> String? {
         guard !isEmpty else { return nil }
         var trimmed = self
         while let data = try? JSONEncoder().encode(trimmed) {
-            if data.count <= Self.maxFieldBytes || trimmed.hotwords.isEmpty {
+            if data.count <= Self.maxFieldBytes || (trimmed.hotwords.isEmpty && trimmed.corrections.isEmpty) {
                 return String(data: data, encoding: .utf8)
             }
-            trimmed.hotwords.removeLast(max(1, trimmed.hotwords.count / 10))
+            if trimmed.hotwords.isEmpty {
+                trimmed.corrections.removeLast(max(1, trimmed.corrections.count / 10))
+            } else {
+                trimmed.hotwords.removeLast(max(1, trimmed.hotwords.count / 10))
+            }
         }
         return nil
     }

@@ -74,6 +74,27 @@ final class TranscriptionContextTests: XCTestCase {
         XCTAssertEqual(decoded["history"] as? String, "h")
     }
 
+    /// Long correction pairs alone can pass 16 KB (100 pairs of 40 Chinese
+    /// characters a side are about 26 KB): once no hotword is left, the
+    /// oldest pairs (the tail) go too, so the field still fits.
+    func testFieldOver16KBWithLongCorrectionsDropsTheOldestPairsOnceNoHotwordIsLeft() throws {
+        let corrections = (0..<100).map {
+            TranscriptionContext.CorrectionField(
+                from: String(repeating: "\u{6211}", count: 38) + "\($0)",
+                to: String(repeating: "\u{4F60}", count: 38) + "\($0)"
+            )
+        }
+        let context = TranscriptionContext(hotwords: ["MiraNote"], corrections: corrections, history: "h")
+        let value = try XCTUnwrap(context.multipartFieldValue())
+        XCTAssertLessThanOrEqual(value.utf8.count, TranscriptionContext.maxFieldBytes)
+        let decoded = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(value.utf8)) as? [String: Any])
+        let sent = try XCTUnwrap(decoded["corrections"] as? [[String: String]])
+        XCTAssertGreaterThan(sent.count, 40)
+        XCTAssertEqual(sent.map { $0["to"] }, corrections.prefix(sent.count).map(\.to), "only the tail is dropped")
+        XCTAssertEqual(decoded["hotwords"] as? [String], [], "hotwords go first")
+        XCTAssertEqual(decoded["history"] as? String, "h")
+    }
+
     func testCorrectionsAreCappedAt100() {
         let corrections = (0..<150).map { CorrectionPair(from: "f\($0)", to: "t\($0)", lastUsed: now) }
         let context = TranscriptionContext.build(lexicon: [], corrections: corrections)
