@@ -175,6 +175,74 @@ final class LiveVoiceTranscriptionServiceTests: XCTestCase {
         XCTAssertFalse(body.contains(#"name="context""#), "nothing to send means no field at all")
     }
 
+    /// The upload off (#309's default): whatever the stores hold and
+    /// whatever history a mic passes, the request is the audio alone, byte
+    /// for byte the body dev sent before the context existed, and the
+    /// stores are never read for it. Both calls the mics make: the canvas
+    /// mics' (with history) and the Home chat's (without).
+    func testWithTheUploadOffTheRequestIsTheAudioAloneWhateverTheStoresHold() async throws {
+        var bodies: [Data] = []
+        var contentTypes: [String] = []
+        StubURLProtocol.handler = { request in
+            bodies.append(request.capturedBody ?? Data())
+            contentTypes.append(request.value(forHTTPHeaderField: "Content-Type") ?? "")
+            let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (response, Data(#"{"raw_text":"hi","corrected_text":null}"#.utf8))
+        }
+        let reads = ContextReads()
+        let held = TranscriptionContext(
+            hotwords: ["Gloria", "MiraNote"], corrections: [.init(from: "TJ", to: "Trader Joe's")]
+        )
+        let service = LiveVoiceTranscriptionService(
+            baseURL: URL(string: "http://localhost:8005")!,
+            client: HTTPClient(session: StubURLProtocol.makeSession()),
+            uploadsContext: false,
+            contextProvider: {
+                await reads.count()
+                return held
+            },
+            textChooser: { raw, _ in raw }
+        )
+        let audio = Data("AUDIODATA".utf8)
+        _ = try await service.transcribe(audio: audio, filename: "dictation.m4a", history: "Lunch at Joe's.")
+        _ = try await service.transcribe(audio: audio, filename: "chat-dictation.m4a")
+
+        XCTAssertEqual(bodies.count, 2)
+        for (index, filename) in ["dictation.m4a", "chat-dictation.m4a"].enumerated() {
+            let boundary = try XCTUnwrap(contentTypes[index].components(separatedBy: "boundary=").last)
+            let expected = Data((
+                "--\(boundary)\r\n"
+                    + "Content-Disposition: form-data; name=\"file\"; filename=\"\(filename)\"\r\n"
+                    + "Content-Type: audio/m4a\r\n\r\nAUDIODATA\r\n--\(boundary)--\r\n"
+            ).utf8)
+            let sent = String(bytes: bodies[index], encoding: .utf8) ?? "?"
+            XCTAssertEqual(bodies[index], expected, "\(filename): \(sent)")
+        }
+        let readCount = await reads.value
+        XCTAssertEqual(readCount, 0, "the stores are never read for a request that cannot carry them")
+    }
+
+    /// No build setting on the host (no Info.plist key): the service's own
+    /// default leaves the context out.
+    func testTheUploadIsOffByDefault() async throws {
+        var bodyString: String?
+        StubURLProtocol.handler = { request in
+            bodyString = request.capturedBody.flatMap { String(data: $0, encoding: .utf8) }
+            let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (response, Data(#"{"raw_text":"hi","corrected_text":null}"#.utf8))
+        }
+        let service = LiveVoiceTranscriptionService(
+            baseURL: URL(string: "http://localhost:8005")!,
+            client: HTTPClient(session: StubURLProtocol.makeSession()),
+            contextProvider: { TranscriptionContext(hotwords: ["MiraNote"], corrections: []) },
+            textChooser: { raw, _ in raw }
+        )
+        _ = try await service.transcribe(audio: Data("x".utf8), filename: "r.m4a", history: "page")
+
+        let body = try XCTUnwrap(bodyString)
+        XCTAssertFalse(body.contains(#"name="context""#), "got \(body)")
+    }
+
     func testServerErrorPropagatesAsBackendError() async {
         StubURLProtocol.handler = { request in
             let response = HTTPURLResponse(url: request.url!, statusCode: 422, httpVersion: nil, headerFields: nil)!
@@ -195,4 +263,9 @@ final class LiveVoiceTranscriptionServiceTests: XCTestCase {
 private actor SeenTexts {
     var pairs: [(String, String?)] = []
     func record(_ raw: String, _ clean: String?) { pairs.append((raw, clean)) }
+}
+
+private actor ContextReads {
+    private(set) var value = 0
+    func count() { value += 1 }
 }
