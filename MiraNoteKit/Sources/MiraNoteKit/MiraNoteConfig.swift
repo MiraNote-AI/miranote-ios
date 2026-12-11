@@ -140,6 +140,24 @@ public enum MiraNoteConfig {
         }()
     }
 
+    /// Dictation's context upload (ios #309): whether each `/transcribe`
+    /// carries the on-device lexicon, the learned corrections and the words
+    /// before the caret. `MIRANOTE_DICTATION_CONTEXT_UPLOAD` in
+    /// Config/App.xcconfig (NO in every configuration; Secrets.xcconfig can
+    /// set YES for one build), read back out of Info.plist. Off, the request
+    /// is the audio alone; the stores still learn on the phone.
+    public enum Dictation {
+        public static let uploadsContext = switchedOn(
+            infoValue: Bundle.main.object(forInfoDictionaryKey: "DictationContextUpload") as? String
+        )
+
+        /// An Info.plist value as the switch: on only for YES (any case);
+        /// NO, a missing, empty or unexpanded (`$(...)`) value is off.
+        static func switchedOn(infoValue value: String?) -> Bool {
+            value?.trimmingCharacters(in: .whitespaces).uppercased() == "YES"
+        }
+    }
+
     /// The paywall's links (Guideline 3.1.2).
     public enum Legal {
         /// Apple's standard license agreement, until MiraNote has its own.

@@ -10,6 +10,11 @@ public struct LiveVoiceTranscriptionService: VoiceTranscriptionService {
     private let baseURL: URL
     private let client: HTTPClient
     private let language: String
+    /// Whether the per-user context goes with each request:
+    /// `MiraNoteConfig.Dictation.uploadsContext`, off unless the build turns
+    /// it on. Off, the request is the audio alone, as before the context
+    /// existed: the stores are not read for it and `history` is dropped.
+    private let uploadsContext: Bool
     /// A cached read of the on-device lexicon and corrections (the
     /// per-user context); defaults to the real on-device store.
     private let contextProvider: @Sendable () async -> TranscriptionContext?
@@ -21,6 +26,7 @@ public struct LiveVoiceTranscriptionService: VoiceTranscriptionService {
         baseURL: URL = MiraNoteConfig.Backend.voiceBaseURL,
         client: HTTPClient = HTTPClient(),
         language: String = "auto",
+        uploadsContext: Bool = MiraNoteConfig.Dictation.uploadsContext,
         contextProvider: @escaping @Sendable () async -> TranscriptionContext? = {
             await DictationContextStore.shared.currentContext()
         },
@@ -31,6 +37,7 @@ public struct LiveVoiceTranscriptionService: VoiceTranscriptionService {
         self.baseURL = baseURL
         self.client = client
         self.language = language
+        self.uploadsContext = uploadsContext
         self.contextProvider = contextProvider
         self.textChooser = textChooser
     }
@@ -65,7 +72,7 @@ public struct LiveVoiceTranscriptionService: VoiceTranscriptionService {
             filename: filename,
             mimeType: "audio/m4a",
             fileData: audio,
-            context: TranscriptionContext.adding(history: history, to: await contextProvider())
+            context: uploadsContext ? TranscriptionContext.adding(history: history, to: await contextProvider()) : nil
         )
 
         let data = try await client.send(request)

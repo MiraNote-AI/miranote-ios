@@ -56,7 +56,9 @@ final class STTEndToEndTests: XCTestCase {
         let baseURL = URL(string: environment["STT_E2E_BASE_URL"] ?? "http://127.0.0.1:8005")!
         let token = environment["STT_E2E_TOKEN"] ?? "test-token"
         let client = HTTPClient(session: .shared, betaToken: token, userTokens: nil)
-        return LiveVoiceTranscriptionService(baseURL: baseURL, client: client, language: "auto") { context }
+        return LiveVoiceTranscriptionService(
+            baseURL: baseURL, client: client, language: "auto", uploadsContext: true
+        ) { context }
     }
 
     /// Entity terms condition D's transcript (`rep1_ctc_retrieval/results/

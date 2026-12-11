@@ -218,7 +218,11 @@ extension CanvasScene {
             showHint(String(appCopy: "Tap a text block first, then dictate."), about: into)
             return nil
         }
-        let history = into == .block ? id.flatMap { editor.dictationHistory(itemID: $0, caret: blockCaret($0)) } : nil
+        // The words before the caret go only with the context upload, off
+        // unless the build turns it on (MIRANOTE_DICTATION_CONTEXT_UPLOAD):
+        // off, the page is not read for them.
+        let history = into == .block && MiraNoteConfig.Dictation.uploadsContext
+            ? id.flatMap { editor.dictationHistory(itemID: $0, caret: blockCaret($0)) } : nil
         guard let transcript = await transcribeAcrossATripAway(data, history: history) else {
             showHint(String(appCopy: "Couldn't reach the transcriber -- try again?"), about: into)
             return nil

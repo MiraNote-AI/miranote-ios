@@ -53,7 +53,7 @@ final class STTFixOnceEndToEndTests: XCTestCase {
         let token = environment["STT_E2E_TOKEN"] ?? "test-token"
         let client = HTTPClient(session: .shared, betaToken: token, userTokens: nil)
         return LiveVoiceTranscriptionService(
-            baseURL: baseURL, client: client, language: "auto",
+            baseURL: baseURL, client: client, language: "auto", uploadsContext: true,
             contextProvider: { await store.currentContext() },
             textChooser: { raw, clean in await store.chooseText(raw: raw, clean: clean) }
         )

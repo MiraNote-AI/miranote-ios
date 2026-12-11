@@ -9,12 +9,15 @@ final class LiveVoiceTranscriptionServiceTests: XCTestCase {
 
     // contextProvider: { nil } keeps these tests off the real, disk-backed
     // DictationContextStore.shared -- otherwise whatever it happens to
-    // hold on this machine would leak into the captured body.
+    // hold on this machine would leak into the captured body. The upload
+    // is injected on, as a build that turns it on has it: these tests are
+    // about what it sends, never about the build's own setting.
     private func service(language: String = "en") -> LiveVoiceTranscriptionService {
         LiveVoiceTranscriptionService(
             baseURL: URL(string: "http://localhost:8005")!,
             client: HTTPClient(session: StubURLProtocol.makeSession()),
             language: language,
+            uploadsContext: true,
             contextProvider: { nil }
         )
     }
@@ -98,6 +101,7 @@ final class LiveVoiceTranscriptionServiceTests: XCTestCase {
         let service = LiveVoiceTranscriptionService(
             baseURL: URL(string: "http://localhost:8005")!,
             client: HTTPClient(session: StubURLProtocol.makeSession()),
+            uploadsContext: true,
             contextProvider: { context }
         )
         _ = try await service.transcribe(audio: Data("x".utf8), filename: "r.m4a")
@@ -162,6 +166,7 @@ final class LiveVoiceTranscriptionServiceTests: XCTestCase {
         let service = LiveVoiceTranscriptionService(
             baseURL: URL(string: "http://localhost:8005")!,
             client: HTTPClient(session: StubURLProtocol.makeSession()),
+            uploadsContext: true,
             contextProvider: { nil }
         )
         _ = try await service.transcribe(audio: Data("x".utf8), filename: "r.m4a")

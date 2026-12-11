@@ -33,6 +33,18 @@ MIRANOTE_ENTITLEMENTS =
 // debug builds icon-free; a TestFlight build sets AppIcon in Secrets.xcconfig.
 MIRANOTE_APP_ICON =
 
+// Dictation's context upload (ios #309). YES, each /transcribe also carries
+// the on-device lexicon (names and terms from saved pages), the corrections
+// learned from edits and the words just before the caret: the `context`
+// field. NO here, so off in every configuration (Debug and Release, which
+// TestFlight archives), until the backend's context-aware engine (api #155)
+// is live on the beta, the consent copy and docs/privacy/ai-data.md say what
+// it sends, and the follow-up issue to #309 is fixed. NO, the request is the
+// audio alone, as before #309; the lexicon, corrections and style still learn
+// on the phone. One build can try it without a code change: set
+// MIRANOTE_DICTATION_CONTEXT_UPLOAD = YES in Secrets.xcconfig.
+MIRANOTE_DICTATION_CONTEXT_UPLOAD = NO
+
 // The real token lives in Config/Secrets.xcconfig, which is gitignored.
 // "#include?" is the optional form: it is skipped without error when the file
 // is absent, which is what keeps a fresh clone working. A plain "#include"
