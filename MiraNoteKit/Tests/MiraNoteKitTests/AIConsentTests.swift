@@ -177,6 +177,36 @@ final class AIConsentTests: XCTestCase {
         XCTAssertNil(plain)
     }
 
+    /// Context (the lexicon and corrections) is only ever built inside
+    /// `transcribe`; with consent refused that call is never reached, so
+    /// nothing -- audio or context -- leaves the phone.
+    func testConsentDeniedNeverReachesTranscriptionSoNoContextIsBuilt() async {
+        let spy = SpyTranscription()
+        let consent = consent(answering: false)
+        let services = ServiceContainer(
+            textTransform: MockTextTransformService(), voiceTranscription: spy,
+            stickerGeneration: MockStickerGenerationService(), styleTransfer: MockStyleTransferService()
+        ).asking(consent)
+        _ = try? await services.voiceTranscription.transcribe(audio: Data(), filename: "r.m4a")
+        let calls = await spy.calls
+        XCTAssertEqual(calls, 0, "denied consent must never reach the base service")
+    }
+
+    /// The page text sent as history goes the same way: refused consent
+    /// never reaches the base service; given consent forwards it intact.
+    func testHistoryOnlyLeavesInsideAConsentedTranscription() async {
+        for answer in [false, true] {
+            let spy = SpyTranscription()
+            let services = ServiceContainer(
+                textTransform: MockTextTransformService(), voiceTranscription: spy,
+                stickerGeneration: MockStickerGenerationService(), styleTransfer: MockStyleTransferService()
+            ).asking(consent(answering: answer))
+            _ = try? await services.voiceTranscription.transcribe(audio: Data(), filename: "r.m4a", history: "page")
+            let histories = await spy.histories
+            XCTAssertEqual(histories, answer ? ["page"] : [], "consent \(answer)")
+        }
+    }
+
     func testTheCancelledLinePointsToSettings() {
         XCTAssertEqual(AIConsentError.notNow.errorDescription,
                        "Mira needs your OK to use AI. You can turn it on in Settings.")
@@ -207,6 +237,21 @@ private actor CountingTextTransform: TextTransformService {
     func expand(inserting insert: ExpandInsert) async throws -> String {
         calls += 1
         return insert.text
+    }
+}
+
+private actor SpyTranscription: VoiceTranscriptionService {
+    private(set) var calls = 0
+    private(set) var histories: [String] = []
+
+    func transcribe(audio: Data, filename: String) async throws -> String {
+        calls += 1
+        return "transcribed"
+    }
+
+    func transcribe(audio: Data, filename: String, history: String?) async throws -> String {
+        histories.append(history ?? "")
+        return try await transcribe(audio: audio, filename: filename)
     }
 }
 

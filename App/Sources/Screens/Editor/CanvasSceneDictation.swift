@@ -218,7 +218,12 @@ extension CanvasScene {
             showHint(String(appCopy: "Tap a text block first, then dictate."), about: into)
             return nil
         }
-        guard let transcript = await transcribeAcrossATripAway(data) else {
+        // The words before the caret go only with the context upload, off
+        // unless the build turns it on (MIRANOTE_DICTATION_CONTEXT_UPLOAD):
+        // off, the page is not read for them.
+        let history = into == .block && MiraNoteConfig.Dictation.uploadsContext
+            ? id.flatMap { editor.dictationHistory(itemID: $0, caret: blockCaret($0)) } : nil
+        guard let transcript = await transcribeAcrossATripAway(data, history: history) else {
             showHint(String(appCopy: "Couldn't reach the transcriber -- try again?"), about: into)
             return nil
         }
@@ -233,16 +238,18 @@ extension CanvasScene {
     /// The take's transcript, or nil. A trip away cuts the request off
     /// (the app is suspended): the take is sent once more back in the
     /// foreground, still in its place. Both mics (#148, #150).
-    func transcribeAcrossATripAway(_ data: Data) async -> String? {
+    func transcribeAcrossATripAway(_ data: Data, history: String? = nil) async -> String? {
         let trips = leftForeground
         let away = { UIApplication.shared.applicationState != .active || leftForeground != trips }
         let sentAway = away()
-        if let transcript = try? await transcription.transcribe(audio: data, filename: "dictation.m4a") {
+        if let transcript = try? await transcription.transcribe(
+            audio: data, filename: "dictation.m4a", history: history
+        ) {
             return transcript
         }
         guard sentAway || away() else { return nil }
         await backInForeground()
-        return try? await transcription.transcribe(audio: data, filename: "dictation.m4a")
+        return try? await transcription.transcribe(audio: data, filename: "dictation.m4a", history: history)
     }
 
     private func backInForeground() async {
@@ -321,6 +328,19 @@ extension CanvasScene {
         if withTheCaret { writingAskFocus = true }
     }
 
+    /// The block's caret (the end of its selection) as a UTF-16 offset, or
+    /// nil when its field has none. The block's field keeps its selection
+    /// while the chat box has the caret; one showing other words is not
+    /// this block's.
+    private func blockCaret(_ id: CanvasItem.ID) -> Int? {
+        guard case .text(let block) = editor.item(id)?.content else { return nil }
+        return WrittenSelection.field.flatMap { field -> Int? in
+            guard WrittenSelection.words(of: field) == block.text,
+                  let selection = WrittenSelection.selection(of: field) else { return nil }
+            return selection.range.location + selection.range.length
+        }
+    }
+
     /// Where the writer is while writing: which field has the caret, the
     /// block (its words and style), its selection, the open row, and the
     /// block mic's take. Typing, a tap in the block, a tool or the block
@@ -342,16 +362,9 @@ extension CanvasScene {
     /// field has none), and the caret moves just after them.
     private func append(_ words: String, to id: CanvasItem.ID) {
         guard case .text(let block) = editor.item(id)?.content else { return }
-        // The block's field keeps its selection while the chat box has the
-        // caret; one showing other words is not this block's.
-        let field = WrittenSelection.field
-        let caret = field.flatMap { field -> Int? in
-            guard WrittenSelection.words(of: field) == block.text,
-                  let selection = WrittenSelection.selection(of: field) else { return nil }
-            return selection.range.location + selection.range.length
-        }
-        guard let landed = DictatedWords.insert(words, into: block.text, at: caret) else { return }
+        guard let landed = DictatedWords.insert(words, into: block.text, at: blockCaret(id)) else { return }
         editor.setText(itemID: id, to: landed.text)
+        editor.noteDictationInsertion(itemID: id, text: landed.text, words: words)
         // Grow the box to the new text like typing does, or the dictated
         // words land clipped below the fold and read as "nothing happened."
         remeasureEditedText(id)

@@ -36,6 +36,19 @@ extension MiraNoteConfigTests {
                        "http://localhost:8007")
     }
 
+    /// Dictation's context upload (#309) is on only when the build says
+    /// YES: a test host has no Info.plist key, and NO, empty or an
+    /// unexpanded build setting is off.
+    func testTheDictationContextUploadIsOnOnlyForYES() {
+        XCTAssertFalse(MiraNoteConfig.Dictation.uploadsContext)
+        for off in [nil, "", "NO", "no", "$(MIRANOTE_DICTATION_CONTEXT_UPLOAD)", "0", "true"] {
+            XCTAssertFalse(MiraNoteConfig.Dictation.switchedOn(infoValue: off), "\(off ?? "nil")")
+        }
+        for on in ["YES", "yes", " YES "] {
+            XCTAssertTrue(MiraNoteConfig.Dictation.switchedOn(infoValue: on), on)
+        }
+    }
+
     func testBetaHostsAreHTTPS() {
         for url in MiraNoteConfig.Backend.Beta.all {
             XCTAssertEqual(url.scheme, "https", "\(url) is not HTTPS")
