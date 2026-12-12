@@ -2,8 +2,8 @@ import XCTest
 @testable import MiraNoteKit
 
 /// The AI services' account guard says why it answers 503 (miranote-api
-/// #112, #118). A signed-in request reads that; any other 503 reads as
-/// before.
+/// #112, #118). A signed-in request reads that; any other 503 is read by
+/// its body (ServiceUnavailableMessageTests).
 @MainActor
 final class AccountGuardMessageTests: XCTestCase {
     override func tearDown() {
@@ -72,13 +72,12 @@ final class AccountGuardMessageTests: XCTestCase {
                        "Mira has paused this for now. Try again later.")
     }
 
-    /// Any other 503 keeps the image provider's words, as before.
-    func testAnyOther503IsUnchanged() async {
-        let before = BackendError.server(status: 503, detail: nil).localizedDescription
-        for body in ["", #"{"detail": "quota"}"#, #"{"status": "error", "reason": "busy"}"#, "<html>503</html>"] {
-            let error = await failure(status: 503, body: body)
-            XCTAssertEqual(error?.localizedDescription, before, body)
+    /// Only the guard's two reasons are its words: any other 503 is left
+    /// to the status table, which reads the rest of the body.
+    func testAnyOther503IsNotTheGuards() {
+        for body in [nil, "", #"{"detail": "quota"}"#, #"{"status": "error", "reason": "busy"}"#, "<html>503</html>"] {
+            XCTAssertNil(BackendError.guardMessage(status: 503, detail: body), String(describing: body))
         }
-        XCTAssertTrue(before.hasPrefix("The image service has used up its quota"))
+        XCTAssertNil(BackendError.guardMessage(status: 502, detail: #"{"reason": "accounts_unavailable"}"#))
     }
 }

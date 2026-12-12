@@ -1967,6 +1967,18 @@
         }
       }
     },
+    "Couldn't find that in this picture. Try naming it differently." : {
+      "comment" : "Cutout of a named object: the server found nothing by that name (404).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这张图片里没找到你说的东西，换个说法试试。"
+          }
+        }
+      }
+    },
     "Couldn't lift these off their background -- they're here as they came." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4166,7 +4178,7 @@
       }
     },
     "Mira is busy right now. Wait a moment and try again." : {
-      "comment" : "Image edit (/stylize) failed: the server's reason, in the app's words.",
+      "comment" : "The image service is busy (its provider quota or its queue is full): a 503 that says so, or an image edit (/stylize) the server called busy.",
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
@@ -5067,6 +5079,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "没采用：%@"
+          }
+        }
+      }
+    },
+    "Nothing in this picture stands out to cut out. Name what to cut out, or try a different picture." : {
+      "comment" : "Cutout with no name given: nothing in the picture stands out (422).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这张图片里没有明显的主体可以抠出来。说出要抠的东西，或者换一张图片试试。"
           }
         }
       }
@@ -7712,6 +7736,18 @@
         }
       }
     },
+    "That picture couldn't be cut out. Try a different one." : {
+      "comment" : "Cutout: the server could not cut this picture out for a reason about the picture itself (422).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这张图片抠不出来，换一张试试。"
+          }
+        }
+      }
+    },
     "That picture couldn't be saved. Try again?" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7794,6 +7830,18 @@
         }
       }
     },
+    "The AI server could not do that right now. Try again; if it keeps happening, tell the team." : {
+      "comment" : "Server error 503 that names no cause the app knows: the Vision helper down, or a page from Cloudflare or the tunnel.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 服务器暂时无法完成这项操作，请再试一次；如果一直这样，请告诉团队。"
+          }
+        }
+      }
+    },
     "The App Store could not confirm this purchase." : {
       "comment" : "Paywall error: StoreKit could not verify the transaction.",
       "extractionState" : "manual",
@@ -7860,18 +7908,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "当前页面会一并带上，Mira 可以直接调整颜色、布局、文字、贴纸或图片效果，无需从头再来。"
-          }
-        }
-      }
-    },
-    "The image service has used up its quota with the provider. Nothing on your phone can fix this one; try again later." : {
-      "comment" : "Server error 503: image quota.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "图片服务在供应商那里的额度已用完。手机上无法解决，请稍后再试。"
           }
         }
       }

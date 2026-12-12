@@ -101,7 +101,10 @@ reading literally rather than reporting as "the app is broken".
 | "AI server is not running" | 502. Tunnel up, backends down | run `start_backends.sh` on the host Mac |
 | "link to MiraNote's AI server is down" | 530. The tunnel is down, or its Mac is asleep or offline | check the host Mac; the launchd job restarts the tunnel itself |
 | "sending requests faster than the beta allows" | 429. Our own per-token rate limit | wait about a minute |
-| "image service has used up its quota" | 503. The upstream image provider refused us | nothing on the phone; the backend team has to raise quota |
+| "Mira is busy right now" | 503 from the image service: its provider's quota or its queue is full | wait a moment and try again; if it lasts, the backend team checks the provider's quota |
+| "sign-in service isn't answering" | 503 from the AI gate: it cannot reach the accounts service | try again shortly; if it lasts, check the accounts service on the host Mac |
+| "Mira has paused this for now" | 503: the feature's daily cost budget is used up | wait until the time shown (00:00 UTC) |
+| "AI server could not do that right now" | Any other 503, such as the Vision helper down, or a page from Cloudflare or the tunnel | try again; report it if it keeps happening |
 | "picture took too long to make" | 504 from image generation. It ran past the server's own time budget (waiting for a slot, or a slow provider) | try again; report it if it keeps happening |
 | "server took too long to answer" | 504 from any other service | try again; report it if it keeps happening |
 | "took longer than the server allows" | Client timeout | try once more, then report it |

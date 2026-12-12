@@ -55,11 +55,16 @@ final class BackendErrorTests: XCTestCase {
         XCTAssertTrue(text.contains("418"), "an unmapped status should still say what it was")
     }
 
-    /// 429 is our own per-token rate limit; 503 is the upstream image provider
-    /// refusing us. They look alike and have nothing to do with each other, so
-    /// the messages must not suggest the same cause.
-    func testRateLimitAndProviderQuotaAreNotConfused() {
+    /// 429 is our own per-token rate limit; a 503 is the server's side: the
+    /// image service busy (its provider's quota or queue), or something
+    /// else. They look alike and have nothing to do with each other, so the
+    /// messages must not suggest the same cause.
+    func testRateLimitAndAnUnavailableServerAreNotConfused() {
+        let busy = message(.server(status: 503, detail: #"{"detail": "image generation is busy right now; "#
+                                       + #"wait a moment and try again"}"#))
         XCTAssertNotEqual(mapped[429], mapped[503])
+        XCTAssertNotEqual(mapped[429], busy)
+        XCTAssertNotEqual(mapped[503], busy)
     }
 
     /// A service answers 504 when a request runs out of its own time budget.

@@ -64,7 +64,7 @@ extension BackendError: LocalizedError {
                 if it fails a second time, tell the team rather than retrying.
                 """)
         case .server(let status, let detail):
-            return Self.guardMessage(status: status, detail: detail) ?? Self.message(for: status)
+            return Self.guardMessage(status: status, detail: detail) ?? Self.message(for: status, detail: detail)
         case .decoding:
             return String(appCopy: "The server sent an unexpected response.")
         case .limitReached(let limit):
@@ -77,8 +77,8 @@ extension BackendError: LocalizedError {
     /// A 503 from the AI services' account guard says why in its `reason`
     /// (miranote-api #112, #118): the accounts service did not answer, or
     /// the feature's daily cost budget is used up until `resets_at`, shown
-    /// in the phone's time. nil for any other answer: a 503 without one is
-    /// the image provider's, as before.
+    /// in the phone's time. nil for any other answer, which the status
+    /// table words (a 503 by the rest of its body).
     static func guardMessage(status: Int, detail: String?, timeZone: TimeZone = .current) -> String? {
         guard status == 503, let data = detail?.data(using: .utf8),
               let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
@@ -97,6 +97,31 @@ extension BackendError: LocalizedError {
         }
     }
 
+    /// The `detail` of the image service's 503 when its provider's quota or
+    /// its queue is full: `QUOTA_DETAIL` in miranote-api
+    /// `poc/image-generation/main.py`. /stylize says `"reason": "busy"`.
+    private static let busyDetail = "image generation is busy right now; wait a moment and try again"
+
+    /// A 503 is not one thing (#312): the image service busy, the account
+    /// guard's reasons (`guardMessage`), the Vision helper down, or a page
+    /// from Cloudflare or the tunnel. A `reason` decides when the body has
+    /// one, else a `detail` this build knows; anything else is said
+    /// without a guess at the cause.
+    private static func unavailableMessage(detail: String?) -> String {
+        let body = detail?.data(using: .utf8)
+            .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+        let reason = body?["reason"] as? String
+        if reason == "busy" || (reason == nil && body?["detail"] as? String == busyDetail) {
+            // The image service's own words, as /stylize's busy reads
+            // (ImageEditError): a moment's wait is the fix, not the phone.
+            return String(appCopy: "Mira is busy right now. Wait a moment and try again.")
+        }
+        return String(appCopy: """
+            The AI server could not do that right now. Try again; \
+            if it keeps happening, tell the team.
+            """)
+    }
+
     /// A time as Python's `isoformat()` writes it, with or without
     /// fractional seconds.
     private static func isoDate(_ text: String) -> Date? {
@@ -113,8 +138,8 @@ extension BackendError: LocalizedError {
     /// "status 429" reports "the app is broken", which is the triage problem
     /// this mapping exists to remove. Anything unmapped still shows its code,
     /// because an unexpected status is a developer's problem and the number is
-    /// the useful part.
-    private static func message(for status: Int) -> String {
+    /// the useful part. A 503 is read by its `detail` as well.
+    private static func message(for status: Int, detail: String?) -> String {
         switch status {
         case 401:
             // Covers both cases, because the first one to actually happen was
@@ -136,10 +161,7 @@ extension BackendError: LocalizedError {
                 has to start -- let the team know.
                 """)
         case 503:
-            return String(appCopy: """
-                The image service has used up its quota with the provider. \
-                Nothing on your phone can fix this one; try again later.
-                """)
+            return unavailableMessage(detail: detail)
         case 504:
             // A service gave up on a request that ran past its own time
             // budget. Unlike .timedOut nothing is wrong with the connection,
