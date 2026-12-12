@@ -6,6 +6,7 @@ import UIKit
 @MainActor
 enum ChatVisitHooks {
     private static var openedCoverInTheGap = false
+    private static var openedCoverInTheSwapGap = false
 
     /// `-COVER_IN_CHAT_GAP`: the first time an editor the chat opened goes,
     /// another cover opens before the chat is back, as a push story or a
@@ -15,6 +16,19 @@ enum ChatVisitHooks {
               !openedCoverInTheGap, homeIsBare else { return }
         openedCoverInTheGap = true
         open()
+    }
+
+    /// `-COVER_IN_CHAT_SWAP_GAP`: the same race as `coverInTheGap`, for
+    /// one of the chat's own "open X" actions (Canvas, a found page, a
+    /// drafted page) instead of the chat coming back (#299). Its own
+    /// flag: driving one of these swaps must not also fire the other
+    /// hook off its own chat-opened draft card. `-COVER_IN_CHAT_SWAP_GAP
+    /// page` pushes a page on Home instead, as a kept push's page could.
+    static func coverInTheSwapGap(homeIsBare: Bool, openCover: () -> Void, pushPage: () -> Void) {
+        guard ProcessInfo.processInfo.arguments.contains("-COVER_IN_CHAT_SWAP_GAP"),
+              !openedCoverInTheSwapGap, homeIsBare else { return }
+        openedCoverInTheSwapGap = true
+        if UserDefaults.standard.string(forKey: "COVER_IN_CHAT_SWAP_GAP") == "page" { pushPage() } else { openCover() }
     }
 
     /// At launch: `-STRAY_CHAT cover` raises the chat's cover with no chat;
