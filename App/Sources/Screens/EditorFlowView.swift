@@ -846,7 +846,8 @@ extension HomeFlow {
 
     /// A cover is gone. After an editor the chat opened, the chat comes
     /// back, its toast held for it -- only onto Home with nothing opened
-    /// over it meanwhile: a cover or a page opened then stays (#293, #299).
+    /// over it meanwhile: a cover or a page opened then stays (#293). The
+    /// chat's own swaps likewise; one that gives way ends the chat (#299).
     /// Else a toast due shows now.
     private func coverGone() {
         if chatReturns {
@@ -870,6 +871,9 @@ extension HomeFlow {
                 }
                 return
             }
+            // Left for what took the screen: no way back to it remains, and
+            // a live visit would bring it back on Home's next pop or editor.
+            endChatVisit()
         }
         showPendingToast()
     }

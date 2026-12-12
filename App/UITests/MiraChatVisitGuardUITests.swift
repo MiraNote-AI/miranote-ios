@@ -116,6 +116,26 @@ final class MiraChatVisitGuardUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Warm dumplings"].exists, "the other cover is still up")
     }
 
+    // The chat's Canvas gave way to a cover opened in the gap: the chat is
+    // over. Neither leaving that cover nor a page pushed and popped on Home
+    // brings the old chat back (#299; #307 for the chat's return).
+    func testAChatWhoseCanvasGaveWayToAnotherCoverDoesNotComeBack() {
+        launch("-COVER_IN_CHAT_SWAP_GAP")
+        app.homeAsk.tap()
+        XCTAssertTrue(app.chatField.waitForExistence(timeout: 5))
+        app.buttons["chat.canvas"].tap()
+        XCTAssertTrue(app.staticTexts["Warm dumplings"].waitForExistence(timeout: 5), "the other cover opens")
+
+        app.buttons["nav.leading"].tap()
+        XCTAssertFalse(app.buttons["chat.home"].waitForExistence(timeout: 3), "leaving it goes to Home, not the chat")
+        assertHomeUsable("Home is up once the other cover is left")
+        app.buttons["collection.Daily Log"].tap()
+        XCTAssertTrue(app.buttons["Home"].waitForExistence(timeout: 5))
+        app.buttons["Home"].tap()
+        XCTAssertFalse(app.buttons["chat.home"].waitForExistence(timeout: 3), "nor does a page popped on Home")
+        assertHomeUsable("Home is up after the pop")
+    }
+
     // The chat's cover with no chat to show (no tap reaches it) closes
     // itself: Home is not left under an empty cover.
     func testAChatCoverWithNoChatClosesItself() {
