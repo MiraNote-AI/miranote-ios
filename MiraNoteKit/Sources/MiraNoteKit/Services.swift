@@ -94,6 +94,9 @@ extension String {
 /// Backend mapping: voice-to-text POC (:8005).
 public protocol VoiceTranscriptionService: Sendable {
     func transcribe(audio: Data, filename: String) async throws -> String
+    /// The same, with `history` -- the page's text just before where the
+    /// words will land -- sent along as recognition context.
+    func transcribe(audio: Data, filename: String, history: String?) async throws -> String
     /// Asks the writer's OK to send content before the work starts (#151),
     /// then for sign-in (#95): the consent wrapper (`ServiceContainer.asking`)
     /// shows the sheets when needed and throws `AIConsentError` for a Not
@@ -104,6 +107,11 @@ public protocol VoiceTranscriptionService: Sendable {
 
 public extension VoiceTranscriptionService {
     func askToSend() async throws {}
+
+    /// Services that take no context just transcribe.
+    func transcribe(audio: Data, filename: String, history: String?) async throws -> String {
+        try await transcribe(audio: audio, filename: filename)
+    }
 }
 
 /// AI sticker generation (sketch 2.2, D2 entry one).

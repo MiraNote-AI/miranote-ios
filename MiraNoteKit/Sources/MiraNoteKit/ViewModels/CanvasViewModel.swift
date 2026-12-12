@@ -20,6 +20,7 @@ public final class CanvasViewModel {
         didSet {
             if let ended = oldValue, ended != editingTextItemID {
                 endedSession = (ended, Self.paragraphCount(of: sessionOrigin))
+                captureDictationCorrectionIfNeeded(for: ended)
             }
             if editingTextItemID == nil {
                 sessionSteps = nil

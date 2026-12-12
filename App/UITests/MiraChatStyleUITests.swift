@@ -69,6 +69,21 @@ final class MiraChatStyleUITests: XCTestCase {
         XCTAssertFalse((field.value as? String ?? "").contains("Transcribed"), "nothing of the take is kept")
     }
 
+    /// A call or Siri interrupts the audio while the Home chat's take
+    /// listens (#218): the take stops with nothing kept, as leaving the app
+    /// does, and the mic does not come back on.
+    func testAnAudioInterruptionStopsTheTakeWithNothingKept() {
+        app.terminate()
+        app.launchArguments = ["-UITEST", "-AUDIO_INTERRUPT_AFTER", "1500"]
+        app.launch()
+        openChat()
+        app.buttons["chat.mic"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["chat.voice.recording"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["chat.mic"].waitForExistence(timeout: 8), "the mic stayed on")
+        XCTAssertFalse(app.descendants(matching: .any)["chat.voice.recording"].exists)
+        XCTAssertFalse((field.value as? String ?? "").contains("Transcribed"), "nothing of the take is kept")
+    }
+
     // Voice-to-text (Q1A): tap the mic, then the check. "Writing it down..."
     // holds Send and the mic; the words land after the typed ones for
     // editing; nothing is sent. The mic stays beside Send (Q2A), so a
@@ -130,6 +145,25 @@ final class MiraChatStyleUITests: XCTestCase {
             if now == last { return }
             last = now
         }
+    }
+
+    /// The transcriber unreachable (offline, or a 503): the hint shows over
+    /// the composer, nothing lands, and VoiceOver hears the hint on the mic
+    /// (#292).
+    func testAnUnreachableTranscriberSaysSoOnTheMic() {
+        app.terminate()
+        app.launchArguments = ["-UITEST", "-FAIL_FIRST_TAKE"]
+        app.launch()
+        openChat()
+        app.buttons["chat.mic"].tap()
+        XCTAssertTrue(app.buttons["chat.voice.finish"].waitForExistence(timeout: 5))
+        sleep(1)
+        app.buttons["chat.voice.finish"].tap()
+        let hint = "Couldn't reach the transcriber -- try again?"
+        XCTAssertTrue(app.staticTexts[hint].waitForExistence(timeout: 8), "the hint shows")
+        XCTAssertTrue(app.descendants(matching: .any)["chat.hint"].exists, "over the composer")
+        XCTAssertEqual(app.buttons["chat.mic"].value as? String, hint, "VoiceOver hears it on the mic")
+        XCTAssertFalse((field.value as? String ?? "").contains("Transcribed"), "nothing landed")
     }
 
     func testCancelKeepsNothing() {

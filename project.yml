@@ -91,6 +91,9 @@ targets:
         # The accounts service (Sign in with Apple, api #95). Defaults in
         # Config/App.xcconfig; Secrets.xcconfig can point a build elsewhere.
         AccountsBaseURL: $(ACCOUNTS_BASE_URL)
+        # Dictation's context upload (ios #309): YES or NO, NO in
+        # Config/App.xcconfig; read by MiraNoteConfig.Dictation.
+        DictationContextUpload: $(MIRANOTE_DICTATION_CONTEXT_UPLOAD)
         # NSAllowsLocalNetworking and NSLocalNetworkUsageDescription are gone
         # on purpose: devices reach the backends over HTTPS through the
         # Cloudflare tunnel now, not over mDNS, so the app no longer needs the

@@ -15,18 +15,19 @@ final class BlockMicUITests: TextToolUITestCase {
         field.typeText(words)
     }
 
-    /// The mock transcriber takes 8 s: a take's words stay on their way.
-    private func relaunchWithASlowTranscriber() {
+    /// The mock transcriber takes `milliseconds` (8 s by default): a take's
+    /// words stay on their way.
+    private func relaunchWithASlowTranscriber(_ milliseconds: Int = 8000) {
         app.terminate()
-        app.launchArguments += ["-TRANSCRIBE_DELAY", "8000"]
+        app.launchArguments += ["-TRANSCRIBE_DELAY", "\(milliseconds)"]
         app.launch()
         XCTAssertTrue(app.buttons["Start a memory"].waitForExistence(timeout: 8))
         app.buttons["Start a memory"].tap()
     }
 
-    private func waitForAsk(_ words: String) -> Bool {
+    private func waitForAsk(_ words: String, timeout: TimeInterval = 5) -> Bool {
         let reads = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", words), object: ask)
-        return XCTWaiter().wait(for: [reads], timeout: 5) == .completed
+        return XCTWaiter().wait(for: [reads], timeout: timeout) == .completed
     }
 
     private func waitForEnabled(_ element: XCUIElement) -> Bool {
@@ -73,6 +74,39 @@ final class BlockMicUITests: TextToolUITestCase {
 
         send.tap()
         XCTAssertTrue(waitForField("==", "(rewritten -- mock) we walked"), "Send rewrites: \(fieldValue())")
+    }
+
+    /// #292: the box's words, landing, leave the caret with a writer who
+    /// has gone back to the block since letting go of the take: the next
+    /// key goes on in the block, and the words wait in the box.
+    func testTheBoxsWordsLeaveTheCaretWithAWriterBackInTheBlock() {
+        relaunchWithASlowTranscriber(6000)
+        startWriting("we walked")
+        ask.tap()
+        app.take("style.mic")
+        XCTAssertTrue(app.micWritingDown("style.mic").waitForExistence(timeout: 3))
+        field.tap()
+        XCTAssertTrue(waitForCaret(in: field), "the writer is back in the block")
+        app.typeText(" x")
+        XCTAssertTrue(app.micWritingDown("style.mic").exists, "typed while the box's words were on their way")
+        XCTAssertTrue(waitForAsk("Transcribed voice note (mock)", timeout: 10), "into the box: \(askValue)")
+        app.typeText("y")
+        XCTAssertTrue(waitForField("==", "we walked xy"),
+                      "the next key goes on in the block: block '\(fieldValue())', box '\(askValue)'")
+        XCTAssertEqual(askValue, "Transcribed voice note (mock)", "the words wait in the box")
+    }
+
+    /// #292: a writer who did nothing since letting go of the box's take
+    /// gets the caret in the box with its words, to edit them before Send.
+    func testTheBoxsWordsTakeTheCaretWhenTheWriterStayedPut() {
+        startWriting("we walked")
+        ask.tap()
+        app.take("style.mic")
+        XCTAssertTrue(waitForAsk("Transcribed voice note (mock)"), "into the box: \(askValue)")
+        XCTAssertTrue(waitForCaret(in: ask), "the caret is in the box with the words")
+        app.typeText(" please")
+        XCTAssertTrue(waitForAsk("Transcribed voice note (mock) please"), "the next key edits them: \(askValue)")
+        XCTAssertEqual(fieldValue(), "we walked", "the block keeps its words")
     }
 
     /// #283: the block's take still being written down holds the box's

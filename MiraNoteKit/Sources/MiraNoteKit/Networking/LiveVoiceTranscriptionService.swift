@@ -10,18 +10,43 @@ public struct LiveVoiceTranscriptionService: VoiceTranscriptionService {
     private let baseURL: URL
     private let client: HTTPClient
     private let language: String
+    /// Whether the per-user context goes with each request:
+    /// `MiraNoteConfig.Dictation.uploadsContext`, off unless the build turns
+    /// it on. Off, the request is the audio alone, as before the context
+    /// existed: the stores are not read for it and `history` is dropped.
+    private let uploadsContext: Bool
+    /// A cached read of the on-device lexicon and corrections (the
+    /// per-user context); defaults to the real on-device store.
+    private let contextProvider: @Sendable () async -> TranscriptionContext?
+    /// Picks the text to insert from the raw and clean transcripts (the
+    /// learned style preference); defaults to the real on-device store.
+    private let textChooser: @Sendable (_ raw: String, _ clean: String?) async -> String
 
     public init(
         baseURL: URL = MiraNoteConfig.Backend.voiceBaseURL,
         client: HTTPClient = HTTPClient(),
-        language: String = "auto"
+        language: String = "auto",
+        uploadsContext: Bool = MiraNoteConfig.Dictation.uploadsContext,
+        contextProvider: @escaping @Sendable () async -> TranscriptionContext? = {
+            await DictationContextStore.shared.currentContext()
+        },
+        textChooser: @escaping @Sendable (_ raw: String, _ clean: String?) async -> String = {
+            await DictationContextStore.shared.chooseText(raw: $0, clean: $1)
+        }
     ) {
         self.baseURL = baseURL
         self.client = client
         self.language = language
+        self.uploadsContext = uploadsContext
+        self.contextProvider = contextProvider
+        self.textChooser = textChooser
     }
 
     public func transcribe(audio: Data, filename: String) async throws -> String {
+        try await transcribe(audio: audio, filename: filename, history: nil)
+    }
+
+    public func transcribe(audio: Data, filename: String, history: String?) async throws -> String {
         var components = URLComponents(
             url: baseURL.appendingPathComponent("transcribe"),
             resolvingAgainstBaseURL: false
@@ -46,28 +71,40 @@ public struct LiveVoiceTranscriptionService: VoiceTranscriptionService {
             fieldName: "file",
             filename: filename,
             mimeType: "audio/m4a",
-            fileData: audio
+            fileData: audio,
+            context: uploadsContext ? TranscriptionContext.adding(history: history, to: await contextProvider()) : nil
         )
 
         let data = try await client.send(request)
+        let response: Response
         do {
-            let response = try JSONDecoder().decode(Response.self, from: data)
-            return response.correctedText ?? response.rawText
+            response = try JSONDecoder().decode(Response.self, from: data)
         } catch {
             throw BackendError.decoding
         }
+        return await textChooser(response.correctedText ?? response.rawText, response.cleanText)
     }
 
-    /// Build a single-file `multipart/form-data` body.
+    /// A `multipart/form-data` body with the audio file, plus an optional
+    /// `context` text field carrying the per-user lexicon, corrections and
+    /// history as JSON (miranote-api `poc/voice-to-text/README.md`, "Per-user
+    /// context"); omitted entirely when there is nothing to send.
     static func multipartBody(
         boundary: String,
         fieldName: String,
         filename: String,
         mimeType: String,
-        fileData: Data
+        fileData: Data,
+        context: TranscriptionContext? = nil
     ) -> Data {
         var body = Data()
         func append(_ string: String) { body.append(Data(string.utf8)) }
+        if let contextJSON = context?.multipartFieldValue() {
+            append("--\(boundary)\r\n")
+            append("Content-Disposition: form-data; name=\"context\"\r\n\r\n")
+            append(contextJSON)
+            append("\r\n")
+        }
         append("--\(boundary)\r\n")
         append("Content-Disposition: form-data; name=\"\(fieldName)\"; filename=\"\(filename)\"\r\n")
         append("Content-Type: \(mimeType)\r\n\r\n")
@@ -77,14 +114,17 @@ public struct LiveVoiceTranscriptionService: VoiceTranscriptionService {
     }
 
     /// The POC returns several fields; v1 only needs the text (spec D8 skips
-    /// emotion and per-segment data).
+    /// emotion and per-segment data). `clean_text` is the self-hosted
+    /// engine's filler-free version, absent on every other engine.
     private struct Response: Decodable {
         let rawText: String
         let correctedText: String?
+        let cleanText: String?
 
         enum CodingKeys: String, CodingKey {
             case rawText = "raw_text"
             case correctedText = "corrected_text"
+            case cleanText = "clean_text"
         }
     }
 }

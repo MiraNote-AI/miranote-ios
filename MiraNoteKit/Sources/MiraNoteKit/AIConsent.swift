@@ -235,6 +235,11 @@ struct AskingTranscription: VoiceTranscriptionService {
         return try await base.transcribe(audio: audio, filename: filename)
     }
 
+    func transcribe(audio: Data, filename: String, history: String?) async throws -> String {
+        try await consent.clearToSend()
+        return try await base.transcribe(audio: audio, filename: filename, history: history)
+    }
+
     func askToSend() async throws { try await consent.askToSend() }
 }
 
