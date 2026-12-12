@@ -252,7 +252,8 @@ public final class HomeViewModel {
     }
 }
 
-private extension Memory {
+// Internal: the shared store names a shared page's files the same way.
+extension Memory {
     /// The page's files in the ImageFileStore: photos, stickers, backdrop.
     var imageFileNames: [String] {
         let placed = items.compactMap { item -> String? in
@@ -272,7 +273,9 @@ private extension Memory {
             return clip.fileName
         }
     }
+}
 
+private extension Memory {
     /// Everything worth scanning for the dictation lexicon: title, body,
     /// and every text block's words.
     var lexiconText: String {
