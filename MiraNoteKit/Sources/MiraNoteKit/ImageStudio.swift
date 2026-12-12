@@ -307,7 +307,11 @@ public struct LiveImageStudioService: ImageStudioService {
         } else if let matte {
             return try await Self.lift(image, with: matte)
         }
-        return try await uploadForImage(path: "cutout", image: image, query: query)
+        do {
+            return try await uploadForImage(path: "cutout", image: image, query: query)
+        } catch BackendError.server(let status, let detail) {
+            throw CutoutError.from(status: status, detail: detail, named: !query.isEmpty)
+        }
     }
 
     /// Vision off the calling executor: `perform` is synchronous and takes

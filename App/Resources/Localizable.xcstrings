@@ -1967,6 +1967,18 @@
         }
       }
     },
+    "Couldn't find that in this picture. Try naming it differently." : {
+      "comment" : "Cutout of a named object: the server found nothing by that name (404).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这张图片里没找到你说的东西，换个说法试试。"
+          }
+        }
+      }
+    },
     "Couldn't lift these off their background -- they're here as they came." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5071,6 +5083,18 @@
         }
       }
     },
+    "Nothing in this picture stands out to cut out. Name what to cut out, or try a different picture." : {
+      "comment" : "Cutout with no name given: nothing in the picture stands out (422).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这张图片里没有明显的主体可以抠出来。说出要抠的东西，或者换一张图片试试。"
+          }
+        }
+      }
+    },
     "Nothing is blocked" : {
       "comment" : "Photo trigger debug screen (testers only).",
       "extractionState" : "manual",
@@ -7708,6 +7732,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这张照片没能保存，再试一次？"
+          }
+        }
+      }
+    },
+    "That picture couldn't be cut out. Try a different one." : {
+      "comment" : "Cutout: the server could not cut this picture out for a reason about the picture itself (422).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这张图片抠不出来，换一张试试。"
           }
         }
       }
