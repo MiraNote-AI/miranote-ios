@@ -847,8 +847,8 @@ extension HomeFlow {
     /// A cover is gone. After an editor the chat opened, the chat comes
     /// back, its toast held for it -- only onto Home with nothing opened
     /// over it meanwhile: a cover or a page opened then stays (#293). The
-    /// chat's own swaps likewise; one that gives way ends the chat (#299).
-    /// Else a toast due shows now.
+    /// chat's own swaps likewise, and one that gives way ends the chat
+    /// (#299). Else a toast due shows now.
     private func coverGone() {
         if chatReturns {
             chatReturns = false
@@ -862,9 +862,9 @@ extension HomeFlow {
         } else if let chatSwap {
             self.chatSwap = nil
             #if DEBUG
-            ChatVisitHooks.coverInTheSwapGap(homeIsBare: route == nil) { if let gap = gapCover() { route = gap } }
+            openInTheSwapGap()
             #endif
-            if route == nil {
+            if route == nil, path.isEmpty {
                 switch chatSwap {
                 case .route(let next): route = next
                 case .page(let ref): path.append(ref)
@@ -910,9 +910,12 @@ extension HomeFlow {
         })
     }
 
-    /// `coverInTheSwapGap`'s stand-in cover (#299).
-    private func gapCover() -> Route? {
-        viewModel.collections.first { $0.title == "Food Diary" }?.memories.first.map { .editMemory($0) }
+    /// `coverInTheSwapGap`'s stand-in, a shelf page: as a cover, or pushed (#299).
+    private func openInTheSwapGap() {
+        guard let shelf = viewModel.collections.first(where: { $0.title == "Food Diary" }),
+              let page = shelf.memories.first else { return }
+        ChatVisitHooks.coverInTheSwapGap(homeIsBare: route == nil, openCover: { route = .editMemory(page) },
+                                         pushPage: { path.append(NoteRef(collectionID: shelf.id, noteID: page.id)) })
     }
     #endif
 }

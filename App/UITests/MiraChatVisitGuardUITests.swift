@@ -116,6 +116,25 @@ final class MiraChatVisitGuardUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Warm dumplings"].exists, "the other cover is still up")
     }
 
+    // The chat's Canvas pill is tapped, and before the chat's cover is gone
+    // a page is pushed on Home (a kept push's page): it stays, no blank
+    // canvas over it, and its Back goes to Home, not the old chat (#299).
+    func testAPagePushedAsTheChatOpensCanvasIsNotCoveredByCanvas() {
+        launch("-COVER_IN_CHAT_SWAP_GAP", "page")
+        app.homeAsk.tap()
+        XCTAssertTrue(app.chatField.waitForExistence(timeout: 5))
+        app.buttons["chat.canvas"].tap()
+
+        XCTAssertFalse(app.buttons["mode.text"].waitForExistence(timeout: 3), "no blank canvas over the page")
+        let back = app.buttons["reading.back"]
+        XCTAssertTrue(back.waitForExistence(timeout: 5), "the page pushed in the gap is up")
+        XCTAssertTrue(back.isHittable, "and usable")
+        XCTAssertTrue(app.staticTexts["Warm dumplings"].exists, "the shelf page, not one the chat found")
+        back.tap()
+        assertHomeUsable("its Back goes to Home")
+        XCTAssertFalse(app.buttons["chat.home"].waitForExistence(timeout: 2), "not to the old chat")
+    }
+
     // The chat's Canvas gave way to a cover opened in the gap: the chat is
     // over. Neither leaving that cover nor a page pushed and popped on Home
     // brings the old chat back (#299; #307 for the chat's return).
