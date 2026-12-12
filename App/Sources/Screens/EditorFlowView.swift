@@ -375,17 +375,6 @@ struct HomeFlow: View {
         }
     }
 
-    /// Navigation token for the recently-deleted bin.
-    struct TrashRoute: Hashable {}
-
-    /// Navigation tokens for the Settings and Profile screens.
-    enum AccountRoute: Hashable {
-        case settings, appearance, language, profile
-    }
-
-    /// Navigation token for the star jar.
-    struct StarJarRoute: Hashable {}
-
     /// A Save: the page's star is baked from the page as it is now
     /// (#206). The first Save that makes a page a star -- a new page, or a
     /// draft never saved -- folds it into the jar, when Home shows the jar
