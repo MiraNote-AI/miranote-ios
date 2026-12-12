@@ -814,11 +814,13 @@ extension HomeFlow {
         route = .chat
     }
 
-    /// The chat is left for Home: its transcript goes, and its photos.
+    /// The chat is left for Home: its transcript goes, its photos, and a
+    /// swap it asked for.
     private func endChatVisit() {
         chatVisit?.viewModel.discardSentPhotos()
         chatVisit = nil
         chatReturns = false
+        chatSwap = nil
         // A toast over the chat goes with it, not into the next chat.
         if toastOverChat { toast = nil }
     }
