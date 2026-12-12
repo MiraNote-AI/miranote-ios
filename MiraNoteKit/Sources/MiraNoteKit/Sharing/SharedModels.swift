@@ -27,6 +27,8 @@ public struct SharedMember: Codable, Equatable, Sendable, Identifiable {
 
     public var id: String { userID }
 
+    enum CodingKeys: String, CodingKey { case userID = "user_id", displayName = "display_name", role }
+
     public init(userID: String, displayName: String? = nil, role: SharedRole) {
         self.userID = userID
         self.displayName = displayName
