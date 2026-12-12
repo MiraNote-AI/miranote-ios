@@ -4166,7 +4166,7 @@
       }
     },
     "Mira is busy right now. Wait a moment and try again." : {
-      "comment" : "Image edit (/stylize) failed: the server's reason, in the app's words.",
+      "comment" : "The image service is busy (its provider quota or its queue is full): a 503 that says so, or an image edit (/stylize) the server called busy.",
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
@@ -7794,6 +7794,18 @@
         }
       }
     },
+    "The AI server could not do that right now. Try again; if it keeps happening, tell the team." : {
+      "comment" : "Server error 503 that names no cause the app knows: the Vision helper down, or a page from Cloudflare or the tunnel.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 服务器暂时无法完成这项操作，请再试一次；如果一直这样，请告诉团队。"
+          }
+        }
+      }
+    },
     "The App Store could not confirm this purchase." : {
       "comment" : "Paywall error: StoreKit could not verify the transaction.",
       "extractionState" : "manual",
@@ -7860,18 +7872,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "当前页面会一并带上，Mira 可以直接调整颜色、布局、文字、贴纸或图片效果，无需从头再来。"
-          }
-        }
-      }
-    },
-    "The image service has used up its quota with the provider. Nothing on your phone can fix this one; try again later." : {
-      "comment" : "Server error 503: image quota.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "图片服务在供应商那里的额度已用完。手机上无法解决，请稍后再试。"
           }
         }
       }
