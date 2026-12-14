@@ -62,7 +62,8 @@ public final class SharingEngine {
     /// anything belongs to the account signed in when it first did.
     func update(_ change: (inout SharedLibrary) -> Void) {
         change(&library)
-        if library.accountID == nil, !library.collections.isEmpty || !library.outbox.isEmpty {
+        if library.accountID == nil,
+           !library.collections.isEmpty || !library.outbox.isEmpty || library.displayName != nil {
             library.accountID = accountID()
         }
         store.save(library)

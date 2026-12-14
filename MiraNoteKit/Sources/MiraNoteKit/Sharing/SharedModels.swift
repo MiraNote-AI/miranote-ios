@@ -182,14 +182,18 @@ public struct SharedLibrary: Codable, Equatable, Sendable {
     public var origins: [String: [SharedOrigin]]
     /// Removals not yet shown.
     public var removals: [SharedRemoval]
+    /// The name others see (design.md 1.1), once given on this phone:
+    /// the first share asks for it until then (ios #317).
+    public var displayName: String?
 
     public init(accountID: String? = nil, collections: [SharedCollection] = [], outbox: [OutboxOperation] = [],
-                origins: [String: [SharedOrigin]] = [:], removals: [SharedRemoval] = []) {
+                origins: [String: [SharedOrigin]] = [:], removals: [SharedRemoval] = [], displayName: String? = nil) {
         self.accountID = accountID
         self.collections = collections
         self.outbox = outbox
         self.origins = origins
         self.removals = removals
+        self.displayName = displayName
     }
 
     public func collection(_ id: UUID) -> SharedCollection? {

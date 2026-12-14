@@ -37,6 +37,12 @@ public final class LocalProfile {
         return ImageFileStore(directory: documents.appendingPathComponent("MiraNoteProfile", isDirectory: true))
     }
 
+    /// The name saved in `defaults`, read without making a profile: the
+    /// first share's "How should others see you?" starts from it (ios #317).
+    public static func savedName(in defaults: UserDefaults) -> String {
+        defaults.string(forKey: Key.displayName) ?? ""
+    }
+
     /// The name as it would be saved -- trimmed, 1 to `nameLimit`
     /// characters -- or nil when it cannot be.
     public static func validName(_ raw: String) -> String? {
