@@ -13,6 +13,8 @@ public final class FakeSharingAPI: SharingAPI {
         var coverPageID: UUID?
         var seq = 0
         var members: [String: SharedRole]
+        /// When a member joined, if the test said (route 6's `joined_at`).
+        var joined: [String: Date] = [:]
         var pages: [UUID: SharedPageChange] = [:]
         /// (seq, page id or nil for a collection or member change)
         var feed: [(seq: Int, page: UUID?)] = []
@@ -133,7 +135,8 @@ public final class FakeSharingAPI: SharingAPI {
             let sent = Array(pages.prefix(pageLimit))
             let hasMore = pages.count > pageLimit
             let members = collection.members
-                .map { SharedMember(userID: $0.key, displayName: names[$0.key], role: $0.value) }
+                .map { SharedMember(userID: $0.key, displayName: names[$0.key], role: $0.value,
+                                    joinedAt: collection.joined[$0.key]) }
                 .sorted { $0.userID < $1.userID }
             answer.collections.append(SyncCollection(
                 id: id, title: collection.title, ownerID: collection.ownerID, coverPageID: collection.coverPageID,
@@ -307,9 +310,15 @@ extension FakeSharingAPI {
     }
 
     /// Someone else made a collection and the caller is in it.
-    public func serverCreate(_ id: UUID, title: String, owner: String, members: [String: SharedRole]) {
-        collections[id] = Collection(title: title, ownerID: owner, members: members)
+    public func serverCreate(_ id: UUID, title: String, owner: String, members: [String: SharedRole],
+                             joined: [String: Date] = [:]) {
+        collections[id] = Collection(title: title, ownerID: owner, members: members, joined: joined)
         _ = bump(id, page: nil)
+    }
+
+    /// A member's display name (their profile, route 2).
+    public func serverSetName(_ name: String?, for userID: String) {
+        names[userID] = name
     }
 
     /// The caller leaves the collection by someone else's hand.

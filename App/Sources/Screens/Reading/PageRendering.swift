@@ -12,6 +12,9 @@ struct StaticPageView: View {
     var showsSound = true
     var soundStore = SoundFileStore()
     var player: SoundPlayer?
+    /// A shared page's "Who added what" (ios #319): element id to the
+    /// name tagged at its top left; nil draws no tags.
+    var authorTags: [CanvasItem.ID: String]?
 
     /// The page's drawn height: its lowest element plus a margin, at least
     /// one screenful.
@@ -44,6 +47,11 @@ struct StaticPageView: View {
             ForEach(Self.laidOut(memory).sorted { $0.zIndex < $1.zIndex }) { item in
                 element(item)
             }
+            if let authorTags {
+                ForEach(Self.laidOut(memory)) { item in
+                    if let name = authorTags[item.id] { authorTag(name, on: item) }
+                }
+            }
         }
         .frame(width: designWidth, height: Self.contentHeight(of: memory))
     }
@@ -74,6 +82,21 @@ struct StaticPageView: View {
                 .rotationEffect(.degrees(item.rotation))
                 .position(item.position)
         }
+    }
+
+    /// A small ink tag at the element's top left, over everything.
+    private func authorTag(_ name: String, on item: CanvasItem) -> some View {
+        Text(verbatim: name)
+            .font(Sans.font(size: 11, weight: 700, scaled: false))
+            .foregroundStyle(Palette.onInk)
+            .lineLimit(1)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 3)
+            .background(Capsule().fill(Palette.ink.opacity(0.82)))
+            .fixedSize()
+            .frame(width: item.size.width, height: item.size.height, alignment: .topLeading)
+            .position(item.position)
+            .accessibilityIdentifier("reading.authorTag")
     }
 
     private func isSound(_ item: CanvasItem) -> Bool {

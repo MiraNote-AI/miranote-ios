@@ -2,11 +2,11 @@ import MiraNoteKit
 import Network
 import SwiftUI
 
-/// Shared collections (ios #316): the app's one `SharingEngine`, made only
-/// in a build that offers sign-in (`Account.isOffered`). Nothing is on
-/// screen yet (IOS-2 and IOS-4). While the account is in no shared
-/// collection the engine makes no call at all; sign-out and Delete
-/// account wipe it (`Account.onAccountChange`).
+/// Shared collections (ios #316, #319): the app's one `SharingEngine`,
+/// made only in a build that offers sign-in (`Account.isOffered`).
+/// Without it, Home and every screen are as before. While the account is
+/// in no shared collection the engine makes no call at all; sign-out and
+/// Delete account wipe it (`Account.onAccountChange`).
 @MainActor
 enum SharedCollections {
     static let engine: SharingEngine? = make()
@@ -23,7 +23,26 @@ enum SharedCollections {
         Task { await engine.pull(reason) }
     }
 
-    private static let network = UnmeteredNetwork()
+    /// The signed-in writer, whose pages read "Added by you".
+    static var me: String? { Account.shared.userID }
+
+    /// People whose content this phone hides (design.md 11). SEAM: nobody
+    /// yet. The sync is to list them as `blocked_user_ids` (API-4, api
+    /// #176) once blocking exists (API-6, api #178); neither the sync
+    /// answer nor the store carries them today. Fill this from there.
+    static var blockedUserIDs: Set<String> { [] }
+
+    /// Online: a shared collection says when it shows only what is on
+    /// this phone, and a page waiting to upload says it waits for the
+    /// network. -UITEST: `-SHARED-OFFLINE` reads as offline.
+    static var online: Bool {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-SHARED-OFFLINE") { return false }
+        #endif
+        return network.online
+    }
+
+    private static let network = SharedNetwork()
 
     private static func make() -> SharingEngine? {
         guard Account.isOffered else { return nil }
@@ -38,18 +57,21 @@ enum SharedCollections {
     }
 
     #if DEBUG
-    /// -UITEST: an in-memory server and a store of this run's own, so
-    /// nothing leaves the process. `-SHARED-SEED`: the account owns one
-    /// collection on that server, pulled at launch.
+    /// -UITEST: an in-memory server, and the app's own `Documents/Shared`
+    /// emptied at launch, so nothing leaves the process, no run sees an
+    /// earlier one's, and the reader finds files where the app does.
+    /// `-SHARED-SEED`: the account owns one collection on that server,
+    /// pulled at launch. `-SHARED-STORY`: ios #319's (`UITestSharedStory`).
     private static func uiTestEngine(_ account: Account) -> SharingEngine {
-        let folder = FileManager.default.temporaryDirectory
-            .appendingPathComponent("uitest-shared-\(ProcessInfo.processInfo.processIdentifier)")
-            .appendingPathComponent("Shared", isDirectory: true)
+        let store = SharedStore()
+        store.wipe()
         let api = FakeSharingAPI()
-        let engine = SharingEngine(store: SharedStore(directory: folder), api: api,
-                                   accountID: { account.userID }, unmetered: { false })
+        let engine = SharingEngine(store: store, api: api, accountID: { account.userID }, unmetered: { false })
         engine.attach(to: account)
-        if ProcessInfo.processInfo.arguments.contains("-SHARED-SEED") {
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("-SHARED-STORY") {
+            UITestSharedStory.tell(engine: engine, store: store, api: api)
+        } else if arguments.contains("-SHARED-SEED") {
             api.serverCreate(UUID(), title: "Lisbon", owner: api.me, members: [api.me: .owner])
             Task { await engine.pull(.joined) }
         }
@@ -58,17 +80,24 @@ enum SharedCollections {
     #endif
 }
 
-/// Wi-Fi or wired, outside Low Data Mode: where every shared file may come
-/// down, not only snapshots and the pages opened.
+/// Whether the phone is online, and on Wi-Fi or wired outside Low Data
+/// Mode: where every shared file may come down, not only snapshots and
+/// the pages opened.
 @MainActor
-private final class UnmeteredNetwork {
+@Observable
+private final class SharedNetwork {
+    private(set) var online = true
     private(set) var unmetered = false
-    private let monitor = NWPathMonitor()
+    @ObservationIgnored private let monitor = NWPathMonitor()
 
     init() {
         monitor.pathUpdateHandler = { [weak self] path in
-            let free = path.status == .satisfied && !path.isExpensive && !path.isConstrained
-            Task { @MainActor in self?.unmetered = free }
+            let online = path.status == .satisfied
+            let free = online && !path.isExpensive && !path.isConstrained
+            Task { @MainActor in
+                self?.online = online
+                self?.unmetered = free
+            }
         }
         monitor.start(queue: DispatchQueue(label: "ai.miranote.shared.network"))
     }

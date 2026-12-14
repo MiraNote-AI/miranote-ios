@@ -334,7 +334,7 @@ struct HomeFlow: View {
 
     /// UI tests save to a stub Photos library (no permission prompt) that
     /// succeeds, or refuses under `-PHOTOS-DENIED`.
-    private static func makePhotoSaver() -> PhotoSaver {
+    static func makePhotoSaver() -> PhotoSaver {
         #if DEBUG
         let arguments = ProcessInfo.processInfo.arguments
         if arguments.contains("-UITEST") {

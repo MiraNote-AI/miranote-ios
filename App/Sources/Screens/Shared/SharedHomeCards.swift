@@ -1,0 +1,119 @@
+import MiraNoteKit
+import SwiftUI
+
+/// A shared collection on the navigation path (ios #319).
+struct SharedCollectionRoute: Hashable {
+    let id: UUID
+}
+
+/// A shared page in the reader.
+struct SharedPageRoute: Hashable {
+    let collectionID: UUID
+    let pageID: UUID
+}
+
+/// Home's shared collections (design.md 0.1, 1.5): after the journal's,
+/// the same card with the people mark, and the "New" dot while a page
+/// changed since it was last opened. Nothing without the engine
+/// (`Account.isOffered`): Home is then as before.
+struct SharedHomeCards: View {
+    /// The journal's card count: the card colors cycle on from there.
+    let after: Int
+
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        if let engine = SharedCollections.engine {
+            let blocked = SharedCollections.blockedUserIDs
+            ForEach(Array(engine.library.collections.enumerated()), id: \.element.id) { index, collection in
+                let isNew = collection.hasNew(hiding: blocked)
+                NavigationLink(value: SharedCollectionRoute(id: collection.id)) {
+                    HomeCollectionCard(title: collection.title, style: theme.card(after + index),
+                                       shared: true, isNew: isNew)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(collection.title)
+                .accessibilityValue(isNew ? Text("Shared, new pages") : Text("Shared"))
+                .accessibilityIdentifier("shared.collection.\(collection.title)")
+            }
+        }
+    }
+}
+
+/// "You're no longer in Lisbon" and "Ann deleted Lisbon" (design.md 1.7,
+/// 5.3): shown on Home once. They leave the store as soon as Home takes
+/// them, and stay on screen until closed or Home goes.
+struct SharedRemovalNotices: View {
+    @State private var notices: [SharedRemoval] = []
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        if let engine = SharedCollections.engine {
+            VStack(spacing: 8) {
+                ForEach(notices, id: \.collectionID) { notice in
+                    row(notice)
+                }
+            }
+            .padding(.bottom, notices.isEmpty ? 0 : 18)
+            .task(id: engine.library.removals.count) {
+                notices += engine.takeRemovals().filter { new in
+                    !notices.contains { $0.collectionID == new.collectionID }
+                }
+            }
+        }
+    }
+
+    private func row(_ notice: SharedRemoval) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: "person.2.slash")
+                .font(.system(size: 13, weight: .semibold))
+                .accessibilityHidden(true)
+            Text(Self.text(notice))
+                .font(Sans.font(size: 14, weight: 600))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("shared.notice")
+            Button {
+                withAnimation { notices.removeAll { $0.collectionID == notice.collectionID } }
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 11, weight: .bold))
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Close")
+            .accessibilityIdentifier("shared.notice.close")
+        }
+        .foregroundStyle(theme.ink)
+        .padding(.leading, 14)
+        .padding(.vertical, 2)
+        .background(RoundedRectangle(cornerRadius: 16).fill(theme.promptFill))
+    }
+
+    static func text(_ notice: SharedRemoval) -> String {
+        switch notice.why {
+        case .deleted:
+            if let owner = notice.ownerName {
+                let name = SharedPeople.firstName(owner)
+                return String(appCopy: "\(name) deleted \(notice.title)")
+            }
+            return String(appCopy: "\(notice.title) was deleted")
+        case .removed, .left:
+            return String(appCopy: "You're no longer in \(notice.title)")
+        }
+    }
+}
+
+extension View {
+    /// The shared screens on Home's navigation stack: put on its root.
+    func sharedCollectionDestinations() -> some View {
+        navigationDestination(for: SharedCollectionRoute.self) { route in
+            SharedCollectionView(collectionID: route.id)
+                .navigationBarHidden(true)
+        }
+        .navigationDestination(for: SharedPageRoute.self) { route in
+            SharedReadingView(collectionID: route.collectionID, pageID: route.pageID)
+                .navigationBarHidden(true)
+        }
+    }
+}

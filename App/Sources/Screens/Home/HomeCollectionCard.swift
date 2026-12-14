@@ -39,6 +39,10 @@ struct HomeCollectionCard: View {
 
     let title: String
     let style: Style
+    /// A shared collection (ios #319): the people mark at the top right,
+    /// and the "New" dot beside it while a page changed since the last look.
+    var shared = false
+    var isNew = false
 
     @Environment(\.theme) private var theme
 
@@ -66,6 +70,25 @@ struct HomeCollectionCard: View {
                 )
                 .shadow(color: Color(hex: 0x544738).opacity(0.1), radius: 17, y: 18)
         )
+        // Clear of the title (118 wide from 30): the dot in the top corner,
+        // the people mark beside the art block.
+        .overlay(alignment: .topTrailing) {
+            if shared, isNew {
+                NewDot(rim: style.title)
+                    .padding(.top, 14)
+                    .padding(.trailing, 14)
+            }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            if shared {
+                Image(systemName: "person.2.fill")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(style.title)
+                    .padding(.bottom, 20)
+                    .padding(.trailing, 12)
+                    .accessibilityHidden(true)
+            }
+        }
     }
 
     /// Up to two lines, in Josefin or the theme's face.
@@ -80,5 +103,19 @@ struct HomeCollectionCard: View {
                 .minimumScaleFactor(0.8)
                 .multilineTextAlignment(.leading)
         }
+    }
+}
+
+/// A shared page or collection changed since this phone last looked
+/// (design.md 1.5): a coral dot, rimmed so it reads on any card.
+struct NewDot: View {
+    var rim: Color = Palette.onInk
+
+    var body: some View {
+        Circle()
+            .fill(Color(hex: 0xE56E64))
+            .overlay(Circle().strokeBorder(rim, lineWidth: 1.5))
+            .frame(width: 10, height: 10)
+            .accessibilityHidden(true)
     }
 }

@@ -76,6 +76,7 @@ struct HomeView: View {
                     promptBar
                         .anchorPreference(key: JarAnchorKey.self, value: .bounds) { .init(askBar: $0) }
                         .padding(.bottom, 22)
+                    SharedRemovalNotices()
                     grid
 
                     if !viewModel.trash.isEmpty {
@@ -142,6 +143,7 @@ struct HomeView: View {
             if scenePhase != .active, foldStart != nil { finishFold() }
         }
         .screenBackground()
+        .sharedCollectionDestinations()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("home.root")
         #if DEBUG
@@ -310,6 +312,8 @@ struct HomeView: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("collection.\(collection.title)")
             }
+            // Shared collections, after the journal's (ios #319).
+            SharedHomeCards(after: viewModel.collections.count)
 
             Button {
                 addingCollection = true
