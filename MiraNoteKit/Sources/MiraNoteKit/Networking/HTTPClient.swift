@@ -219,6 +219,12 @@ public struct HTTPClient: Sendable {
     /// counted; a second 401 ends the sign-in. Signed out, or
     /// in a build that offers no sign-in, the beta token goes as before.
     public func send(_ request: URLRequest) async throws -> Data {
+        try await sendReturningStatus(request).data
+    }
+
+    /// `send`, with the 2xx status: some routes answer 200 or 201 (the
+    /// sharing routes, ios #316).
+    public func sendReturningStatus(_ request: URLRequest) async throws -> (data: Data, status: Int) {
         var request = request
         guard let userTokens, let token = try await userTokens.accessTokenIfSignedIn() else {
             if let betaToken {
@@ -264,7 +270,7 @@ public struct HTTPClient: Sendable {
         return (data, http)
     }
 
-    private func checked(_ answer: (Data, HTTPURLResponse)) throws -> Data {
+    private func checked(_ answer: (Data, HTTPURLResponse)) throws -> (data: Data, status: Int) {
         let (data, http) = answer
         guard (200..<300).contains(http.statusCode) else {
             if http.statusCode == 429, let limit = AILimit(body: data) {
@@ -273,7 +279,7 @@ public struct HTTPClient: Sendable {
             let detail = data.isEmpty ? nil : String(data: data, encoding: .utf8)
             throw BackendError.server(status: http.statusCode, detail: detail)
         }
-        return data
+        return (data, http.statusCode)
     }
     /// POST `body` encoded as JSON, then decode the response body.
     /// `timeout` overrides URLSession's 60s default for endpoints that

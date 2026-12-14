@@ -135,12 +135,15 @@ extension Memory: Codable {
         try container.encode(body, forKey: .body)
         try container.encode(createdAt, forKey: .createdAt)
         try container.encode(memoryDate, forKey: .memoryDate)
-        try container.encodeIfPresent(savedAt, forKey: .savedAt)
         try container.encode(items, forKey: .items)
         try container.encode(backgroundFileName, forKey: .backgroundFileName)
         try container.encode(backgroundSummary, forKey: .backgroundSummary)
         try container.encode(paper, forKey: .paper)
         try container.encode(pageColorName, forKey: .pageColorName)
+        // A shared page's document leaves out what only this phone knows
+        // (design.md 4.2); it decodes as saved.
+        guard encoder.userInfo[.sharedPageDoc] as? Bool != true else { return }
+        try container.encodeIfPresent(savedAt, forKey: .savedAt)
         try container.encode(isDraft, forKey: .isDraft)
         try container.encode(hasBeenSaved, forKey: .hasBeenSaved)
     }
