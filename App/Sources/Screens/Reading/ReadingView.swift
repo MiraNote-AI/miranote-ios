@@ -12,12 +12,15 @@ struct ReadingView: View {
     var onBack: () -> Void = {}
     var onEdit: () -> Void = {}
     var photoSaver: PhotoSaver = .library
+    /// A shared page (ios #319): its byline and "Who added what"; no Edit.
+    var shared: SharedReading?
 
     @Environment(\.theme) private var theme
     @State private var player = SoundPlayer()
     @State private var showsExport = false
     @State private var toast: SaveToast.Message?
     @State private var toastDismiss: Task<Void, Never>?
+    @State private var showsWhoAddedWhat = false
 
     /// The screen's width: the page fills it less the canvas card's inset,
     /// as in the editor -- the 360 pt page scaled up.
@@ -27,7 +30,9 @@ struct ReadingView: View {
 
     var body: some View {
         ScrollView(showsIndicators: false) {
-            StaticPageView(memory: memory, designWidth: MiraNoteConfig.pageWidth, player: player)
+            StaticPageView(memory: memory, designWidth: MiraNoteConfig.pageWidth, player: player,
+                           authorTags: showsWhoAddedWhat ? shared?.tags : nil)
+                .id(shared?.filesArrived)
                 .scaleEffect(pageScale, anchor: .topLeading)
                 .frame(
                     width: MiraNoteConfig.pageWidth * pageScale,
@@ -41,17 +46,30 @@ struct ReadingView: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { screenWidth = $0 }
         .screenBackground()
         .safeAreaInset(edge: .top) {
-            HStack(spacing: 10) {
-                circleButton("chevron.left", id: "reading.back", action: onBack)
-                Spacer()
-                Text(memory.title)
-                    .font(.miraScreenTitle)
-                    .foregroundStyle(theme.ink)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.65)
-                Spacer()
-                circleButton("square.and.arrow.up", id: "reading.share") { setExport(open: !showsExport) }
-                circleButton("pencil", id: "reading.edit", action: onEdit)
+            VStack(spacing: 2) {
+                HStack(spacing: 10) {
+                    circleButton("chevron.left", id: "reading.back", action: onBack)
+                    Spacer()
+                    Text(memory.title)
+                        .font(.miraScreenTitle)
+                        .foregroundStyle(theme.ink)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.65)
+                    Spacer()
+                    circleButton("square.and.arrow.up", id: "reading.share") { setExport(open: !showsExport) }
+                    if let shared {
+                        if shared.offersWhoAddedWhat { WhoAddedWhatToggle(isOn: $showsWhoAddedWhat) }
+                    } else {
+                        circleButton("pencil", id: "reading.edit", action: onEdit)
+                    }
+                }
+                if let byline = shared?.byline {
+                    Text(verbatim: byline)
+                        .font(.miraCaption)
+                        .foregroundStyle(theme.muted(Palette.textSecondary))
+                        .lineLimit(1)
+                        .accessibilityIdentifier("reading.byline")
+                }
             }
             .padding(.horizontal, Metrics.chromeInset)
             .padding(.vertical, 8)

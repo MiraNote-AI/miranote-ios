@@ -37,6 +37,18 @@
         }
       }
     },
+    "%@ (you)" : {
+      "comment" : "Members sheet: the reader's own name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@（你）"
+          }
+        }
+      }
+    },
     "%@ a day" : {
       "comment" : "Paywall: a price per day.",
       "extractionState" : "manual",
@@ -85,6 +97,18 @@
         }
       }
     },
+    "%@ deleted %@" : {
+      "comment" : "One-time notice on Home: the owner (first name) deleted the shared collection (title).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 删除了“%2$@”"
+          }
+        }
+      }
+    },
     "%@ paper" : {
       "comment" : "VoiceOver: a paper type, e.g. 'Grid paper'.",
       "extractionState" : "manual",
@@ -93,6 +117,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@纸"
+          }
+        }
+      }
+    },
+    "%@ was deleted" : {
+      "comment" : "One-time notice on Home: a shared collection (title) was deleted; the owner's name is unknown.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”已被删除"
           }
         }
       }
@@ -522,6 +558,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "两张照片隔 %@ 分钟以上就分成新的一组"
+          }
+        }
+      }
+    },
+    "A member" : {
+      "comment" : "A member of a shared collection who has no name yet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一位成员"
           }
         }
       }
@@ -971,6 +1019,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "加了一张贴纸。"
+          }
+        }
+      }
+    },
+    "Added by %@, %@" : {
+      "comment" : "Reader, under a shared page's title: who added it (first name), on a day (\"Dec 9\").",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@于%2$@添加"
+          }
+        }
+      }
+    },
+    "Added by you, %@" : {
+      "comment" : "Reader, under a shared page's title: the reader added it, on a day (\"Dec 9\").",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你于%@添加"
           }
         }
       }
@@ -2057,6 +2129,42 @@
         }
       }
     },
+    "Couldn't upload" : {
+      "comment" : "Under a shared page's card: the server refused it; tap the red dot for why.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上传失败"
+          }
+        }
+      }
+    },
+    "Couldn't upload this page" : {
+      "comment" : "Why a shared page did not upload, for any other reason.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这一页上传失败"
+          }
+        }
+      }
+    },
+    "Couldn't upload: the photo is too large" : {
+      "comment" : "Why a shared page did not upload (server reason too_large).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上传失败：照片太大"
+          }
+        }
+      }
+    },
     "Cover" : {
       "comment" : "Layout template: the title, one large photo, the words under it.",
       "extractionState" : "manual",
@@ -2634,6 +2742,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "编辑"
+          }
+        }
+      }
+    },
+    "Editor" : {
+      "comment" : "A shared collection's role: adds and edits pages.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可编辑"
           }
         }
       }
@@ -3414,6 +3534,18 @@
         }
       }
     },
+    "Joined %@" : {
+      "comment" : "Members sheet: the day a member joined (\"Dec 9\").",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@加入"
+          }
+        }
+      }
+    },
     "Journal" : {
       "comment" : "Layout template: framed photos with the words beside them.",
       "extractionState" : "manual",
@@ -3782,6 +3914,18 @@
         }
       }
     },
+    "Made by %@" : {
+      "comment" : "Reader, under a page made together: the people (\"Ann and Sam\", joined in the app's language).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "由%@一起制作"
+          }
+        }
+      }
+    },
     "Made it a sticker." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3975,6 +4119,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "匹配页面"
+          }
+        }
+      }
+    },
+    "Members" : {
+      "comment" : "Shared collection: the members button and the members sheet's title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "成员"
           }
         }
       }
@@ -4578,6 +4734,18 @@
         }
       }
     },
+    "New" : {
+      "comment" : "VoiceOver: a shared page added or changed since the reader last opened it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有更新"
+          }
+        }
+      }
+    },
     "New collection" : {
       "comment" : "Glossary: collection / journal / notebook = 合集.",
       "extractionState" : "manual",
@@ -4793,6 +4961,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这周还没有回忆。"
+          }
+        }
+      }
+    },
+    "No pages here yet." : {
+      "comment" : "An empty shared collection.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这里还没有页面。"
           }
         }
       }
@@ -5154,6 +5334,18 @@
         }
       }
     },
+    "OK" : {
+      "comment" : "Closes the alert that says why a shared page did not upload.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "好"
+          }
+        }
+      }
+    },
     "On your phone" : {
       "comment" : "AI consent Details list (#151): feature.",
       "extractionState" : "manual",
@@ -5402,6 +5594,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "超过 60 天"
+          }
+        }
+      }
+    },
+    "Owner" : {
+      "comment" : "A shared collection's role: the one who made it (design: owner).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所有者"
           }
         }
       }
@@ -7027,6 +7231,42 @@
         }
       }
     },
+    "Shared" : {
+      "comment" : "VoiceOver value of a shared collection's card on Home. Glossary: collection = 合集.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共享合集"
+          }
+        }
+      }
+    },
+    "Shared storage is full" : {
+      "comment" : "Why a shared page did not upload (server reason quota_exceeded).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共享空间已满"
+          }
+        }
+      }
+    },
+    "Shared, new pages" : {
+      "comment" : "VoiceOver value of a shared collection's card on Home while a page is new to the reader.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共享合集，有新页面"
+          }
+        }
+      }
+    },
     "Shortened the text." : {
       "comment" : "Result sheet: what changed.",
       "extractionState" : "manual",
@@ -7058,6 +7298,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在显示原图和当前效果"
+          }
+        }
+      }
+    },
+    "Showing what's on this phone" : {
+      "comment" : "Banner on a shared collection while offline: only what the phone already has.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示的是这部手机上的内容"
           }
         }
       }
@@ -8761,6 +9013,30 @@
         }
       }
     },
+    "Uploading" : {
+      "comment" : "Under a shared page's card: a page with no files going up.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上传中"
+          }
+        }
+      }
+    },
+    "Uploading %lld of %lld" : {
+      "comment" : "Under a shared page's card: how many of its files are on the server, of all.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上传中 %1$lld/%2$lld"
+          }
+        }
+      }
+    },
     "Use %lld characters or fewer." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8780,6 +9056,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "用我的照片"
+          }
+        }
+      }
+    },
+    "Viewer" : {
+      "comment" : "A shared collection's role: reads only.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仅查看"
           }
         }
       }
@@ -9009,6 +9297,30 @@
         }
       }
     },
+    "Who added what" : {
+      "comment" : "Reader button on a page made together: tags each element with its author's name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "谁添加了什么"
+          }
+        }
+      }
+    },
+    "Will upload when you're online" : {
+      "comment" : "Under a shared page's card: saved here, the phone is offline.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "联网后上传"
+          }
+        }
+      }
+    },
     "Working" : {
       "comment" : "VoiceOver: a spinner.",
       "extractionState" : "manual",
@@ -9126,6 +9438,18 @@
         }
       }
     },
+    "You" : {
+      "comment" : "The reader, where a shared page or member list names them (a card, a name tag).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你"
+          }
+        }
+      }
+    },
     "You are sending requests faster than the beta allows. Wait about a minute and it clears on its own." : {
       "comment" : "Server error 429: rate limit.",
       "extractionState" : "manual",
@@ -9149,6 +9473,18 @@
         }
       }
     },
+    "You can no longer add to this collection" : {
+      "comment" : "Why a shared page did not upload (no longer an editor or a member).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你已无法再向这个合集添加内容"
+          }
+        }
+      }
+    },
     "You can start with a mood, a photo, a voice note, or a messy idea." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9156,6 +9492,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "可以从一种心情、一张照片、一段语音，或一个零散的想法开始。"
+          }
+        }
+      }
+    },
+    "You're no longer in %@" : {
+      "comment" : "One-time notice on Home: the owner removed the reader from a shared collection (title).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你已不在“%@”中"
           }
         }
       }
@@ -10040,6 +10388,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "标题"
+          }
+        }
+      }
+    },
+    "you" : {
+      "comment" : "The reader inside a sentence: \"Made by you and Sam\".",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你"
           }
         }
       }
