@@ -263,8 +263,10 @@ public struct SyncAnswer: Codable, Equatable, Sendable {
     }
 }
 
-/// One collection's changes after the cursor sent for it; with `resync`,
-/// its whole state (a cursor older than the 30-day feed, or none).
+/// One collection's changes after the cursor sent for it. With `resync`
+/// (a cursor older than the 30-day feed), the deletions since it are
+/// lost: `pageIDs` lists every page there is, and `pages` still holds
+/// only the pages written after the cursor, 200 at a time.
 public struct SyncCollection: Codable, Equatable, Sendable {
     public var id: UUID
     public var title: String
@@ -279,16 +281,19 @@ public struct SyncCollection: Codable, Equatable, Sendable {
     public var pages: [SharedPageChange]
     /// More pages wait: ask again with `seq`.
     public var hasMore: Bool
-    /// `pages` is every page: drop the ones not in it.
+    /// The deletions since the cursor are lost: drop pages not in `pageIDs`.
     public var resync: Bool
+    /// With `resync`: the id of every page in the collection. Without it,
+    /// a resync's `pages` must be every page, in one answer.
+    public var pageIDs: [UUID]?
     enum CodingKeys: String, CodingKey {
         case id, title, ownerID = "owner_id", coverPageID = "cover_page_id", role, seq, members, pages
-        case hasMore = "has_more", resync
+        case hasMore = "has_more", resync, pageIDs = "page_ids"
     }
 
     public init(id: UUID, title: String, ownerID: String, coverPageID: UUID? = nil, role: SharedRole, seq: Int,
                 members: [SharedMember]? = nil, pages: [SharedPageChange] = [], hasMore: Bool = false,
-                resync: Bool = false) {
+                resync: Bool = false, pageIDs: [UUID]? = nil) {
         self.id = id
         self.title = title
         self.ownerID = ownerID
@@ -299,6 +304,7 @@ public struct SyncCollection: Codable, Equatable, Sendable {
         self.pages = pages
         self.hasMore = hasMore
         self.resync = resync
+        self.pageIDs = pageIDs
     }
 
     public init(from decoder: Decoder) throws {
@@ -310,7 +316,8 @@ public struct SyncCollection: Codable, Equatable, Sendable {
                   members: try box.decodeIfPresent([SharedMember].self, forKey: .members),
                   pages: try box.decodeIfPresent([SharedPageChange].self, forKey: .pages) ?? [],
                   hasMore: try box.decodeIfPresent(Bool.self, forKey: .hasMore) ?? false,
-                  resync: try box.decodeIfPresent(Bool.self, forKey: .resync) ?? false)
+                  resync: try box.decodeIfPresent(Bool.self, forKey: .resync) ?? false,
+                  pageIDs: try box.decodeIfPresent([UUID].self, forKey: .pageIDs))
     }
 }
 

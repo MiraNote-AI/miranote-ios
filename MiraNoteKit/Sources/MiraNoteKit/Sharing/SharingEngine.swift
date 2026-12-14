@@ -1,14 +1,15 @@
 import Foundation
 import Observation
 
-/// Shared collections on this phone (ios #316): the shared store and the
-/// outbox that sends every write. The sync that pulls everyone else's
-/// comes next. Nothing here is on screen or made by the app yet (IOS-2
-/// and IOS-4 add the screens).
+/// Shared collections on this phone (ios #316): the shared store, the
+/// outbox that sends every write, and the sync that pulls everyone
+/// else's. Nothing here is on screen yet (IOS-2 and IOS-4 add the
+/// screens). While the account is in no shared collection, it makes no
+/// call at all (the database sleeps when idle, api #169).
 @MainActor
 @Observable
 public final class SharingEngine {
-    public private(set) var library: SharedLibrary
+    public internal(set) var library: SharedLibrary
 
     @ObservationIgnored let store: SharedStore
     @ObservationIgnored let api: SharingAPI
@@ -16,32 +17,53 @@ public final class SharingEngine {
     @ObservationIgnored let accountID: @MainActor () -> String?
     @ObservationIgnored let now: () -> Date
     @ObservationIgnored let sleep: @Sendable (TimeInterval) async throws -> Void
-    /// Sends by itself. Off in tests, which call `drain()`.
+    /// On Wi-Fi (not expensive, not constrained): every file comes down,
+    /// not only snapshots and the pages opened.
+    @ObservationIgnored let unmetered: @MainActor () -> Bool
+    /// Sends and pulls by itself. Off in tests, which call `drain()` and
+    /// `pull(_:)`.
     @ObservationIgnored let runsOnItsOwn: Bool
     @ObservationIgnored var draining = false
     /// The operation being sent: a new save of its page is queued again.
     @ObservationIgnored var inFlight: UUID?
     @ObservationIgnored var wake: Task<Void, Never>?
+    /// Bumped by a wipe: work started before it records nothing.
+    @ObservationIgnored var generation = 0
+    @ObservationIgnored var syncing = false
+    /// A pull asked for while one was out: it runs once more after.
+    @ObservationIgnored var pullAgain = false
+    @ObservationIgnored var lastPull: Date?
+    /// The server's `Retry-After`: no pull before it.
+    @ObservationIgnored var pullNotBefore: Date?
+    @ObservationIgnored var watching: Task<Void, Never>?
+    /// Files being fetched now: not asked for twice.
+    @ObservationIgnored var downloading = Set<String>()
 
     public init(store: SharedStore, api: SharingAPI, accountID: @escaping @MainActor () -> String?,
                 now: @escaping () -> Date = Date.init,
                 sleep: @escaping @Sendable (TimeInterval) async throws -> Void = { seconds in
                     try await Task.sleep(nanoseconds: UInt64(max(0, seconds) * 1_000_000_000))
                 },
+                unmetered: @escaping @MainActor () -> Bool = { false },
                 runsOnItsOwn: Bool = true) {
         self.store = store
         self.api = api
         self.accountID = accountID
         self.now = now
         self.sleep = sleep
+        self.unmetered = unmetered
         self.runsOnItsOwn = runsOnItsOwn
         library = store.load()
     }
 
     /// Changes the library and writes it at once: the outbox survives a
-    /// relaunch from the moment an operation is queued.
+    /// relaunch from the moment an operation is queued. A library holding
+    /// anything belongs to the account signed in when it first did.
     func update(_ change: (inout SharedLibrary) -> Void) {
         change(&library)
+        if library.accountID == nil, !library.collections.isEmpty || !library.outbox.isEmpty {
+            library.accountID = accountID()
+        }
         store.save(library)
     }
 
@@ -91,10 +113,7 @@ public final class SharingEngine {
         if case .putPage = kind, library.outbox.contains(where: {
             $0.kind == kind && $0.collectionID == collectionID && $0.failure == nil && $0.id != inFlight
         }) { return }
-        update {
-            if $0.accountID == nil { $0.accountID = accountID() }
-            $0.outbox.append(operation)
-        }
+        update { $0.outbox.append(operation) }
         if let pageID = operation.pageID, let collectionID {
             updatePage(pageID, in: collectionID) { $0.status = .pending }
         }
@@ -112,9 +131,30 @@ public final class SharingEngine {
         kick()
     }
 
-    /// A stopped operation, given up.
-    public func discard(_ operationID: UUID) {
+    /// A stopped operation, given up. A page with nothing else waiting
+    /// takes the server's copy again (or goes, if the server has none):
+    /// the sync passed over it while the save waited.
+    public func discard(_ operationID: UUID) async {
+        guard let operation = library.outbox.first(where: { $0.id == operationID }) else { return }
         update { $0.outbox.removeAll { $0.id == operationID } }
         kick()
+        guard let pageID = operation.pageID, let collectionID = operation.collectionID,
+              !library.outbox.contains(where: { $0.pageID == pageID }) else { return }
+        let started = generation
+        do {
+            let page = try await api.page(pageID, in: collectionID)
+            guard generation == started else { return }
+            applyServerCopy(page, in: collectionID, sameVersionToo: true)
+        } catch {
+            guard generation == started else { return }
+            switch SharingError(error) {
+            case .refused(404, _, _):
+                applyServerCopy(SharedPageChange(id: pageID, seq: 0, deleted: true), in: collectionID)
+            case .refused(403, .notMember, _):
+                drop(collectionID, why: .removed)
+            default:
+                break
+            }
+        }
     }
 }

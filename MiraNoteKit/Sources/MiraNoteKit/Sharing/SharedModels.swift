@@ -263,6 +263,14 @@ public struct OutboxOperation: Codable, Equatable, Sendable, Identifiable {
         }
     }
 
+    /// Deleting or leaving: a 404 means it is done already.
+    var isRemoval: Bool {
+        switch kind {
+        case .deletePage, .deleteCollection, .leave, .removeMember: return true
+        default: return false
+        }
+    }
+
     /// About the whole collection: if it stops, nothing after it in that
     /// collection can go.
     public var isCollectionWide: Bool {

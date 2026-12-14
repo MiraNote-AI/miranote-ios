@@ -8,7 +8,7 @@ public enum SharingReason: Equatable, Sendable {
     case linkExpired, linkRevoked, collectionDeleted, collectionFull, cannotJoin, profileRequired
     case versionConflict(currentVersion: Int)
     case forbiddenRole, invalidDoc, assetMissing, authorMismatch, docTooLarge, pageLimit
-    case tooLarge, unsupportedType, quotaExceeded(used: Int64, limit: Int64), notMember
+    case tooLarge, unsupportedType, quotaExceeded(used: Int64, limit: Int64), notMember, notAnEditor
     /// A code this build does not know, or none ("").
     case other(String)
 
@@ -19,7 +19,8 @@ public enum SharingReason: Equatable, Sendable {
         "collection_full": .collectionFull, "cannot_join": .cannotJoin, "profile_required": .profileRequired,
         "forbidden_role": .forbiddenRole, "invalid_doc": .invalidDoc, "asset_missing": .assetMissing,
         "author_mismatch": .authorMismatch, "doc_too_large": .docTooLarge, "page_limit": .pageLimit,
-        "too_large": .tooLarge, "unsupported_type": .unsupportedType, "not_member": .notMember
+        "too_large": .tooLarge, "unsupported_type": .unsupportedType, "not_member": .notMember,
+        "not_an_editor": .notAnEditor
     ]
 
     /// Reads a refusal's body. Extra fields sit beside `reason`:
@@ -53,9 +54,11 @@ public enum SharingReason: Equatable, Sendable {
 public enum SharingError: Error, Equatable {
     /// No answer: offline, unreachable, timed out, or the answer was lost.
     case network(BackendError)
-    /// The server failed (5xx), asked to slow down (a 429 without a known
-    /// reason), or storage refused a presigned transfer.
+    /// The server failed (5xx), or storage refused a presigned transfer.
     case unavailable(status: Int)
+    /// A 429 other than a full quota (`reason: "rate_limited"`): try again
+    /// after the server's `Retry-After` seconds when it gave them.
+    case rateLimited(retryAfter: TimeInterval?)
     /// Refused for good (other 4xx): retrying the same request will not help.
     case refused(status: Int, reason: SharingReason, detail: String?)
     /// No sign-in, or the server no longer takes it.
@@ -65,7 +68,7 @@ public enum SharingError: Error, Equatable {
     /// The outbox tries again later (design.md 5.2).
     public var isRetryable: Bool {
         switch self {
-        case .network, .unavailable: return true
+        case .network, .unavailable, .rateLimited: return true
         case .refused, .signedOut, .decoding: return false
         }
     }
@@ -83,14 +86,14 @@ public enum SharingError: Error, Equatable {
         }
     }
 
-    static func answer(status: Int, detail: String?) -> SharingError {
+    static func answer(status: Int, detail: String?, retryAfter: TimeInterval? = nil) -> SharingError {
         let body = detail?.data(using: .utf8)
             .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
         let reason = SharingReason(status: status, body: body)
         switch status {
         case 401: return .signedOut
         case 500...: return .unavailable(status: status)
-        case 429 where reason.code != "quota_exceeded": return .unavailable(status: status)
+        case 429 where reason.code != "quota_exceeded": return .rateLimited(retryAfter: retryAfter)
         default: return .refused(status: status, reason: reason, detail: body["detail"] as? String)
         }
     }

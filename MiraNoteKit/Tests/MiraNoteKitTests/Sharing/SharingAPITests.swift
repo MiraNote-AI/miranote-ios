@@ -21,12 +21,13 @@ final class SharingAPITests: XCTestCase {
     }
 
     /// Answers every request with `status` and `body`, recording it.
-    private func api(_ status: Int = 200, _ body: String = "{}") -> LiveSharingAPI {
+    private func api(_ status: Int = 200, _ body: String = "{}", headers: [String: String]? = nil) -> LiveSharingAPI {
         StubURLProtocol.handler = { [unowned self] request in
             let sent = (try? JSONSerialization.jsonObject(with: request.capturedBody ?? Data())) as? [String: Any]
             seen.append(Seen(method: request.httpMethod ?? "", path: request.url?.path ?? "", body: sent ?? [:],
                              auth: request.value(forHTTPHeaderField: "Authorization")))
-            let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!
+            let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil,
+                                           headerFields: headers)!
             return (response, Data(body.utf8))
         }
         let tokens = AccountTokens(accessToken: "access-1", refreshToken: "refresh-1", userID: "user-1",
@@ -160,11 +161,52 @@ final class SharingAPITests: XCTestCase {
         XCTAssertEqual(seen[2].body["user_id"] as? String, "u3")
     }
 
+    /// The answers as api #174 sends them (its report, "For the app").
+    func testTheAnswersOfApi174Read() async throws {
+        let collection = UUID()
+        let lower = collection.uuidString.lowercased()
+        let made = #"{"id": "\#(lower)", "title": "Lisbon", "owner_id": "u1", "seq": 2, "#
+            + #""created_at": "2026-12-12T10:00:00.123456+00:00", "updated_at": "2026-12-12T10:00:00+00:00"}"#
+        let created = try await api(201, made).putCollection(collection, title: "Lisbon")
+        XCTAssertEqual(created, .created)
+        let renamed = try await api(200, made).putCollection(collection, title: "Lisbon")
+        XCTAssertEqual(renamed, .renamed)
+        let joined = try await api(200, #"{"collection_id": "\#(lower)", "role": "viewer"}"#)
+            .join(token: "t", displayName: nil)
+        XCTAssertEqual(joined, JoinAnswer(collectionID: collection, role: .viewer))
+        try await api(200, #"{"collection_id": "\#(lower)", "owner_id": "u3", "role": "editor"}"#)
+            .transferOwner(of: collection, to: "u3")
+        let member = try await api(200, #"{"user_id": "u3", "role": "viewer", "display_name": "Sam", "#
+                                   + #""joined_at": "2026-12-12T10:00:00+00:00"}"#)
+            .setRole(.viewer, of: "u3", in: collection)
+        XCTAssertEqual(member, SharedMember(userID: "u3", displayName: "Sam", role: .viewer))
+    }
+
+    /// A resync names every page there is (ios #316's contract for api #176).
+    func testAResyncReadsItsPageIDs() async throws {
+        let page = UUID()
+        let body = #"{"collections": [{"id": "\#(UUID().uuidString)", "title": "L", "owner_id": "u2", "#
+            + #""role": "viewer", "seq": 40, "pages": [], "resync": true, "page_ids": ["\#(page.uuidString)"]}], "#
+            + #""removed": []}"#
+        let answer = try await api(200, body).sync(cursors: [:])
+        XCTAssertEqual(answer.collections.first?.resync, true)
+        XCTAssertEqual(answer.collections.first?.pageIDs, [page])
+    }
+
+    func testARateLimitCarriesRetryAfter() async {
+        let limited = #"{"reason": "rate_limited", "detail": "Too many requests."}"#
+        let error = await failure(429, limited, headers: ["Retry-After": "30"])
+        XCTAssertEqual(error, .rateLimited(retryAfter: 30))
+        XCTAssertEqual(error?.isRetryable, true)
+        let dated = await failure(429, limited, headers: ["Retry-After": "Wed, 21 Oct 2026 07:28:00 GMT"])
+        XCTAssertEqual(dated, .rateLimited(retryAfter: nil), "a date: the outbox's own backoff")
+    }
+
     // MARK: Refusals
 
-    private func failure(_ status: Int, _ body: String) async -> SharingError? {
+    private func failure(_ status: Int, _ body: String, headers: [String: String]? = nil) async -> SharingError? {
         do {
-            _ = try await api(status, body).putPage(UUID(), in: UUID(),
+            _ = try await api(status, body, headers: headers).putPage(UUID(), in: UUID(),
                                                     save: PageSave(baseVersion: 0, mode: .own, doc: doc(),
                                                                    snapshotAssetID: nil))
             return nil
@@ -193,7 +235,7 @@ final class SharingAPITests: XCTestCase {
         XCTAssertEqual(down, .unavailable(status: 503))
         XCTAssertEqual(down?.isRetryable, true)
         let slow = await failure(429, #"{"detail": "slow down"}"#)
-        XCTAssertEqual(slow, .unavailable(status: 429))
+        XCTAssertEqual(slow, .rateLimited(retryAfter: nil))
         XCTAssertEqual(slow?.isRetryable, true)
         let refused = await failure(422, #"{"reason": "invalid_doc"}"#)
         XCTAssertEqual(refused?.isRetryable, false)
