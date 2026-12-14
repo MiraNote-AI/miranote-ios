@@ -8,6 +8,8 @@ import UIKit
 /// Sintra, and has a name there unless `-SHARED-NO-NAME`.
 /// `-SHARED-SUSPENDED`: the writer's sharing is suspended.
 /// `-SHARED-LINK-OFFLINE`: the first preview finds no network.
+/// `-SHARED-JOIN-LIMIT`: the first join answers 409 `collection_limit`.
+/// `-SHARED-JOIN-RATE`: the first join answers 429.
 @MainActor
 enum UITestSharedLinks {
     static func token(_ name: String) -> String {
@@ -22,6 +24,10 @@ enum UITestSharedLinks {
         if !arguments.contains("-SHARED-NO-NAME") { api.serverSetName("Mia Chen", for: api.me) }
         api.suspended = arguments.contains("-SHARED-SUSPENDED")
         if arguments.contains("-SHARED-LINK-OFFLINE") { api.failures["GET link"] = [.network(.offline)] }
+        if arguments.contains("-SHARED-JOIN-LIMIT") {
+            api.failures["POST join"] = [.refused(status: 409, reason: .collectionLimit, detail: nil)]
+        }
+        if arguments.contains("-SHARED-JOIN-RATE") { api.failures["POST join"] = [.rateLimited(retryAfter: 30)] }
 
         // Porto: Ann's, with Sam, and two pages; the newest one's snapshot
         // is the cover.

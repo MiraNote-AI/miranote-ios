@@ -110,7 +110,8 @@ final class SharedJoinUITests: XCTestCase {
     func testRemovedFullAndSuspendedSayWhy() {
         let cases = [("faro_editor", [String](), "You can't join this collection."),
                      ("braga_editor", [], "This collection is full."),
-                     ("porto_editor", ["-SHARED-SUSPENDED"], "Your sharing is suspended.")]
+                     ("porto_editor", ["-SHARED-SUSPENDED"], "Your sharing is suspended."),
+                     ("porto_editor", ["-SHARED-JOIN-LIMIT"], "You can be in up to 100 shared collections.")]
         for (name, arguments, words) in cases {
             open("miranote://s/" + token(name), arguments)
             let join = app.buttons["shared.join.join"]
@@ -126,6 +127,17 @@ final class SharedJoinUITests: XCTestCase {
         expectProblem("You're offline. Connect and try again.")
         app.buttons["shared.join.retry"].tap()
         XCTAssertTrue(app.buttons["shared.join.join"].waitForExistence(timeout: 8))
+    }
+
+    func testRateLimitedSaysWaitAndTryAgainJoins() {
+        open("miranote://s/" + token("porto_editor"), ["-SHARED-JOIN-RATE"])
+        let join = app.buttons["shared.join.join"]
+        XCTAssertTrue(join.waitForExistence(timeout: 8))
+        join.tap()
+        expectProblem("Too many tries. Try again in a little while.")
+        app.buttons["shared.join.retry"].tap()
+        XCTAssertTrue(any("shared.collection.screen").waitForExistence(timeout: 8), "the second try joins")
+        XCTAssertTrue(app.staticTexts["Porto"].exists)
     }
 
     func testALinkCutShortNoLongerWorksAndOtherLinksAreIgnored() {
