@@ -109,6 +109,30 @@
         }
       }
     },
+    "%@ invited you to add pages" : {
+      "comment" : "Join sheet (ios #318): an editor link; the argument is the owner's name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 邀请你一起添加页面"
+          }
+        }
+      }
+    },
+    "%@ invited you to view" : {
+      "comment" : "Join sheet (ios #318): a viewer link; the argument is the owner's name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 邀请你查看这个合集"
+          }
+        }
+      }
+    },
     "%@ paper" : {
       "comment" : "VoiceOver: a paper type, e.g. 'Grid paper'.",
       "extractionState" : "manual",
@@ -305,6 +329,42 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "还剩 %lld 天"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld members" : {
+      "comment" : "Join sheet (ios #318): how many people are in the collection, beside its page count.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld member"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld members"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld 位成员"
                 }
               }
             }
@@ -2076,6 +2136,18 @@
         }
       }
     },
+    "Copy the link you were sent, then paste it here." : {
+      "comment" : "Join with a link sheet: above the system Paste button.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "复制别人发给你的链接，然后粘贴到这里。"
+          }
+        }
+      }
+    },
     "Could not sign in. Check your connection and try again." : {
       "comment" : "Sign-in sheet (api #95): the accounts service could not be reached or refused.",
       "extractionState" : "manual",
@@ -3650,6 +3722,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "邀请加入“%@”"
+          }
+        }
+      }
+    },
+    "Join" : {
+      "comment" : "Join sheet (ios #318): joins the shared collection.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加入"
+          }
+        }
+      }
+    },
+    "Join with a link" : {
+      "comment" : "Home's New collection menu and the paste sheet's title (ios #318): join a shared collection with a link someone sent.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通过链接加入"
           }
         }
       }
@@ -7483,6 +7579,18 @@
         }
       }
     },
+    "Sharing isn't available in this build yet." : {
+      "comment" : "A share link opened in a build without sharing (the beta today): the alert's only line.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前版本暂不支持共享。"
+          }
+        }
+      }
+    },
     "Shortened the text." : {
       "comment" : "Result sheet: what changed.",
       "extractionState" : "manual",
@@ -7633,6 +7741,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "“通过 Apple 登录”未能确认你的身份，因此没有删除任何内容。请重试。"
+          }
+        }
+      }
+    },
+    "Sign in with Apple to join" : {
+      "comment" : "Join sheet (ios #318): signed out: opens the sign-in sheet, then joins. Uses the system's name for Sign in with Apple.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通过 Apple 登录后加入"
           }
         }
       }
@@ -8184,6 +8304,18 @@
         }
       }
     },
+    "That isn't a MiraNote link." : {
+      "comment" : "Join with a link sheet: what was pasted holds no share link.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这不是 MiraNote 的链接。"
+          }
+        }
+      }
+    },
     "That one did not go through. Try again, or say it differently?" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8684,6 +8816,18 @@
         }
       }
     },
+    "This collection is full." : {
+      "comment" : "Join sheet (ios #318): the collection has 10 members.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个合集的成员已满。"
+          }
+        }
+      }
+    },
     "This day won't be pushed again" : {
       "comment" : "Photo trigger story: note after Not this day, then the story closes.",
       "extractionState" : "manual",
@@ -8714,6 +8858,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这个合集还是空的，在下方开始记录吧。"
+          }
+        }
+      }
+    },
+    "This link no longer works. Ask %@ for a new one." : {
+      "comment" : "Join sheet (ios #318): the link expired, was reset, or its collection was deleted; the argument is the owner's first name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个链接已失效，请让 %@ 重新发一个给你。"
+          }
+        }
+      }
+    },
+    "This link no longer works. Ask whoever sent it for a new one." : {
+      "comment" : "Join sheet (ios #318): the same, when the owner's name is not known.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个链接已失效，请让发链接给你的人重新发一个。"
           }
         }
       }
@@ -9750,6 +9918,18 @@
         }
       }
     },
+    "You can be in up to 100 shared collections." : {
+      "comment" : "Join sheet (ios #318): the writer is already in 100 shared collections.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你最多可以加入 100 个共享合集。"
+          }
+        }
+      }
+    },
     "You can change this anytime in Settings." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9792,6 +9972,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "可以从一种心情、一张照片、一段语音，或一个零散的想法开始。"
+          }
+        }
+      }
+    },
+    "You can't join this collection." : {
+      "comment" : "Join sheet (ios #318): removed from the collection or blocked by its owner; no reason is given.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你无法加入这个合集。"
+          }
+        }
+      }
+    },
+    "You're invited to add pages" : {
+      "comment" : "Join sheet (ios #318): an editor link whose owner never set a name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有人邀请你一起添加页面"
+          }
+        }
+      }
+    },
+    "You're invited to view" : {
+      "comment" : "Join sheet (ios #318): a viewer link whose owner never set a name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有人邀请你查看这个合集"
           }
         }
       }
@@ -9840,6 +10056,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你现在没有联网。请检查网络后再试一次。"
+          }
+        }
+      }
+    },
+    "You're offline. Connect and try again." : {
+      "comment" : "Join sheet (ios #318): no network; Try again sits under it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你目前处于离线状态，请联网后再试。"
           }
         }
       }
@@ -10089,6 +10317,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的录音由我们服务器上的 Whisper 转成文字，文字再发送给阿里云（通义千问，中国）纠正错误。"
+          }
+        }
+      }
+    },
+    "Your sharing is suspended." : {
+      "comment" : "Join sheet (ios #318): the server suspended this account's sharing (moderation).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的共享功能已被暂停。"
           }
         }
       }

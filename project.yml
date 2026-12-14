@@ -84,6 +84,14 @@ targets:
           - app.miranote.photo-trigger.themes
         UIBackgroundModes:
           - processing
+        # Share links (ios #318, design.md 8.5): the web page's "Open in
+        # MiraNote" opens miranote://s/<token>. The universal link,
+        # https://share.miranote.app/s/<token>, also needs the Associated
+        # Domains entitlement on the paid team (ios #315).
+        CFBundleURLTypes:
+          - CFBundleURLName: ai.miranote.app.share
+            CFBundleURLSchemes:
+              - miranote
         # The beta bearer token, injected from an untracked xcconfig so it
         # never reaches the repository. Absent in a build without one, which
         # the app reports as a 401 it can explain rather than refusing to run.
