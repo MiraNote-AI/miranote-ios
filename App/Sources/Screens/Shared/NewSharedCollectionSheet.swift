@@ -1,5 +1,6 @@
 import MiraNoteKit
 import SwiftUI
+import UIKit
 
 extension View {
     /// "New shared collection" (design.md 1.1): the sign-in sheet first
@@ -79,7 +80,8 @@ struct NewSharedCollectionSheet: View {
         VStack(alignment: .leading, spacing: 14) {
             heading("How should others see you?", id: "shared.name.title")
             note("Your name shows on the pages you add and in the members list.")
-            SharedTextField(placeholder: "Your name", text: $name, focused: $focused, id: "shared.name.field")
+            SharedTextField(placeholder: "Your name", text: $name, focused: $focused, id: "shared.name.field",
+                            contentType: .name)
                 .onSubmit(saveName)
             problemLine
             CommunityRulesLine()
@@ -198,12 +200,15 @@ struct CommunityRulesLine: View {
     }
 }
 
-/// A sheet's text field: the profile sheet's 54 pt rounded field.
+/// A sheet's text field: the profile sheet's 54 pt rounded field. A name
+/// or a title, not prose: no autocorrection ("Ada Park" is not "Parking"),
+/// words capitalized, and `.name` lets iOS offer the writer's own name.
 struct SharedTextField: View {
     let placeholder: LocalizedStringKey
     @Binding var text: String
     var focused: FocusState<Bool>.Binding
     let id: String
+    var contentType: UITextContentType?
 
     var body: some View {
         TextField(placeholder, text: $text)
@@ -213,6 +218,8 @@ struct SharedTextField: View {
             .focused(focused)
             .submitLabel(.done)
             .textInputAutocapitalization(.words)
+            .autocorrectionDisabled()
+            .textContentType(contentType)
             .accessibilityIdentifier(id)
             .padding(.horizontal, 16)
             .frame(minHeight: 54)

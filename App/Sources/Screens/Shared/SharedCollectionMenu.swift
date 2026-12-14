@@ -40,6 +40,8 @@ struct SharedCollectionMenu: View {
             .sheet(isPresented: $invites) { SharedInviteSheet(collectionID: collection.id) }
             .alert("Rename", isPresented: $renames) {
                 TextField("Name", text: $draft)
+                    .textInputAutocapitalization(.words)
+                    .autocorrectionDisabled()
                     .accessibilityIdentifier("shared.rename.field")
                 Button("Cancel", role: .cancel) {}
                 Button("Save") { try? SharedCollections.engine?.rename(collection.id, to: draft) }
