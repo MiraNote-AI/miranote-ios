@@ -15,19 +15,23 @@ extension SharingEngine {
     }
 
     /// Sends every operation that is due, oldest first within each
-    /// collection. Signed out, nothing goes.
+    /// collection. Signed out, nothing goes. Once something went, a pull
+    /// follows (design.md 5.1: right after its own write).
     public func drain() async {
         guard !draining, accountID() != nil else { return }
         draining = true
+        var wrote = false
         while let operation = nextDue() {
             inFlight = operation.id
             let outcome = await send(operation)
             inFlight = nil
             if case .paused = outcome { break }
+            if case .done = outcome { wrote = true }
             finish(operation, outcome)
         }
         draining = false
         scheduleWake()
+        if wrote, runsOnItsOwn { Task { await pull(.afterWrite) } }
     }
 
     /// The first operation that may go now. FIFO per collection: one still
@@ -55,7 +59,8 @@ extension SharingEngine {
 
     enum Outcome {
         case done
-        case retry
+        /// Again after the server's `Retry-After`, or the backoff.
+        case retry(after: TimeInterval?)
         case stop(SharingFailure)
         /// Signed out: everything waits for the next sign-in.
         case paused
@@ -66,33 +71,40 @@ extension SharingEngine {
             try await perform(operation)
             return .done
         } catch {
-            let error = SharingError(error)
-            switch error {
-            case .signedOut:
-                return .paused
-            case .refused(_, .versionConflict(let current), _):
-                // An own page has one author: their newest save wins. A
-                // together page's merge comes with ios #239.
-                guard let pageID = operation.pageID, let collectionID = operation.collectionID,
-                      library.collection(collectionID)?.pages.first(where: { $0.id == pageID })?.mode == .own
-                else { break }
-                updatePage(pageID, in: collectionID) { $0.version = current }
-                return .retry
-            case .refused(404, _, _):
-                // Already gone: deleting or leaving is done.
-                switch operation.kind {
-                case .deletePage, .deleteCollection, .leave, .removeMember: return .done
-                default: break
-                }
-            default:
-                break
-            }
-            if error.isRetryable { return .retry }
-            if case .refused(let status, let reason, let detail) = error {
-                return .stop(SharingFailure(status: status, reason: reason.code, detail: detail))
-            }
-            return .stop(SharingFailure(status: 0, reason: "unreadable_answer"))
+            return outcome(of: operation, failing: SharingError(error))
         }
+    }
+
+    private func outcome(of operation: OutboxOperation, failing error: SharingError) -> Outcome {
+        switch error {
+        case .signedOut:
+            return .paused
+        case .refused(_, .versionConflict(let current), _):
+            // An own page has one author: their newest save wins. A
+            // together page's merge comes with ios #239.
+            guard let pageID = operation.pageID, let collectionID = operation.collectionID,
+                  library.collection(collectionID)?.pages.first(where: { $0.id == pageID })?.mode == .own
+            else { break }
+            updatePage(pageID, in: collectionID) { $0.version = current }
+            return .retry(after: nil)
+        case .refused(403, .notMember, _):
+            // No longer in it (removed, or the collection went): it leaves
+            // this phone, as a sync's `removed` does (api #174).
+            if let collectionID = operation.collectionID { drop(collectionID, why: .removed) }
+            return .done
+        case .rateLimited(let seconds):
+            return .retry(after: seconds)
+        case .refused(404, _, _) where operation.isRemoval:
+            // Already gone: deleting or leaving is done.
+            return .done
+        default:
+            break
+        }
+        if error.isRetryable { return .retry(after: nil) }
+        if case .refused(let status, let reason, let detail) = error {
+            return .stop(SharingFailure(status: status, reason: reason.code, detail: detail))
+        }
+        return .stop(SharingFailure(status: 0, reason: "unreadable_answer"))
     }
 
     private func finish(_ operation: OutboxOperation, _ outcome: Outcome) {
@@ -103,10 +115,11 @@ extension SharingEngine {
             return
         case .done:
             update { $0.outbox.remove(at: index) }
-        case .retry:
+        case .retry(let after):
             update {
                 $0.outbox[index].attempts += 1
-                $0.outbox[index].notBefore = now().addingTimeInterval(Self.backoff(attempts: $0.outbox[index].attempts))
+                let wait = after.map { min($0, 3600) } ?? Self.backoff(attempts: $0.outbox[index].attempts)
+                $0.outbox[index].notBefore = now().addingTimeInterval(wait)
             }
         case .stop(let failure):
             update { $0.outbox[index].failure = failure }

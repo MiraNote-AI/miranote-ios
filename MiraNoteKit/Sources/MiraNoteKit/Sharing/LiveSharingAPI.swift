@@ -39,11 +39,24 @@ public struct LiveSharingAPI: SharingAPI {
             request.httpBody = json
         }
         do {
-            let (data, status) = try await client.sendReturningStatus(request)
+            let (data, response) = try await client.sendAnyStatus(request)
+            let status = response.statusCode
+            guard (200..<300).contains(status) else {
+                let detail = data.isEmpty ? nil : String(data: data, encoding: .utf8)
+                throw SharingError.answer(status: status, detail: detail, retryAfter: Self.retryAfter(response))
+            }
             return Answer(data: data, status: status)
         } catch {
             throw SharingError(error)
         }
+    }
+
+    /// `Retry-After` in seconds (what the sharing routes send with a 429).
+    /// An HTTP date, or nothing, leaves it to the outbox's own backoff.
+    static func retryAfter(_ response: HTTPURLResponse) -> TimeInterval? {
+        guard let value = response.value(forHTTPHeaderField: "Retry-After"),
+              let seconds = TimeInterval(value.trimmingCharacters(in: .whitespaces)), seconds >= 0 else { return nil }
+        return seconds
     }
 
     private func decode<T: Decodable>(_ answer: Answer) throws -> T {

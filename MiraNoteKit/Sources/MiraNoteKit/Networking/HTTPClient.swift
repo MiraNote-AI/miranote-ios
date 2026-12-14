@@ -225,17 +225,25 @@ public struct HTTPClient: Sendable {
     /// `send`, with the 2xx status: some routes answer 200 or 201 (the
     /// sharing routes, ios #316).
     public func sendReturningStatus(_ request: URLRequest) async throws -> (data: Data, status: Int) {
+        try checked(await sendAnyStatus(request))
+    }
+
+    /// `send` without the status check: the answer, whatever its status,
+    /// for a caller that reads its headers (the sharing routes'
+    /// `Retry-After`, ios #316). Tokens, the 401 renewal and transport
+    /// failures are handled as in `send`.
+    public func sendAnyStatus(_ request: URLRequest) async throws -> (data: Data, response: HTTPURLResponse) {
         var request = request
         guard let userTokens, let token = try await userTokens.accessTokenIfSignedIn() else {
             if let betaToken {
                 request.setValue("Bearer \(betaToken)", forHTTPHeaderField: "Authorization")
             }
-            return try checked(await exchange(request))
+            return try await exchange(request)
         }
         request.setValue(UUID().uuidString, forHTTPHeaderField: "X-Request-ID")
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         let (data, response) = try await exchange(request)
-        guard response.statusCode == 401 else { return try checked((data, response)) }
+        guard response.statusCode == 401 else { return (data, response) }
         let renewed = try await userTokens.renewAccessToken(after: token)
         request.setValue("Bearer \(renewed)", forHTTPHeaderField: "Authorization")
         let retried = try await exchange(request)
@@ -246,7 +254,7 @@ public struct HTTPClient: Sendable {
             await userTokens.endSignIn(refused: renewed)
             throw AccountError.signedOut
         }
-        return try checked(retried)
+        return retried
     }
 
     private func exchange(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {

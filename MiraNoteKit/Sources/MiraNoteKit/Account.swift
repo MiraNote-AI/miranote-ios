@@ -22,6 +22,11 @@ public final class Account {
     /// Shows the sheet. Unset, nobody can sign in, so `permit()` says no.
     @ObservationIgnored public var present: (@MainActor () -> Void)?
 
+    /// Told when the writer signs in, signs out or deletes the account,
+    /// not when a sign-in ends by itself: shared collections are wiped on
+    /// the last two (ios #316). The journal is not.
+    @ObservationIgnored public var onAccountChange: (@MainActor (AccountChange) -> Void)?
+
     @ObservationIgnored private let store: TokenStore
     @ObservationIgnored private let api: AccountsAPI
     @ObservationIgnored private let apple: AppleCredentialProvider
@@ -81,6 +86,7 @@ public final class Account {
         // at the first request that needs a token.
         guard store.load() == tokens else { throw AccountError.notSaved }
         isSignedIn = true
+        onAccountChange?(.signedIn(userID: tokens.userID))
     }
 
     /// Forgets our tokens at once, then tells the server to revoke the
@@ -89,6 +95,7 @@ public final class Account {
     public func signOut() async {
         let tokens = store.load()
         forgetTokens()
+        onAccountChange?(.signedOut)
         if let tokens { try? await api.signOut(refreshToken: tokens.refreshToken) }
     }
 
@@ -98,8 +105,9 @@ public final class Account {
     /// says deleted, our tokens are forgotten; pages are never touched.
     /// Returns whether Apple was told too. A 401 means the sign-in had
     /// ended, which is also the server's answer once the account is marked
-    /// deleted, so it may already be gone; the dead tokens go. Signed out,
-    /// Apple is not asked: there is nothing to send its code with.
+    /// deleted, so it may already be gone; the dead tokens go, and shared
+    /// collections with them. Signed out, Apple is not asked: there is
+    /// nothing to send its code with.
     public func deleteAccount() async throws -> Bool {
         guard store.load() != nil else { throw AccountError.signedOut }
         // Apple first: the writer may take a while there, and the access
@@ -109,9 +117,11 @@ public final class Account {
         do {
             let appleRevoked = try await api.deleteAccount(accessToken: token, authorizationCode: code)
             forgetTokens()
+            onAccountChange?(.deleted)
             return appleRevoked
         } catch BackendError.server(status: 401, _) {
             forgetTokens()
+            onAccountChange?(.deleted)
             throw AccountError.signedOut
         }
     }
@@ -189,6 +199,14 @@ public final class Account {
     static func nonceHash(_ nonce: String) -> String {
         SHA256.hash(data: Data(nonce.utf8)).map { String(format: "%02x", $0) }.joined()
     }
+}
+
+/// What `Account.onAccountChange` reports.
+public enum AccountChange: Equatable, Sendable {
+    case signedIn(userID: String)
+    case signedOut
+    /// Deleted, or possibly deleted (a 401 to the delete).
+    case deleted
 }
 
 public enum AccountError: Error, Equatable, LocalizedError {

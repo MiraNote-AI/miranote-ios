@@ -527,6 +527,8 @@ struct HomeFlow: View {
         .onChange(of: path.isEmpty) {
             if path.isEmpty, chatVisit != nil, route == nil { route = .chat }
         }
+        // Shared collections pull when the app comes back and Home appears.
+        .sharedCollectionsPulls(onHome: path.isEmpty && route == nil)
         // The Appearance setting, applied live (a choice redraws at once).
         .environment(\.theme, Theme(appearance: settings.appearance))
         // Pages the bin let go of at launch take their photos, sounds and

@@ -63,7 +63,8 @@ final class DeleteAccountUITests: XCTestCase {
     }
 
     func testDeletingTheAccountSignsOutAndKeepsThePages() {
-        launch()
+        launch(["-SHARED-SEED"])
+        app.expectSharedCollections(1)
         writeAPage("lantern festival")
         openSettings()
         XCTAssertTrue(app.staticTexts["settings.signedIn"].waitForExistence(timeout: 5))
@@ -79,6 +80,7 @@ final class DeleteAccountUITests: XCTestCase {
         XCTAssertFalse(app.buttons["settings.deleteAccount"].exists)
 
         app.buttons["settings.back"].tap()
+        app.expectSharedCollections(0)
         let journal = app.buttons["collection.Daily Log"]
         XCTAssertTrue(journal.waitForExistence(timeout: 5))
         journal.tap()
@@ -128,7 +130,8 @@ final class DeleteAccountUITests: XCTestCase {
     /// does not say nothing was deleted, offers no Try again, and Settings
     /// shows signed out.
     func testAnEndedSignInSaysToSignInAgainAndOffersNoRetry() {
-        launch(["-DELETE-ACCOUNT-ENDED"])
+        launch(["-DELETE-ACCOUNT-ENDED", "-SHARED-SEED"])
+        app.expectSharedCollections(1)
         openSettings()
         deleteAccount()
 
@@ -139,6 +142,8 @@ final class DeleteAccountUITests: XCTestCase {
         XCTAssertFalse(app.buttons["deleteAccount.delete"].exists, "signed out, a try cannot reach the server")
         app.buttons["deleteAccount.cancel"].tap()
         XCTAssertTrue(app.buttons["settings.signIn"].waitForExistence(timeout: 5), "the dead tokens are gone")
+        app.buttons["settings.back"].tap()
+        app.expectSharedCollections(0)
     }
 
     func testOfflineSaysNothingWasDeletedAndKeepsTheSignIn() {

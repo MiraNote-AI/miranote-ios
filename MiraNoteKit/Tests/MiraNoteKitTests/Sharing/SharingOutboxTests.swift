@@ -219,6 +219,65 @@ final class SharingOutboxTests: XCTestCase {
         XCTAssertEqual(api.serverPage(page.id, in: collection)?.doc?.memory.title, "C", "the newest save wins")
     }
 
+    /// api #174: a 429 is `rate_limited` with `Retry-After`.
+    func testARateLimitWaitsForRetryAfterThenTheBackoffAgain() async throws {
+        let engine = engine()
+        _ = try XCTUnwrap(engine.createCollection(title: "Lisbon"))
+        api.failures["PUT collection"] = [.rateLimited(retryAfter: 40), .rateLimited(retryAfter: nil)]
+        await engine.drain()
+        XCTAssertEqual(engine.library.outbox.first?.notBefore, clock.addingTimeInterval(40))
+        clock.addTimeInterval(40)
+        await engine.drain()
+        XCTAssertEqual(engine.library.outbox.first?.notBefore, clock.addingTimeInterval(4), "no header: the backoff")
+        XCTAssertNil(engine.library.outbox.first?.failure)
+    }
+
+    /// api #174: `not_member` on a collection route means no longer in it.
+    func testNotAMemberDropsTheCollectionAndItsWaitingWrites() async throws {
+        let engine = engine()
+        let collection = try XCTUnwrap(engine.createCollection(title: "Lisbon"))
+        await engine.drain()
+        engine.enqueue(.renameCollection(title: "Porto"), in: collection)
+        engine.savePage(SharedPage(id: UUID(), author: signedIn!, doc: SharedPageDoc(memory: Memory(title: "x"))),
+                        in: collection)
+        api.failures["PUT collection"] = [.refused(status: 403, reason: .notMember, detail: nil)]
+        await engine.drain()
+        XCTAssertNil(engine.library.collection(collection))
+        XCTAssertEqual(engine.library.outbox, [])
+        XCTAssertEqual(engine.library.removals.map(\.why), [.removed])
+        XCTAssertEqual(api.calls.filter { $0 == "PUT page" }, [], "nothing more was sent for it")
+    }
+
+    /// Given up, a page takes the server's copy back: the sync passed it by
+    /// while the save waited.
+    func testDiscardingAStoppedSaveBringsBackTheServersPage() async throws {
+        let engine = engine()
+        let collection = try XCTUnwrap(engine.createCollection(title: "Lisbon"))
+        let saved = SharedPage(id: UUID(), author: signedIn!, doc: SharedPageDoc(memory: Memory(title: "on server")))
+        engine.savePage(saved, in: collection)
+        await engine.drain()
+        var edited = try XCTUnwrap(engine.library.collection(collection)?.pages.first)
+        edited.doc.memory.title = "too large"
+        engine.savePage(edited, in: collection)
+        api.failures["PUT page"] = [.refused(status: 413, reason: .docTooLarge, detail: nil)]
+        await engine.drain()
+        let stopped = try XCTUnwrap(engine.library.outbox.first)
+
+        await engine.discard(stopped.id)
+        let page = try XCTUnwrap(engine.library.collection(collection)?.pages.first)
+        XCTAssertEqual(page.doc.memory.title, "on server")
+        XCTAssertEqual(page.status, .synced)
+        XCTAssertEqual(engine.library.outbox, [])
+
+        // Never on the server: the page goes.
+        let unsent = SharedPage(id: UUID(), author: signedIn!, doc: SharedPageDoc(memory: Memory(title: "new")))
+        api.failures["PUT page"] = [.refused(status: 422, reason: .invalidDoc, detail: nil)]
+        engine.savePage(unsent, in: collection)
+        await engine.drain()
+        await engine.discard(try XCTUnwrap(engine.library.outbox.first).id)
+        XCTAssertEqual(engine.library.collection(collection)?.pages.map(\.id), [saved.id])
+    }
+
     func testDeletingWhatIsAlreadyGoneIsDone() async throws {
         let engine = engine()
         let collection = try XCTUnwrap(engine.createCollection(title: "Lisbon"))
