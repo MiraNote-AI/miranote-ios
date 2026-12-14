@@ -121,7 +121,8 @@ final class SignInUITests: XCTestCase {
     }
 
     func testSignOutFromSettingsAsksAgainAtTheNextAIAction() {
-        launch([])
+        launch(["-SHARED-SEED"])
+        app.expectSharedCollections(1)
         openSettings()
         XCTAssertTrue(app.staticTexts["settings.signedIn"].waitForExistence(timeout: 5))
         let signOut = app.buttons["settings.signOut"]
@@ -131,6 +132,7 @@ final class SignInUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["settings.signedIn"].exists)
         app.buttons["settings.back"].tap()
         XCTAssertTrue(app.buttons["Start a memory"].waitForExistence(timeout: 5))
+        app.expectSharedCollections(0)
 
         startWriting("tea")
         expand()

@@ -54,6 +54,7 @@ public final class SharingEngine {
         self.unmetered = unmetered
         self.runsOnItsOwn = runsOnItsOwn
         library = store.load()
+        wipeIfNotTheSignedInAccount()
     }
 
     /// Changes the library and writes it at once: the outbox survives a
