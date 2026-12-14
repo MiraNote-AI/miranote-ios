@@ -194,7 +194,8 @@ extension SharingEngine {
                 if $0.origins[key]?.isEmpty == true { $0.origins[key] = nil }
             }
             if why != .left, !$0.removals.contains(where: { $0.collectionID == collectionID }) {
-                $0.removals.append(SharedRemoval(collectionID: collectionID, title: collection.title, why: why))
+                $0.removals.append(SharedRemoval(collectionID: collectionID, title: collection.title, why: why,
+                                                 ownerName: collection.name(of: collection.ownerID)))
             }
         }
         forgetUnused(files)

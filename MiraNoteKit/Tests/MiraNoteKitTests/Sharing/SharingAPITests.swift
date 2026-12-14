@@ -179,7 +179,8 @@ final class SharingAPITests: XCTestCase {
         let member = try await api(200, #"{"user_id": "u3", "role": "viewer", "display_name": "Sam", "#
                                    + #""joined_at": "2026-12-12T10:00:00+00:00"}"#)
             .setRole(.viewer, of: "u3", in: collection)
-        XCTAssertEqual(member, SharedMember(userID: "u3", displayName: "Sam", role: .viewer))
+        XCTAssertEqual(member, SharedMember(userID: "u3", displayName: "Sam", role: .viewer,
+                                            joinedAt: Date(timeIntervalSince1970: 1_797_069_600)))
     }
 
     /// A resync names every page there is (ios #316's contract for api #176).

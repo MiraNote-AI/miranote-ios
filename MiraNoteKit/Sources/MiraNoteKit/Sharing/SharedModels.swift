@@ -24,15 +24,21 @@ public struct SharedMember: Codable, Equatable, Sendable, Identifiable {
     public var userID: String
     public var displayName: String?
     public var role: SharedRole
+    /// When they joined, for the members list's "Joined Dec 9"; nil when
+    /// the answer did not say (route 6 sends it; the sync, api #176, may).
+    public var joinedAt: Date?
 
     public var id: String { userID }
 
-    enum CodingKeys: String, CodingKey { case userID = "user_id", displayName = "display_name", role }
+    enum CodingKeys: String, CodingKey {
+        case userID = "user_id", displayName = "display_name", role, joinedAt = "joined_at"
+    }
 
-    public init(userID: String, displayName: String? = nil, role: SharedRole) {
+    public init(userID: String, displayName: String? = nil, role: SharedRole, joinedAt: Date? = nil) {
         self.userID = userID
         self.displayName = displayName
         self.role = role
+        self.joinedAt = joinedAt
     }
 }
 
@@ -153,11 +159,14 @@ public struct SharedRemoval: Codable, Equatable, Sendable {
     public var collectionID: UUID
     public var title: String
     public var why: Why
+    /// The owner's name when it left this phone: "Ann deleted Lisbon".
+    public var ownerName: String?
 
-    public init(collectionID: UUID, title: String, why: Why) {
+    public init(collectionID: UUID, title: String, why: Why, ownerName: String? = nil) {
         self.collectionID = collectionID
         self.title = title
         self.why = why
+        self.ownerName = ownerName
     }
 }
 
