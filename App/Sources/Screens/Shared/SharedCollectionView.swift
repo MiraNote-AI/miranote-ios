@@ -94,6 +94,8 @@ struct SharedCollectionView: View {
             .accessibilityLabel("Members")
             .accessibilityValue(Text(verbatim: "\(collection?.members.count ?? 0)"))
             .accessibilityIdentifier("shared.members")
+            // Invite and Rename (ios #317).
+            if let collection { SharedCollectionMenu(collection: collection) }
         }
         .padding(.horizontal, Metrics.screenPadding)
         .padding(.vertical, 8)

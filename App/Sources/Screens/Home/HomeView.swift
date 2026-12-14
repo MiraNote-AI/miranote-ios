@@ -315,13 +315,8 @@ struct HomeView: View {
             // Shared collections, after the journal's (ios #319).
             SharedHomeCards(after: viewModel.collections.count)
 
-            Button {
-                addingCollection = true
-            } label: {
-                newCollectionCard
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("collection.new")
+            // With sharing, it offers a shared collection too (ios #317).
+            NewCollectionTile(onNewJournal: { addingCollection = true }, card: { newCollectionCard })
         }
     }
 

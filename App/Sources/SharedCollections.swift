@@ -26,6 +26,17 @@ enum SharedCollections {
     /// The signed-in writer, whose pages read "Added by you".
     static var me: String? { Account.shared.userID }
 
+    /// "Share to..." picked a shared collection for a saved journal page
+    /// (ios #317). SEAM for IOS-5 (#320): copy the page in here -- its
+    /// files into `Shared/media`, `engine.savePage(_:newFiles:in:)`, and
+    /// its `SharedOrigin` -- and open the collection. v0 copies nothing.
+    static func addPage(_ memory: Memory, to collectionID: UUID) {
+        #if DEBUG
+        let title = engine?.library.collection(collectionID)?.title ?? ""
+        UITestShareToLog.shared.last = "\(memory.title) -> \(title)"
+        #endif
+    }
+
     /// People whose content this phone hides (design.md 11). SEAM: nobody
     /// yet. The sync is to list them as `blocked_user_ids` (API-4, api
     /// #176) once blocking exists (API-6, api #178); neither the sync
@@ -72,13 +83,37 @@ enum SharedCollections {
         if arguments.contains("-SHARED-STORY") {
             UITestSharedStory.tell(engine: engine, store: store, api: api)
         } else if arguments.contains("-SHARED-SEED") {
-            api.serverCreate(UUID(), title: "Lisbon", owner: api.me, members: [api.me: .owner])
+            seed(api, role: arguments.firstIndex(of: "-SHARED-SEED-ROLE")
+                .flatMap { arguments.indices.contains($0 + 1) ? SharedRole(rawValue: arguments[$0 + 1]) : nil })
             Task { await engine.pull(.joined) }
         }
         return engine
     }
+
+    /// `-SHARED-SEED`: "Lisbon", the account's own; with `-SHARED-SEED-ROLE
+    /// editor|viewer`, Ann's, with the account in it in that role (ios #317).
+    private static func seed(_ api: FakeSharingAPI, role: SharedRole?) {
+        guard let role, role != .owner else {
+            api.serverCreate(UUID(), title: "Lisbon", owner: api.me, members: [api.me: .owner])
+            return
+        }
+        api.serverSetName("Ann Lee", for: UITestSharedStory.ann)
+        api.serverCreate(UUID(), title: "Lisbon", owner: UITestSharedStory.ann,
+                         members: [UITestSharedStory.ann: .owner, api.me: role])
+    }
     #endif
 }
+
+#if DEBUG
+/// -UITEST: the last page "Share to..." handed over, for a test to read
+/// on Home (`debug.shareTo`) until IOS-5 copies pages.
+@MainActor
+@Observable
+final class UITestShareToLog {
+    static let shared = UITestShareToLog()
+    var last = ""
+}
+#endif
 
 /// Whether the phone is online, and on Wi-Fi or wired outside Low Data
 /// Mode: where every shared file may come down, not only snapshots and
@@ -141,6 +176,11 @@ struct SharedCollectionsProbe: View {
                 .opacity(0.01)
                 .frame(width: 1, height: 1)
                 .accessibilityIdentifier("debug.sharedCollections")
+            Text(verbatim: UITestShareToLog.shared.last)
+                .font(.system(size: 1))
+                .opacity(0.01)
+                .frame(width: 1, height: 1)
+                .accessibilityIdentifier("debug.shareTo")
         }
     }
 }

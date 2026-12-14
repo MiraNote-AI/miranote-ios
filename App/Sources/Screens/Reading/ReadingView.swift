@@ -60,6 +60,7 @@ struct ReadingView: View {
                     if let shared {
                         if shared.offersWhoAddedWhat { WhoAddedWhatToggle(isOn: $showsWhoAddedWhat) }
                     } else {
+                        ShareToButton(memory: memory)
                         circleButton("pencil", id: "reading.edit", action: onEdit)
                     }
                 }

@@ -71,6 +71,9 @@ extension PhotoTriggerUITests {
             app.swipeUp()
         }
         add.tap()
+        // With sharing, the tile offers a journal or a shared collection (ios #317).
+        let journal = app.buttons["collection.new.journal"]
+        if journal.waitForExistence(timeout: 2) { journal.tap() }
         let alert = app.alerts["New collection"]
         XCTAssertTrue(alert.waitForExistence(timeout: 5))
         XCTAssertLessThan(Date().timeIntervalSince(launched), 25, "the alert was up before the push came")
