@@ -183,6 +183,45 @@ final class SharingAPITests: XCTestCase {
                                             joinedAt: Date(timeIntervalSince1970: 1_797_069_600)))
     }
 
+    /// Route 11 as api #174 and #175 answer it, asked signed out (no token
+    /// at all), and route 12 with the name that answers `profile_required`
+    /// (ios #318).
+    func testALinkIsPreviewedSignedOutAndJoinedWithAName() async throws {
+        let token = "Xb3kQ9-r_T0aZ8mNpL2vW7yH4cD6eF1gJ5uK0oS3tA9"
+        let preview = #"{"collection": {"title": "Porto", "owner_name": null, "member_count": 3, "#
+            + #""page_count": 12, "cover_url": "https://r2.test/c/1/2?X-Amz-Signature=abc"}, "role": "viewer", "#
+            + #""expires_at": "2026-12-28T10:00:00+00:00", "member": false}"#
+        StubURLProtocol.handler = { [unowned self] request in
+            seen.append(Seen(method: request.httpMethod ?? "", path: request.url?.path ?? "", body: [:],
+                             auth: request.value(forHTTPHeaderField: "Authorization")))
+            return (HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!,
+                    Data(preview.utf8))
+        }
+        let signedOut = Account(store: InMemoryTokenStore(nil), api: FakeAccountsAPI(), apple: FakeApple())
+        let session = StubURLProtocol.makeSession()
+        let anonymous = LiveSharingAPI(baseURL: base, client: HTTPClient(session: session, betaToken: nil,
+                                                                         userTokens: signedOut), storage: session)
+        let info = try await anonymous.linkInfo(token: token)
+        XCTAssertEqual(seen.map { "\($0.method) \($0.path)" }, ["GET /shared/links/\(token)"])
+        XCTAssertNil(seen[0].auth, "signed out: no token, never the beta one")
+        XCTAssertNil(info.collection.ownerName)
+        XCTAssertEqual(info.collection.memberCount, 3)
+        XCTAssertEqual(info.collection.pageCount, 12)
+        XCTAssertEqual(info.collection.coverURL?.host(), "r2.test")
+        XCTAssertEqual(info.role, .viewer)
+        XCTAssertFalse(info.member)
+
+        seen = []
+        let collection = UUID()
+        _ = try await api(200, #"{"collection_id": "\#(collection.uuidString)", "role": "viewer"}"#)
+            .join(token: token, displayName: "Mia")
+        XCTAssertEqual(seen.map { "\($0.method) \($0.path)" }, ["POST /shared/links/\(token)/join"])
+        XCTAssertEqual(seen[0].body["display_name"] as? String, "Mia")
+        XCTAssertEqual(seen[0].auth, "Bearer access-1")
+        let suspended = await failure(403, #"{"reason": "suspended", "detail": "Your sharing is suspended."}"#)
+        XCTAssertEqual(suspended, .refused(status: 403, reason: .suspended, detail: "Your sharing is suspended."))
+    }
+
     /// A resync names every page there is (ios #316's contract for api #176).
     func testAResyncReadsItsPageIDs() async throws {
         let page = UUID()

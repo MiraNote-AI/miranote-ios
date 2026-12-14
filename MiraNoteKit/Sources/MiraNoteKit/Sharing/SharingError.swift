@@ -9,6 +9,8 @@ public enum SharingReason: Equatable, Sendable {
     case versionConflict(currentVersion: Int)
     case forbiddenRole, invalidDoc, assetMissing, authorMismatch, docTooLarge, pageLimit
     case tooLarge, unsupportedType, quotaExceeded(used: Int64, limit: Int64), notMember, notAnEditor
+    /// The account's sharing writes and joins are refused (api #178).
+    case suspended
     /// A code this build does not know, or none ("").
     case other(String)
 
@@ -20,7 +22,7 @@ public enum SharingReason: Equatable, Sendable {
         "forbidden_role": .forbiddenRole, "invalid_doc": .invalidDoc, "asset_missing": .assetMissing,
         "author_mismatch": .authorMismatch, "doc_too_large": .docTooLarge, "page_limit": .pageLimit,
         "too_large": .tooLarge, "unsupported_type": .unsupportedType, "not_member": .notMember,
-        "not_an_editor": .notAnEditor
+        "not_an_editor": .notAnEditor, "suspended": .suspended
     ]
 
     /// Reads a refusal's body. Extra fields sit beside `reason`:

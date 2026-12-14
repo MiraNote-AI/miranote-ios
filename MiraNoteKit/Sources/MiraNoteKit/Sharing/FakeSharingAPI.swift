@@ -22,6 +22,16 @@ public final class FakeSharingAPI: SharingAPI {
         var feedStart = 0
         /// The live invite link of each role (design.md 3: one per role).
         var links: [SharedRole: SharedLink] = [:]
+        /// Removed by the owner, or blocked by them: a link lets them in no more.
+        var barred: Set<String> = []
+    }
+
+    /// An invite link the server keeps, by its token (routes 11 and 12).
+    struct LinkRow {
+        var collection: UUID
+        var role: SharedRole
+        var expiresAt: Date
+        var revoked = false
     }
 
     /// The signed-in caller.
@@ -43,14 +53,17 @@ public final class FakeSharingAPI: SharingAPI {
     private var linksMade = 0
     var collections: [UUID: Collection] = [:]
     var removals: [UUID: SharedRemoval.Why] = [:]
-    private var names: [String: String] = [:]
+    var linkRows: [String: LinkRow] = [:]
+    /// The caller's sharing is suspended (api #178): joins are refused.
+    public var suspended = false
+    var names: [String: String] = [:]
     private var registered: [UUID: AssetRegistration] = [:]
 
     public init(me: String = "00000000-0000-4000-8000-000000000001") {
         self.me = me
     }
 
-    private func record(_ route: String) async throws {
+    func record(_ route: String) async throws {
         calls.append(route)
         await gate?(route)
         if var queued = failures[route], !queued.isEmpty {
@@ -60,7 +73,7 @@ public final class FakeSharingAPI: SharingAPI {
         }
     }
 
-    private func refuse(_ status: Int, _ reason: SharingReason) -> SharingError {
+    func refuse(_ status: Int, _ reason: SharingReason) -> SharingError {
         .refused(status: status, reason: reason, detail: nil)
     }
 
@@ -70,7 +83,7 @@ public final class FakeSharingAPI: SharingAPI {
         return collection
     }
 
-    private func bump(_ id: UUID, page: UUID?) -> Int {
+    func bump(_ id: UUID, page: UUID?) -> Int {
         collections[id]!.seq += 1
         let seq = collections[id]!.seq
         collections[id]!.feed.append((seq, page))
@@ -190,27 +203,6 @@ public final class FakeSharingAPI: SharingAPI {
 
     public func revokeLink(_ linkID: UUID, in collection: UUID) async throws {
         try await record("DELETE link")
-    }
-
-    public func linkInfo(token: String) async throws -> SharedLinkInfo {
-        try await record("GET link")
-        throw refuse(404, .notFound)
-    }
-
-    /// The token is the collection id, joining as an editor, or
-    /// `<id>:viewer` (a link's own token, `<id>:<role>:<n>`, too). A
-    /// member already in keeps their role (api #174).
-    public func join(token: String, displayName: String?) async throws -> JoinAnswer {
-        try await record("POST join")
-        let parts = token.split(separator: ":")
-        guard let id = parts.first.flatMap({ UUID(uuidString: String($0)) }), collections[id] != nil else {
-            throw refuse(404, .notFound)
-        }
-        if let role = collections[id]?.members[me] { return JoinAnswer(collectionID: id, role: role) }
-        let role: SharedRole = parts.dropFirst().first == "viewer" ? .viewer : .editor
-        collections[id]?.members[me] = role
-        _ = bump(id, page: nil)
-        return JoinAnswer(collectionID: id, role: role)
     }
 
     public func putPage(_ pageID: UUID, in collection: UUID, save: PageSave) async throws -> PageSaved {

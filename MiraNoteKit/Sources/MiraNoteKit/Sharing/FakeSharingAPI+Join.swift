@@ -1,0 +1,84 @@
+import Foundation
+
+// MARK: - Opening a link and joining (routes 11 and 12, api #174)
+
+extension FakeSharingAPI {
+    /// As api #174 and #175: a valid link's invite, with the cover of the
+    /// newest page that has a snapshot here. 404 for no such token; 410
+    /// for an expired or reset link, or a deleted collection.
+    public func linkInfo(token: String) async throws -> SharedLinkInfo {
+        try await record("GET link")
+        let (id, row) = try open(token)
+        if let row, row.revoked { throw refuse(410, .linkRevoked) }
+        if let row, row.expiresAt <= now() { throw refuse(410, .linkExpired) }
+        let collection = collections[id]!
+        let cover = collection.pages.values.filter { page in
+            page.snapshotAssetID.map { assets[$0] != nil } ?? false
+        }.max { $0.seq < $1.seq }?.snapshotAssetID
+        let coverURL = cover.map { URL(string: "https://storage.miranote.test/get/\($0.uuidString)")! }
+        return SharedLinkInfo(
+            collection: .init(title: collection.title, ownerName: names[collection.ownerID],
+                              memberCount: collection.members.count, pageCount: collection.pages.count,
+                              coverURL: coverURL),
+            role: row?.role ?? .editor, expiresAt: row?.expiresAt ?? now().addingTimeInterval(14 * 24 * 3600),
+            member: collection.members[me] != nil)
+    }
+
+    /// As api #174, its checks in its order: a suspended caller; the
+    /// token; a member already in keeps their role, through any link;
+    /// an expired or reset link; removed or blocked; 10 members; no name
+    /// (`profile_required`, or the sent `displayName` becomes it).
+    /// `link(for:)`'s tokens join too, and a bare collection id (or
+    /// `<id>:viewer`) as before.
+    public func join(token: String, displayName: String?) async throws -> JoinAnswer {
+        try await record("POST join")
+        if suspended { throw refuse(403, .suspended) }
+        let (id, row) = try open(token)
+        let collection = collections[id]!
+        if let role = collection.members[me] { return JoinAnswer(collectionID: id, role: role) }
+        if let row, row.revoked { throw refuse(410, .linkRevoked) }
+        if let row, row.expiresAt <= now() { throw refuse(410, .linkExpired) }
+        if collection.barred.contains(me) { throw refuse(403, .cannotJoin) }
+        if collection.members.count >= 10 { throw refuse(409, .collectionFull) }
+        if names[me] == nil {
+            guard let displayName else { throw refuse(409, .profileRequired) }
+            guard let name = SharedNaming.displayName(displayName) else { throw refuse(422, .invalidName) }
+            names[me] = name
+        }
+        let role = row?.role ?? (token.split(separator: ":").dropFirst().first == "viewer" ? .viewer : .editor)
+        collections[id]?.members[me] = role
+        collections[id]?.joined[me] = now()
+        _ = bump(id, page: nil)
+        return JoinAnswer(collectionID: id, role: role)
+    }
+
+    /// The collection a token opens, and its link when the server keeps one.
+    private func open(_ token: String) throws -> (UUID, LinkRow?) {
+        if let row = linkRows[token] {
+            guard collections[row.collection] != nil else { throw refuse(410, .collectionDeleted) }
+            return (row.collection, row)
+        }
+        guard let id = token.split(separator: ":").first.flatMap({ UUID(uuidString: String($0)) }),
+              collections[id] != nil else { throw refuse(404, .notFound) }
+        return (id, nil)
+    }
+
+    /// A link the server keeps: `token` opens `collection` in `role`.
+    public func serverLink(_ token: String, to collection: UUID, role: SharedRole, expiresAt: Date? = nil,
+                           revoked: Bool = false) {
+        linkRows[token] = LinkRow(collection: collection, role: role,
+                                  expiresAt: expiresAt ?? now().addingTimeInterval(14 * 24 * 3600), revoked: revoked)
+    }
+
+    /// The owner removed `userID`, or blocked them.
+    public func serverBar(_ userID: String, from collection: UUID) {
+        collections[collection]?.members[userID] = nil
+        collections[collection]?.barred.insert(userID)
+    }
+
+    /// The owner deleted the collection: its links answer 410 `collection_deleted`.
+    public func serverDeleteCollection(_ id: UUID) {
+        collections[id] = nil
+        removals[id] = .deleted
+    }
+}
