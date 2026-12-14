@@ -112,9 +112,11 @@ extension SharingEngine {
         if library.outbox.contains(where: {
             $0.collectionID == remote.id && ($0.kind == .leave || $0.kind == .deleteCollection)
         }) { return }
+        // A rename made here and not yet sent keeps its title.
+        let keepsTitle = hasWaitingTitle(remote.id)
         update {
             if let index = $0.collections.firstIndex(where: { $0.id == remote.id }) {
-                $0.collections[index].title = remote.title
+                if !keepsTitle { $0.collections[index].title = remote.title }
                 $0.collections[index].ownerID = remote.ownerID
                 $0.collections[index].coverPageID = remote.coverPageID
                 $0.collections[index].role = remote.role

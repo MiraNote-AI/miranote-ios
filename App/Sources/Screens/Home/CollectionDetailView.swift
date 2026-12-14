@@ -14,6 +14,8 @@ struct CollectionDetailView: View {
 
     @Environment(\.theme) private var theme
     @State private var datingNote: Memory?
+    /// The page "Share to..." picks a shared collection for (ios #317).
+    @State private var sharingNote: Memory?
     @State private var pickedDate = Date.now
 
     private var collection: MemoryCollection? {
@@ -74,6 +76,7 @@ struct CollectionDetailView: View {
             // A system sheet: light whatever the theme.
             .preferredColorScheme(.light)
         }
+        .sheet(item: $sharingNote) { ShareToSheet(memory: $0) }
         .safeAreaInset(edge: .bottom) {
             Button(action: onNewMemory) {
                 Text("+ New memory")
@@ -188,6 +191,9 @@ struct CollectionDetailView: View {
                 datingNote = memory
             } label: {
                 Label("Change date", systemImage: "calendar")
+            }
+            if SharedCollections.engine != nil, !memory.isDraft {
+                Button { sharingNote = memory } label: { Label("Share to...", systemImage: "person.2") }
             }
             ForEach(otherCollections) { destination in
                 Button {

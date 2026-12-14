@@ -1189,6 +1189,18 @@
         }
       }
     },
+    "Anyone with this link can see the pages in this collection until %@." : {
+      "comment" : "Invite sheet: when the links stop working (a date such as Dec 28).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 %@ 之前，拿到此链接的任何人都能看到这个合集里的页面。"
+          }
+        }
+      }
+    },
     "Appearance" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1457,6 +1469,18 @@
         }
       }
     },
+    "By sharing you agree to the community rules." : {
+      "comment" : "First share: the terms line. The part 'community rules' is a link and must appear word for word inside this sentence.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共享即表示你同意社区规则。"
+          }
+        }
+      }
+    },
     "CHOOSE YOUR LOOK" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1479,6 +1503,18 @@
         }
       }
     },
+    "Can add pages" : {
+      "comment" : "Invite sheet: the link that lets people join as editors.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可添加页面"
+          }
+        }
+      }
+    },
     "Can go out" : {
       "comment" : "Photo trigger debug screen (testers only).",
       "extractionState" : "manual",
@@ -1487,6 +1523,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "可以推"
+          }
+        }
+      }
+    },
+    "Can view" : {
+      "comment" : "Invite sheet: the link that lets people join as viewers.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仅可查看"
           }
         }
       }
@@ -2004,6 +2052,18 @@
         }
       }
     },
+    "Copy" : {
+      "comment" : "Invite sheet: copy the link.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "复制"
+          }
+        }
+      }
+    },
     "Copy the ledger" : {
       "comment" : "Photo trigger debug screen (testers only).",
       "extractionState" : "manual",
@@ -2096,6 +2156,18 @@
         }
       }
     },
+    "Couldn't rename to %@" : {
+      "comment" : "Home alert: the server refused the new name (the name).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法重命名为“%@”"
+          }
+        }
+      }
+    },
     "Couldn't rewrite -- try again?" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2125,6 +2197,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "保存失败，请重试"
+          }
+        }
+      }
+    },
+    "Couldn't share %@" : {
+      "comment" : "Home alert: the server refused to make the shared collection (its name).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法共享“%@”"
           }
         }
       }
@@ -3368,6 +3452,18 @@
         }
       }
     },
+    "How should others see you?" : {
+      "comment" : "First share: asks for the display name other members see.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "希望大家怎么称呼你？"
+          }
+        }
+      }
+    },
     "Hue" : {
       "comment" : "VoiceOver.",
       "extractionState" : "manual",
@@ -3530,6 +3626,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "首次优惠：前 %1$@ 免费，之后 %2$@。"
+          }
+        }
+      }
+    },
+    "Invite" : {
+      "comment" : "Shared collection menu: open the invite links.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "邀请"
+          }
+        }
+      }
+    },
+    "Invite to %@" : {
+      "comment" : "Invite sheet title: the shared collection's name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "邀请加入“%@”"
           }
         }
       }
@@ -3827,6 +3947,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "亚麻白"
+          }
+        }
+      }
+    },
+    "Lisbon, May" : {
+      "comment" : "New shared collection sheet: example name shown as the field's placeholder.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "五月的里斯本"
           }
         }
       }
@@ -4711,6 +4843,18 @@
         }
       }
     },
+    "Name it, then invite people." : {
+      "comment" : "New shared collection sheet: the line under the title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先起个名字，再邀请别人加入。"
+          }
+        }
+      }
+    },
     "Name your new notebook." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4778,6 +4922,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新页面"
+          }
+        }
+      }
+    },
+    "New shared collection" : {
+      "comment" : "Home's New collection tile and Share to...: make a collection others can join.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新建共享合集"
           }
         }
       }
@@ -5437,6 +5593,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "只能看到部分照片"
+          }
+        }
+      }
+    },
+    "Only the owner can do that." : {
+      "comment" : "Sharing: the writer's role does not allow it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只有所有者才能这样做。"
           }
         }
       }
@@ -6542,6 +6710,18 @@
         }
       }
     },
+    "Rename" : {
+      "comment" : "Shared collection menu (owner): rename the collection; also the rename alert's title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重命名"
+          }
+        }
+      }
+    },
     "Repeat plan numbers" : {
       "comment" : "Photo trigger debug screen, repeat plan (testers only).",
       "extractionState" : "manual",
@@ -6622,6 +6802,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重置"
+          }
+        }
+      }
+    },
+    "Reset both links?" : {
+      "comment" : "Invite sheet: confirm title before resetting the links.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要重置两个链接吗？"
+          }
+        }
+      }
+    },
+    "Reset links" : {
+      "comment" : "Invite sheet (owner only): make new links; the old ones stop working.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重置链接"
           }
         }
       }
@@ -7231,6 +7435,18 @@
         }
       }
     },
+    "Share to..." : {
+      "comment" : "On a saved page: pick a shared collection to add it to.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共享到…"
+          }
+        }
+      }
+    },
     "Shared" : {
       "comment" : "VoiceOver value of a shared collection's card on Home. Glossary: collection = 合集.",
       "extractionState" : "manual",
@@ -7357,6 +7573,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "同族主题休息 %lld 天"
+          }
+        }
+      }
+    },
+    "Sign in again in Settings to share." : {
+      "comment" : "Sharing: the sign-in ended.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在设置中重新登录后再共享。"
           }
         }
       }
@@ -7488,6 +7716,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "出了点问题，请稍后再试。"
+          }
+        }
+      }
+    },
+    "Something went wrong. Try again." : {
+      "comment" : "Sharing: any other failure.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "出了点问题，请再试一次。"
           }
         }
       }
@@ -8176,6 +8416,18 @@
         }
       }
     },
+    "The links you sent stop working. People already in the collection stay." : {
+      "comment" : "Invite sheet: what resetting does.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你发出的链接将失效，已加入的人不受影响。"
+          }
+        }
+      }
+    },
     "The photo I was working on is gone, so I left everything as is." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8743,6 +8995,18 @@
         }
       }
     },
+    "Too many tries. Try again in a little while." : {
+      "comment" : "Sharing: the server's rate limit.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尝试次数太多，请稍后再试。"
+          }
+        }
+      }
+    },
     "Total %@ (base %@ x %@)" : {
       "comment" : "Photo trigger debug screen (testers only).",
       "extractionState" : "manual",
@@ -9044,6 +9308,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最多 %lld 个字符。"
+          }
+        }
+      }
+    },
+    "Use 1 to 40 characters." : {
+      "comment" : "Sharing: a display name the server refuses.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请输入 1 到 40 个字符。"
+          }
+        }
+      }
+    },
+    "Use 1 to 80 characters." : {
+      "comment" : "Sharing: a collection name the server refuses.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请输入 1 到 80 个字符。"
           }
         }
       }
@@ -9473,6 +9761,18 @@
         }
       }
     },
+    "You can make up to 50 shared collections." : {
+      "comment" : "Sharing: the owned collection limit was reached.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你最多可以创建 50 个共享合集。"
+          }
+        }
+      }
+    },
     "You can no longer add to this collection" : {
       "comment" : "Why a shared page did not upload (no longer an editor or a member).",
       "extractionState" : "manual",
@@ -9508,6 +9808,18 @@
         }
       }
     },
+    "You're no longer in this collection." : {
+      "comment" : "Sharing: removed from the collection, or it was deleted.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你已不在这个合集中。"
+          }
+        }
+      }
+    },
     "You're offline, so nothing was deleted. Connect to the internet and try again." : {
       "comment" : "Settings > Delete account (api #95 step 6): error: no network.",
       "extractionState" : "manual",
@@ -9528,6 +9840,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你现在没有联网。请检查网络后再试一次。"
+          }
+        }
+      }
+    },
+    "You're offline. Invite links need a connection." : {
+      "comment" : "Invite sheet offline.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你目前处于离线状态，邀请链接需要联网才能获取。"
           }
         }
       }
@@ -9662,6 +9986,18 @@
         }
       }
     },
+    "Your name" : {
+      "comment" : "First share: placeholder of the display name field.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的名字"
+          }
+        }
+      }
+    },
     "Your name appears on your profile." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9669,6 +10005,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的名字会显示在个人资料上。"
+          }
+        }
+      }
+    },
+    "Your name shows on the pages you add and in the members list." : {
+      "comment" : "First share: what the display name is used for.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的名字会显示在你添加的页面上，也会出现在成员列表里。"
           }
         }
       }
@@ -9957,6 +10305,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已收起"
+          }
+        }
+      }
+    },
+    "community rules" : {
+      "comment" : "The linked words inside 'By sharing you agree to the community rules.' Must match that sentence's translation exactly.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "社区规则"
           }
         }
       }

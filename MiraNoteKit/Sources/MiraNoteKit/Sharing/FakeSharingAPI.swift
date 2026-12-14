@@ -20,6 +20,8 @@ public final class FakeSharingAPI: SharingAPI {
         var feed: [(seq: Int, page: UUID?)] = []
         /// Changes before this were pruned: an older cursor resyncs.
         var feedStart = 0
+        /// The live invite link of each role (design.md 3: one per role).
+        var links: [SharedRole: SharedLink] = [:]
     }
 
     /// The signed-in caller.
@@ -35,6 +37,10 @@ public final class FakeSharingAPI: SharingAPI {
     /// Awaited before a route answers, to hold a call mid-flight.
     public var gate: (@MainActor (String) async -> Void)?
     public private(set) var assets: [UUID: Data] = [:]
+    /// The server's clock, for link expiry.
+    public var now: () -> Date = Date.init
+    /// Links made so far: each new one gets a new token.
+    private var linksMade = 0
     var collections: [UUID: Collection] = [:]
     var removals: [UUID: SharedRemoval.Why] = [:]
     private var names: [String: String] = [:]
@@ -182,13 +188,6 @@ public final class FakeSharingAPI: SharingAPI {
         _ = bump(collection, page: nil)
     }
 
-    public func link(for collection: UUID, role: SharedRole, reset: Bool) async throws -> SharedLink {
-        try await record("POST link")
-        _ = try member(collection)
-        return SharedLink(linkID: UUID(), role: role, url: URL(string: "https://share.miranote.test/s/token")!,
-                          expiresAt: Date().addingTimeInterval(14 * 24 * 3600))
-    }
-
     public func revokeLink(_ linkID: UUID, in collection: UUID) async throws {
         try await record("DELETE link")
     }
@@ -199,7 +198,8 @@ public final class FakeSharingAPI: SharingAPI {
     }
 
     /// The token is the collection id, joining as an editor, or
-    /// `<id>:viewer`. A member already in keeps their role (api #174).
+    /// `<id>:viewer` (a link's own token, `<id>:<role>:<n>`, too). A
+    /// member already in keeps their role (api #174).
     public func join(token: String, displayName: String?) async throws -> JoinAnswer {
         try await record("POST join")
         let parts = token.split(separator: ":")
@@ -207,7 +207,7 @@ public final class FakeSharingAPI: SharingAPI {
             throw refuse(404, .notFound)
         }
         if let role = collections[id]?.members[me] { return JoinAnswer(collectionID: id, role: role) }
-        let role: SharedRole = parts.last == "viewer" ? .viewer : .editor
+        let role: SharedRole = parts.dropFirst().first == "viewer" ? .viewer : .editor
         collections[id]?.members[me] = role
         _ = bump(id, page: nil)
         return JoinAnswer(collectionID: id, role: role)
@@ -298,6 +298,29 @@ public final class FakeSharingAPI: SharingAPI {
     }
 }
 
+// MARK: - Invite links
+
+extension FakeSharingAPI {
+    /// As api #174: owner and editors get the live link of a role, made
+    /// when first asked for, for 14 days; only the owner resets it (Q5,
+    /// Q14). Its token joins (`join(token:)`): `<id>:<role>:<n>`.
+    public func link(for collection: UUID, role: SharedRole, reset: Bool) async throws -> SharedLink {
+        try await record("POST link")
+        let found = try member(collection)
+        guard role != .owner else { throw refuse(422, .other("invalid_role")) }
+        guard found.members[me] != .viewer, !reset || found.members[me] == .owner else {
+            throw refuse(403, .forbiddenRole)
+        }
+        if !reset, let live = found.links[role], live.expiresAt > now() { return live }
+        linksMade += 1
+        let token = "\(collection.uuidString.lowercased()):\(role.rawValue):\(linksMade)"
+        let link = SharedLink(linkID: UUID(), role: role, url: URL(string: "https://share.miranote.test/s/\(token)")!,
+                              expiresAt: now().addingTimeInterval(14 * 24 * 3600))
+        collections[collection]?.links[role] = link
+        return link
+    }
+}
+
 // MARK: - Test helpers: the other members, and what the server holds
 
 extension FakeSharingAPI {
@@ -345,6 +368,12 @@ extension FakeSharingAPI {
     }
 
     public func serverHasCollection(_ id: UUID) -> Bool { collections[id] != nil }
+
+    /// The collection's title on the server.
+    public func serverTitle(of id: UUID) -> String? { collections[id]?.title }
+
+    /// The name the caller set (route 2).
+    public var serverDisplayName: String? { names[me] }
 
     /// Bytes another member uploaded.
     public func serverStore(asset id: UUID, data: Data) {

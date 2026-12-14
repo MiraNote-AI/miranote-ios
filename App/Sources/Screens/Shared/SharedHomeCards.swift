@@ -60,6 +60,7 @@ struct SharedRemovalNotices: View {
                     !notices.contains { $0.collectionID == new.collectionID }
                 }
             }
+            .modifier(SharedRefusedTitles(engine: engine))
         }
     }
 
@@ -100,6 +101,36 @@ struct SharedRemovalNotices: View {
             return String(appCopy: "\(notice.title) was deleted")
         case .removed, .left:
             return String(appCopy: "You're no longer in \(notice.title)")
+        }
+    }
+}
+
+/// A create or rename the server refused for good (ios #317): Home says
+/// why, then gives it up. A collection never made leaves the phone; a
+/// refused rename takes the server's title back.
+private struct SharedRefusedTitles: ViewModifier {
+    let engine: SharingEngine
+    /// Answered: not shown again while it is being given up.
+    @State private var answered: UUID?
+
+    func body(content: Content) -> some View {
+        let refused = engine.refusedTitles.first { $0.id != answered }
+        content.alert(refused.map(Self.title) ?? "", isPresented: Binding(get: { refused != nil }, set: { _ in })) {
+            Button("OK") {
+                guard let refused else { return }
+                answered = refused.id
+                Task { await engine.giveUp(refused.id) }
+            }
+        } message: {
+            if let failure = refused?.failure { Text(SharedProblemText.text(SharingProblem(failure))) }
+        }
+    }
+
+    private static func title(_ operation: OutboxOperation) -> String {
+        switch operation.kind {
+        case .createCollection(let title): return String(appCopy: "Couldn't share \(title)")
+        case .renameCollection(let title): return String(appCopy: "Couldn't rename to \(title)")
+        default: return ""
         }
     }
 }

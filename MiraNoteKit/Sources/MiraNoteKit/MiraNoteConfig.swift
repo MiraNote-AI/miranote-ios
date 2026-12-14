@@ -162,6 +162,11 @@ public enum MiraNoteConfig {
     public enum Legal {
         /// Apple's standard license agreement, until MiraNote has its own.
         public static let terms = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
+        /// "By sharing you agree to the community rules" (design.md 11,
+        /// ios #317). The terms above until LEGAL-1 publishes the rules,
+        /// with the no-tolerance line for objectionable content and abusive
+        /// people that App Review 1.2 asks for: point this at that page then.
+        public static let communityRules = terms
         /// Must be live before the app is submitted (api #95 step 6).
         public static let privacy = URL(string: "https://miranote.app/privacy")!
         /// Apple's page for the writer's subscriptions: deleting the account
