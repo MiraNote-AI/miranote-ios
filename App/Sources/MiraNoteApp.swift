@@ -30,6 +30,8 @@ struct MiraNoteApp: App {
         WindowGroup {
             RootView()
                 .environment(\.services, Self.services)
+                // Share links in either form wait for Home (ios #318).
+                .onOpenURL { SharedLinkInbox.shared.open($0) }
         }
     }
 

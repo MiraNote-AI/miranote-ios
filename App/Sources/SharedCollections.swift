@@ -73,6 +73,7 @@ enum SharedCollections {
     /// earlier one's, and the reader finds files where the app does.
     /// `-SHARED-SEED`: the account owns one collection on that server,
     /// pulled at launch. `-SHARED-STORY`: ios #319's (`UITestSharedStory`).
+    /// `-SHARED-LINKS`: ios #318's share links (`UITestSharedLinks`).
     private static func uiTestEngine(_ account: Account) -> SharingEngine {
         let store = SharedStore()
         store.wipe()
@@ -85,6 +86,9 @@ enum SharedCollections {
         } else if arguments.contains("-SHARED-SEED") {
             seed(api, role: arguments.firstIndex(of: "-SHARED-SEED-ROLE")
                 .flatMap { arguments.indices.contains($0 + 1) ? SharedRole(rawValue: arguments[$0 + 1]) : nil })
+            Task { await engine.pull(.joined) }
+        } else if arguments.contains("-SHARED-LINKS") {
+            UITestSharedLinks.seed(api, arguments: arguments)
             Task { await engine.pull(.joined) }
         }
         return engine
