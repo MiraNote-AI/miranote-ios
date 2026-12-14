@@ -211,7 +211,10 @@ final class ThemeEngineRunTests: XCTestCase {
 
         let first = Task { await engine.run(trigger: .foreground, deadline: nil) }
         try await waitUntil { gate.isWaiting }
+        // Two tasks started back to back may reach the engine in either
+        // order: the second caller starts only once the first one waits.
         let second = Task { await engine.run(trigger: .background, deadline: nil) }
+        try await waitUntil { await engine.waitingCallers == 1 }
         let third = Task { await engine.run(trigger: .debug, deadline: nil) }
         try await waitUntil { await engine.waitingCallers == 2 }
         gate.release()
