@@ -11,7 +11,8 @@ import UIKit
 ///   "Ferry"; `-SHARED-CREW-NO-EDITOR` makes Ann a viewer too. As editor
 ///   or viewer: Ann owns it with "Tram 28", Sam is an editor with
 ///   "Pasteis", and an editor writer has 4 pages ("Ferry", "Sunset",
-///   "Fado", "Miradouro"), a viewer none;
+///   "Fado", "Miradouro"), a viewer none; `-SHARED-CREW-LONG-NAMES`
+///   gives Ann and Sam 40-character names and join dates;
 /// - `-SHARED-DEMOTE-IN-BACKGROUND`: once the app goes to the background,
 ///   Ann makes the writer a viewer; the pull on coming back shows it;
 /// - `-SHARED-NOTICES`: Ann removed the writer from "Porto" and deleted
@@ -29,20 +30,23 @@ enum UITestSharedCrew {
         }
         guard let index = arguments.firstIndex(of: "-SHARED-CREW"), arguments.indices.contains(index + 1),
               let role = SharedRole(rawValue: arguments[index + 1]) else { return false }
-        let lisbon = crew(api, role: role, noEditor: arguments.contains("-SHARED-CREW-NO-EDITOR"))
+        let lisbon = crew(api, role: role, noEditor: arguments.contains("-SHARED-CREW-NO-EDITOR"),
+                          longNames: arguments.contains("-SHARED-CREW-LONG-NAMES"))
         if arguments.contains("-SHARED-DEMOTE-IN-BACKGROUND") { demoteInBackground(api, in: lisbon) }
         Task { await engine.pull(.joined) }
         return true
     }
 
-    private static func crew(_ api: FakeSharingAPI, role: SharedRole, noEditor: Bool) -> UUID {
+    private static func crew(_ api: FakeSharingAPI, role: SharedRole, noEditor: Bool, longNames: Bool) -> UUID {
         let lisbon = UUID()
-        api.serverSetName("Ann Lee", for: ann)
-        api.serverSetName("Sam Park", for: sam)
+        api.serverSetName(longNames ? "Annabelle Montgomery-Fitzwilliam Okonkwo" : "Ann Lee", for: ann)
+        api.serverSetName(longNames ? "Samantha Bartholomew Kowalczyk-Abernathy" : "Sam Park", for: sam)
         api.serverSetName("Mia Chen", for: api.me)
+        let joined = longNames ? [api.me: day(1), ann: day(9), sam: day(10)] : [:]
         if role == .owner {
             api.serverCreate(lisbon, title: "Lisbon", owner: api.me,
-                             members: [api.me: .owner, ann: noEditor ? .viewer : .editor, sam: .viewer])
+                             members: [api.me: .owner, ann: noEditor ? .viewer : .editor, sam: .viewer],
+                             joined: joined)
             for (day, title) in ["Tram 28", "Belem", "Alfama"].enumerated() {
                 api.serverSave(page: page(title, by: ann, day: 9 + day), in: lisbon)
             }
@@ -83,10 +87,15 @@ enum UITestSharedCrew {
         }
     }
 
+    /// Noon UTC on Dec `day`, 2026.
+    private static func day(_ day: Int) -> Date {
+        DateComponents(calendar: Calendar(identifier: .gregorian), timeZone: TimeZone(identifier: "UTC"),
+                       year: 2026, month: 12, day: day, hour: 12).date ?? Date()
+    }
+
     /// A page of one line of text, written on Dec `day`.
     private static func page(_ title: String, by author: String, day: Int) -> SharedPageChange {
-        let date = DateComponents(calendar: Calendar(identifier: .gregorian), timeZone: TimeZone(identifier: "UTC"),
-                                  year: 2026, month: 12, day: day, hour: 12).date ?? Date()
+        let date = Self.day(day)
         let line = CanvasItem(content: .text(TextBlock(text: title, pointSize: 24)), position: CGPoint(x: 180, y: 80),
                               size: CGSize(width: 300, height: 60))
         return SharedPageChange(id: UUID(), seq: 0, mode: .own, authorID: author, version: 1,

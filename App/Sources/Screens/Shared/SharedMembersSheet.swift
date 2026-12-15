@@ -64,7 +64,7 @@ struct SharedMembersSheet: View {
     /// The owner's actions on another member: Make viewer or Make editor,
     /// Make owner (editors only), Remove.
     @ViewBuilder private func actions(_ member: SharedMember, in collection: SharedCollection) -> some View {
-        if collection.role == .owner, member.userID != SharedCollections.me, member.role != .owner {
+        if Self.manages(member, in: collection) {
             let first = SharedPeople.firstName(name(member))
             Menu {
                 Button {
@@ -123,7 +123,14 @@ struct SharedMembersSheet: View {
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("shared.member.\(SharedPeople.firstName(name))")
         .frame(maxWidth: .infinity, alignment: .leading)
+        // Room for the owner's "..." so a long name or line wraps before it.
+        .padding(.trailing, Self.manages(member, in: collection) ? 48 : 0)
         .overlay(alignment: .trailing) { actions(member, in: collection) }
+    }
+
+    /// The owner has actions on every other member's row.
+    private static func manages(_ member: SharedMember, in collection: SharedCollection) -> Bool {
+        collection.role == .owner && member.userID != SharedCollections.me && member.role != .owner
     }
 
     /// "Owner, 3 pages, Joined Dec 9", parted by middle dots.

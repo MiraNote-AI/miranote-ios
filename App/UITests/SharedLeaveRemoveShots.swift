@@ -17,6 +17,13 @@ extension SharedLeaveRemoveUITests {
             ownerShots(suffix)
             app.terminate()
 
+            start(["-SHARED-CREW", "owner", "-SHARED-CREW-LONG-NAMES"], forest: forest)
+            openLisbon()
+            openMembers()
+            XCTAssertTrue(any("shared.member.Annabelle.menu").waitForExistence(timeout: 5))
+            shot("member-actions-long-name-\(suffix)")
+            app.terminate()
+
             start(["-SHARED-CREW", "owner", "-SHARED-CREW-NO-EDITOR"], forest: forest)
             openLisbon()
             menu("shared.menu.leave", "Leave")
