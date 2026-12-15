@@ -927,6 +927,18 @@
         }
       }
     },
+    "Add a note (optional)" : {
+      "comment" : "Report and block (ios #322, design.md 11): report sheet: the note field's placeholder.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "补充说明（选填）"
+          }
+        }
+      }
+    },
     "Add a photo to use Layout" : {
       "comment" : "Why the tool bar's Layout is dimmed: the page has no photo.",
       "extractionState" : "manual",
@@ -1517,6 +1529,42 @@
         }
       }
     },
+    "Block" : {
+      "comment" : "Report and block (ios #322, design.md 11): block confirm: the button that blocks.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "屏蔽"
+          }
+        }
+      }
+    },
+    "Block %@" : {
+      "comment" : "Report and block (ios #322, design.md 11): a member row's menu item and the report sheet's button after a report (first name).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "屏蔽 %@"
+          }
+        }
+      }
+    },
+    "Block %@?" : {
+      "comment" : "Report and block (ios #322, design.md 11): block confirm title (first name).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要屏蔽 %@ 吗？"
+          }
+        }
+      }
+    },
     "Block this theme" : {
       "comment" : "Photo trigger debug screen, Themes page (testers only).",
       "extractionState" : "manual",
@@ -1525,6 +1573,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "屏蔽这个主题"
+          }
+        }
+      }
+    },
+    "Blocked" : {
+      "comment" : "Report and block (ios #322, design.md 11): members list: after the role and pages of someone the writer blocked.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已屏蔽"
           }
         }
       }
@@ -2240,6 +2300,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无法登录。请检查网络连接后重试。"
+          }
+        }
+      }
+    },
+    "Couldn't block %@" : {
+      "comment" : "Report and block (ios #322, design.md 11): alert title when the block failed (first name).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法屏蔽 %@"
           }
         }
       }
@@ -3605,6 +3677,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "色相"
+          }
+        }
+      }
+    },
+    "Harassment or hate" : {
+      "comment" : "Report and block (ios #322, design.md 11): report reason.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "骚扰或仇恨言论"
           }
         }
       }
@@ -5922,6 +6006,18 @@
         }
       }
     },
+    "Nudity or sexual content" : {
+      "comment" : "Report and block (ios #322, design.md 11): report reason.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "裸露或色情内容"
+          }
+        }
+      }
+    },
     "OK" : {
       "comment" : "Closes the alert that says why a shared page did not upload.",
       "extractionState" : "manual",
@@ -6037,6 +6133,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "只能看到部分照片"
+          }
+        }
+      }
+    },
+    "Only the MiraNote team sees reports." : {
+      "comment" : "Report and block (ios #322, design.md 11): report sheet: who reads a report.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只有 MiraNote 团队会看到举报内容。"
           }
         }
       }
@@ -7286,6 +7394,54 @@
         }
       }
     },
+    "Report" : {
+      "comment" : "Report and block (ios #322, design.md 11): the reader's flag button, a member row's menu item and the join sheet's button: report to the team.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "举报"
+          }
+        }
+      }
+    },
+    "Report %@" : {
+      "comment" : "Report and block (ios #322, design.md 11): report sheet title, from a member row (first name).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "举报 %@"
+          }
+        }
+      }
+    },
+    "Report this collection" : {
+      "comment" : "Report and block (ios #322, design.md 11): report sheet title, from the join sheet (a share link).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "举报这个合集"
+          }
+        }
+      }
+    },
+    "Report this page" : {
+      "comment" : "Report and block (ios #322, design.md 11): report sheet title, from the reader.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "举报这一页"
+          }
+        }
+      }
+    },
     "Reset" : {
       "comment" : "Photo trigger debug screen, repeat plan (testers only).",
       "extractionState" : "manual",
@@ -8294,6 +8450,18 @@
         }
       }
     },
+    "Spam" : {
+      "comment" : "Report and block (ios #322, design.md 11): report reason.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "垃圾信息"
+          }
+        }
+      }
+    },
     "Stagger" : {
       "comment" : "Layout template: two framed photos overlapping, tilted opposite ways.",
       "extractionState" : "manual",
@@ -8697,6 +8865,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "文字大小"
+          }
+        }
+      }
+    },
+    "Thanks. We'll look at this within 24 hours." : {
+      "comment" : "Report and block (ios #322, design.md 11): report sheet: after the report was sent.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "谢谢。我们会在 24 小时内查看。"
           }
         }
       }
@@ -9196,6 +9376,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这些图标会在每一页陪着你。"
+          }
+        }
+      }
+    },
+    "They'll also be removed from %@." : {
+      "comment" : "Report and block (ios #322, design.md 11): block confirm, in a collection the writer owns (its title): the block removes them from it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "对方也会被移出“%@”。"
           }
         }
       }
@@ -10032,6 +10224,18 @@
         }
       }
     },
+    "Violence or self-harm" : {
+      "comment" : "Report and block (ios #322, design.md 11): report reason.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暴力或自残"
+          }
+        }
+      }
+    },
     "Voice note" : {
       "comment" : "The tool that records a sound and places it on the page (waveform icon).",
       "extractionState" : "manual",
@@ -10524,6 +10728,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你是“%@”的所有者。退出前请选择新的所有者，或为所有人删除它。"
+          }
+        }
+      }
+    },
+    "You won't see their pages, and they can't join collections you own." : {
+      "comment" : "Report and block (ios #322, design.md 11): block confirm message: what blocking does.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你将看不到对方的页面，对方也无法加入你拥有的合集。"
           }
         }
       }

@@ -6,7 +6,7 @@ import UIKit
 /// server, each named for what it opens (`token(_:)` pads the name to a
 /// real token's 43 characters). The writer is in none of these but
 /// Sintra, and has a name there unless `-SHARED-NO-NAME`.
-/// `-SHARED-SUSPENDED`: the writer's sharing is suspended.
+/// `-SHARED-SUSPENDED`: the writer's sharing is suspended (`UITestSharedSafety`).
 /// `-SHARED-LINK-OFFLINE`: the first preview finds no network.
 /// `-SHARED-JOIN-LIMIT`: the first join answers 409 `collection_limit`.
 /// `-SHARED-JOIN-RATE`: the first join answers 429.
@@ -22,7 +22,6 @@ enum UITestSharedLinks {
         api.serverSetName("Ann Lee", for: ann)
         api.serverSetName("Sam Park", for: sam)
         if !arguments.contains("-SHARED-NO-NAME") { api.serverSetName("Mia Chen", for: api.me) }
-        api.suspended = arguments.contains("-SHARED-SUSPENDED")
         if arguments.contains("-SHARED-LINK-OFFLINE") { api.failures["GET link"] = [.network(.offline)] }
         if arguments.contains("-SHARED-JOIN-LIMIT") {
             api.failures["POST join"] = [.refused(status: 409, reason: .collectionLimit, detail: nil)]
