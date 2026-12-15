@@ -9,7 +9,7 @@ extension HomeFlow {
 
     /// Navigation tokens for the Settings and Profile screens.
     enum AccountRoute: Hashable {
-        case settings, appearance, language, profile
+        case settings, appearance, language, profile, blocked
     }
 
     /// Navigation token for the star jar.
