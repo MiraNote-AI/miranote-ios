@@ -82,3 +82,43 @@ extension FakeSharingAPI {
         removals[id] = .deleted
     }
 }
+
+// MARK: - What api #175 checks on a page and a file
+
+extension FakeSharingAPI {
+    /// A page save as the server reads it: at most 200 elements and
+    /// 256,000 bytes; `authors` names exactly the elements, each the
+    /// author's on an own page; every file registered for this page (or
+    /// none yet) and uploaded; the snapshot a `snapshot` file.
+    func checkDoc(_ save: PageSave, of pageID: UUID, author: String) throws {
+        let limits = SharedLimits.server
+        guard save.doc.compactSize <= limits.documentBytes else { throw refuse(413, .docTooLarge) }
+        let items = save.doc.memory.items
+        guard items.count <= limits.elements else { throw refuse(422, .invalidDoc) }
+        let named = Set(save.doc.authors.keys.compactMap { UUID(uuidString: $0) })
+        guard named == Set(items.map(\.id)), save.doc.authors.count == items.count,
+              save.mode != .own || save.doc.authors.values.allSatisfy({ $0.lowercased() == author.lowercased() })
+        else { throw refuse(422, .authorMismatch) }
+        var files = save.doc.fileNames.map { UUID(uuidString: String($0.prefix(36))) }
+        if let snapshot = save.snapshotAssetID {
+            guard registered[snapshot]?.kind == .snapshot else { throw refuse(422, .assetMissing) }
+            files.append(snapshot)
+        }
+        for file in files {
+            guard let file, assets[file] != nil, let row = registered[file],
+                  row.pageID == nil || row.pageID == pageID else { throw refuse(422, .assetMissing) }
+        }
+    }
+
+    /// A file registration: the kind's content types and decimal size.
+    func checkFile(_ asset: AssetRegistration) throws {
+        let types: Set<String>
+        switch asset.kind {
+        case .photo, .sticker, .backdrop: types = ["image/jpeg", "image/png"]
+        case .audio: types = ["audio/mp4"]
+        case .snapshot: types = ["image/jpeg"]
+        }
+        guard types.contains(asset.contentType) else { throw refuse(422, .unsupportedType) }
+        guard asset.byteSize <= SharedLimits.server.bytes(for: asset.kind) else { throw refuse(413, .tooLarge) }
+    }
+}

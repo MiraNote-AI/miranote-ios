@@ -2950,6 +2950,18 @@
         }
       }
     },
+    "Everyone in it will see this page as it is now." : {
+      "comment" : "Alert message before Update: the page's private edits become visible to the collection's members.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "合集里的每个人都会看到这一页现在的样子。"
+          }
+        }
+      }
+    },
     "Everything else is untouched." : {
       "comment" : "Result sheet: what was kept.",
       "extractionState" : "manual",
@@ -3781,6 +3793,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "保留"
+          }
+        }
+      }
+    },
+    "Keep it there" : {
+      "comment" : "Button, the default: the shared copy stays after its original was deleted.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保留在那里"
           }
         }
       }
@@ -6795,6 +6819,18 @@
         }
       }
     },
+    "Remove there too" : {
+      "comment" : "Button: deletes the shared copy too, for everyone in the collection.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "也从那里移除"
+          }
+        }
+      }
+    },
     "Removed the frame." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7551,6 +7587,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "共享合集"
+          }
+        }
+      }
+    },
+    "Shared in %@" : {
+      "comment" : "Journal reader, under the title: the page has a copy in these shared collections (their names, joined with 'and').",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已共享到“%@”"
           }
         }
       }
@@ -8560,6 +8608,18 @@
         }
       }
     },
+    "The pages you added stay in your own collections." : {
+      "comment" : "Home alert after a shared collection could not be made: the pages copied into it are gone from it, but their originals are still in the writer's journal.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你添加的页面仍保留在你自己的合集里。"
+          }
+        }
+      }
+    },
     "The photo I was working on is gone, so I left everything as is." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8882,6 +8942,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这个链接已失效，请让发链接给你的人重新发一个。"
+          }
+        }
+      }
+    },
+    "This page is also in %@. Remove it there too?" : {
+      "comment" : "Alert after deleting a journal page that has shared copies (the shared collections' names).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这一页也在“%@”里。要从那里一并移除吗？"
+          }
+        }
+      }
+    },
+    "This page is too big to share." : {
+      "comment" : "Share to... sheet: the page is over the shared page limits (200 elements, 256 KB, a file over its size); nothing was copied.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这一页太大，无法共享。"
           }
         }
       }
@@ -9441,6 +9525,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无标题"
+          }
+        }
+      }
+    },
+    "Update" : {
+      "comment" : "Button: replaces the shared copy with the page as it is now.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新"
+          }
+        }
+      }
+    },
+    "Update the copy in %@?" : {
+      "comment" : "Alert title before Update: the shared collections holding the copy (their names).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要更新“%@”里的这一页吗？"
+          }
+        }
+      }
+    },
+    "Update?" : {
+      "comment" : "Journal reader, beside 'Shared in ...': the page was saved after it was copied; tap to update the shared copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新？"
           }
         }
       }

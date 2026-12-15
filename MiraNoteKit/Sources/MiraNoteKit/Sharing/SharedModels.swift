@@ -64,6 +64,14 @@ public struct SharedPageDoc: Codable, Equatable, Sendable {
     public var fileNames: [String] {
         memory.imageFileNames + memory.soundFileNames
     }
+
+    /// Its size as the server counts it (api #175): compact UTF-8 JSON,
+    /// as sent. Slashes unescaped, as Python writes them.
+    public var compactSize: Int {
+        let encoder = SharingJSON.encoder
+        encoder.outputFormatting = [.withoutEscapingSlashes]
+        return (try? encoder.encode(self).count) ?? .max
+    }
 }
 
 /// Where a page stands against the server, for its card (design.md 5.3).

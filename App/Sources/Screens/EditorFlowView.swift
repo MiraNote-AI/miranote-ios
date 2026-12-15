@@ -263,7 +263,7 @@ struct HomeFlow: View {
     @State private var toastOverChat = false
 
     /// Where a newly finished memory is filed by default.
-    private static let inbox = "Daily Log"
+    static let inbox = "Daily Log"
 
     /// The photo trigger: its run, push records and library photos.
     /// One per launch (`shared`), however often HomeFlow is re-made.
@@ -343,36 +343,6 @@ struct HomeFlow: View {
         }
         #endif
         return .library
-    }
-
-    private enum Route: Identifiable {
-        case editor
-        /// A blank page started from a journal's "+ New memory": filed there.
-        case editorIn(journal: MemoryCollection.ID)
-        case editMemory(Memory)
-        case chat
-        /// A page Mira drafted in chat, opening in the editor as a new note;
-        /// `prompts`: text on it filed only once rewritten (the trigger's question).
-        case draft(Memory, prompts: [CanvasItem.ID: String] = [:], pushId: String? = nil)
-        /// The photo trigger's story and ending, opened from a push.
-        case trigger(TriggerOpening)
-
-        var id: String {
-            switch self {
-            case .editor: return "editor"
-            case .editorIn(let journal): return "editor-in-\(journal.uuidString)"
-            case .editMemory(let memory): return "edit-\(memory.id.uuidString)"
-            case .chat: return "chat"
-            case .draft(let memory, _, _): return "draft-\(memory.id.uuidString)"
-            case .trigger(let opening): return "trigger-\(opening.pushId)"
-            }
-        }
-
-        /// The journal a new page is filed in, when it was started in one.
-        var journal: MemoryCollection.ID? {
-            if case .editorIn(let id) = self { return id }
-            return nil
-        }
     }
 
     /// A Save: the page's star is baked from the page as it is now
@@ -528,7 +498,8 @@ struct HomeFlow: View {
             if path.isEmpty, chatVisit != nil, route == nil { route = .chat }
         }
         // Shared collections pull when the app comes back and Home appears; a share link waits for covers.
-        .sharedCollections(onHome: path.isEmpty && route == nil, coverUp: route != nil || keeper.switching, path: $path)
+        .sharedCollections(onHome: path.isEmpty && route == nil, coverUp: route != nil || keeper.switching,
+                           path: $path) { route = .editorInShared(collection: $0) }
         // The Appearance setting, applied live (a choice redraws at once).
         .environment(\.theme, Theme(appearance: settings.appearance))
         // Pages the bin let go of at launch take their photos, sounds and
@@ -562,12 +533,15 @@ struct HomeFlow: View {
         #endif
         .fullScreenCover(item: $route, onDismiss: coverGone) { presented in
             switch presented {
-            case .editor, .editorIn:
+            case .editor, .editorIn, .editorInShared:
                 let journal = presented.journal
                 EditorFlowView(
                     onExit: leaveEditor,
                     onComplete: { memory, saved in
                         guard !cuttingFold else { return }
+                        // Saved in a shared collection: it goes there, not the journal (ios #320).
+                        if saved, let shared = presented.sharedCollection,
+                           SharedCopies.save(memory, startedIn: shared, journal: viewModel) { return leaveEditor() }
                         viewModel.file(memory, inCollection: journal, orTitled: Self.inbox)
                         draftToastPending = memory.isDraft
                         // Only Home shows the jar, and only a saved page
