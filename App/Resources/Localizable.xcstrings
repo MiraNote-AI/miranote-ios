@@ -764,6 +764,18 @@
         }
       }
     },
+    "ABOUT" : {
+      "comment" : "Settings section label (ios #322): the safety contact, where sharing exists.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关于"
+          }
+        }
+      }
+    },
     "ACCOUNT" : {
       "comment" : "Settings section header (api #95).",
       "extractionState" : "manual",
@@ -923,6 +935,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "添加备注"
+          }
+        }
+      }
+    },
+    "Add a note (optional)" : {
+      "comment" : "Report and block (ios #322, design.md 11): report sheet: the note field's placeholder.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "补充说明（选填）"
           }
         }
       }
@@ -1517,6 +1541,42 @@
         }
       }
     },
+    "Block" : {
+      "comment" : "Report and block (ios #322, design.md 11): block confirm: the button that blocks.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "屏蔽"
+          }
+        }
+      }
+    },
+    "Block %@" : {
+      "comment" : "Report and block (ios #322, design.md 11): a member row's menu item and the report sheet's button after a report (first name).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "屏蔽 %@"
+          }
+        }
+      }
+    },
+    "Block %@?" : {
+      "comment" : "Report and block (ios #322, design.md 11): block confirm title (first name).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要屏蔽 %@ 吗？"
+          }
+        }
+      }
+    },
     "Block this theme" : {
       "comment" : "Photo trigger debug screen, Themes page (testers only).",
       "extractionState" : "manual",
@@ -1529,6 +1589,18 @@
         }
       }
     },
+    "Blocked" : {
+      "comment" : "Report and block (ios #322, design.md 11): members list: after the role and pages of someone the writer blocked.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已屏蔽"
+          }
+        }
+      }
+    },
     "Blocked days and fewer buckets" : {
       "comment" : "Photo trigger debug screen (testers only).",
       "extractionState" : "manual",
@@ -1537,6 +1609,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "不想看的日子与少推的类别"
+          }
+        }
+      }
+    },
+    "Blocked people" : {
+      "comment" : "Settings (ios #322): the row and the screen listing whom the writer blocked.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已屏蔽的人"
           }
         }
       }
@@ -2244,6 +2328,18 @@
         }
       }
     },
+    "Couldn't block %@" : {
+      "comment" : "Report and block (ios #322, design.md 11): alert title when the block failed (first name).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法屏蔽 %@"
+          }
+        }
+      }
+    },
     "Couldn't catch those words." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2425,6 +2521,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无法共享“%@”"
+          }
+        }
+      }
+    },
+    "Couldn't unblock %@" : {
+      "comment" : "Settings > Blocked people (ios #322): alert title when the unblock failed (first name).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法取消屏蔽 %@"
           }
         }
       }
@@ -3605,6 +3713,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "色相"
+          }
+        }
+      }
+    },
+    "Harassment or hate" : {
+      "comment" : "Report and block (ios #322, design.md 11): report reason.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "骚扰或仇恨言论"
           }
         }
       }
@@ -5922,6 +6042,18 @@
         }
       }
     },
+    "Nudity or sexual content" : {
+      "comment" : "Report and block (ios #322, design.md 11): report reason.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "裸露或色情内容"
+          }
+        }
+      }
+    },
     "OK" : {
       "comment" : "Closes the alert that says why a shared page did not upload.",
       "extractionState" : "manual",
@@ -6037,6 +6169,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "只能看到部分照片"
+          }
+        }
+      }
+    },
+    "Only the MiraNote team sees reports." : {
+      "comment" : "Report and block (ios #322, design.md 11): report sheet: who reads a report.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只有 MiraNote 团队会看到举报内容。"
           }
         }
       }
@@ -6357,6 +6501,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "有人在场"
+          }
+        }
+      }
+    },
+    "People you block can't join collections you own, and you don't see their pages." : {
+      "comment" : "Settings > Blocked people (ios #322): the intro line.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你屏蔽的人无法加入你拥有的合集，你也不会看到他们的页面。"
           }
         }
       }
@@ -7286,6 +7442,54 @@
         }
       }
     },
+    "Report" : {
+      "comment" : "Report and block (ios #322, design.md 11): the reader's flag button, a member row's menu item and the join sheet's button: report to the team.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "举报"
+          }
+        }
+      }
+    },
+    "Report %@" : {
+      "comment" : "Report and block (ios #322, design.md 11): report sheet title, from a member row (first name).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "举报 %@"
+          }
+        }
+      }
+    },
+    "Report this collection" : {
+      "comment" : "Report and block (ios #322, design.md 11): report sheet title, from the join sheet (a share link).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "举报这个合集"
+          }
+        }
+      }
+    },
+    "Report this page" : {
+      "comment" : "Report and block (ios #322, design.md 11): report sheet title, from the reader.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "举报这一页"
+          }
+        }
+      }
+    },
     "Reset" : {
       "comment" : "Photo trigger debug screen, repeat plan (testers only).",
       "extractionState" : "manual",
@@ -7506,6 +7710,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "千问回答（%lld）"
+          }
+        }
+      }
+    },
+    "SHARING" : {
+      "comment" : "Settings section label (ios #322): Blocked people, where sharing exists.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共享"
+          }
+        }
+      }
+    },
+    "Safety contact" : {
+      "comment" : "Settings > About (ios #322, Q15): the label above the safety address.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "安全联系邮箱"
           }
         }
       }
@@ -8294,6 +8522,18 @@
         }
       }
     },
+    "Spam" : {
+      "comment" : "Report and block (ios #322, design.md 11): report reason.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "垃圾信息"
+          }
+        }
+      }
+    },
     "Stagger" : {
       "comment" : "Layout template: two framed photos overlapping, tilted opposite ways.",
       "extractionState" : "manual",
@@ -8697,6 +8937,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "文字大小"
+          }
+        }
+      }
+    },
+    "Thanks. We'll look at this within 24 hours." : {
+      "comment" : "Report and block (ios #322, design.md 11): report sheet: after the report was sent.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "谢谢。我们会在 24 小时内查看。"
           }
         }
       }
@@ -9196,6 +9448,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这些图标会在每一页陪着你。"
+          }
+        }
+      }
+    },
+    "They'll also be removed from %@." : {
+      "comment" : "Report and block (ios #322, design.md 11): block confirm, in a collection the writer owns (its title): the block removes them from it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "对方也会被移出“%@”。"
           }
         }
       }
@@ -9774,6 +10038,18 @@
         }
       }
     },
+    "Unblock" : {
+      "comment" : "Settings > Blocked people (ios #322): a row's button.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消屏蔽"
+          }
+        }
+      }
+    },
     "Under 12 hours since the last photo" : {
       "comment" : "Photo trigger debug screen (testers only).",
       "extractionState" : "manual",
@@ -10028,6 +10304,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "仅查看"
+          }
+        }
+      }
+    },
+    "Violence or self-harm" : {
+      "comment" : "Report and block (ios #322, design.md 11): report reason.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暴力或自残"
           }
         }
       }
@@ -10328,6 +10616,18 @@
         }
       }
     },
+    "Write to us about shared pages or people that break the community rules." : {
+      "comment" : "Settings > About (ios #322): under the safety address.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如果共享的页面或用户违反社区规则，请写信告诉我们。"
+          }
+        }
+      }
+    },
     "Write, style & arrange" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10516,6 +10816,18 @@
         }
       }
     },
+    "You haven't blocked anyone." : {
+      "comment" : "Settings > Blocked people (ios #322): empty list.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你还没有屏蔽任何人。"
+          }
+        }
+      }
+    },
     "You own %@. Choose a new owner before you leave, or delete it for everyone." : {
       "comment" : "Shared collection (ios #321): the owner's leave sheet (collection title).",
       "extractionState" : "manual",
@@ -10524,6 +10836,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你是“%@”的所有者。退出前请选择新的所有者，或为所有人删除它。"
+          }
+        }
+      }
+    },
+    "You won't see their pages, and they can't join collections you own." : {
+      "comment" : "Report and block (ios #322, design.md 11): block confirm message: what blocking does.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你将看不到对方的页面，对方也无法加入你拥有的合集。"
           }
         }
       }

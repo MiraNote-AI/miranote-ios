@@ -7,7 +7,8 @@ import UIKit
 /// pages it has; then Join (signed out: Sign in with Apple to join, then
 /// "How should others see you?" if the server has no name) or Not now.
 /// A member never sees it: the collection opens. Why a link did not work
-/// is said in design 1.2's words.
+/// is said in design 1.2's words. Report (design.md 11, ios #322) sends the
+/// link's token alone (api #188); it needs a sign-in, as Join does.
 struct SharedJoinSheet: View {
     let join: SharedJoin
     var onJoined: (UUID) -> Void
@@ -17,6 +18,7 @@ struct SharedJoinSheet: View {
     @FocusState private var focused: Bool
     /// Half height for a problem, which is a line and a button or two.
     @State private var detent = PresentationDetent.large
+    @State private var reporting: SharedReportSubject?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -54,9 +56,7 @@ struct SharedJoinSheet: View {
             default: detent = .large
             }
         }
-        // SEAM for IOS-8 (#322): Report goes on this sheet. It sends
-        // `join.token` as `link_token` (api #187), so someone who has not
-        // joined can report the collection.
+        .sheet(item: $reporting) { SharedReportSheet(subject: $0) }
     }
 
     // MARK: The invite
@@ -94,6 +94,28 @@ struct SharedJoinSheet: View {
             }
         }
         notNow
+        report
+    }
+
+    /// Report the collection before joining: the link's token alone (api
+    /// #188). Signed out, the sign-in sheet first; its Not now reports nothing.
+    private var report: some View {
+        Button {
+            Task {
+                if !Account.shared.isSignedIn {
+                    guard await Account.shared.permit() else { return }
+                }
+                reporting = .link(join.token)
+            }
+        } label: {
+            Label("Report", systemImage: "flag")
+                .font(Sans.font(size: 14, weight: 600))
+                .foregroundStyle(Palette.textSecondary)
+                .frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .buttonStyle(.plain)
+        .disabled(join.step == .joining)
+        .accessibilityIdentifier("shared.join.report")
     }
 
     private func invitedLine(_ info: SharedLinkInfo) -> Text {

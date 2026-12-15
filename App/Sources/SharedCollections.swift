@@ -35,11 +35,10 @@ enum SharedCollections {
         SharedCollectionOpener.shared.pending = collectionID
     }
 
-    /// People whose content this phone hides (design.md 11). SEAM: nobody
-    /// yet. The sync is to list them as `blocked_user_ids` (API-4, api
-    /// #176) once blocking exists (API-6, api #178); neither the sync
-    /// answer nor the store carries them today. Fill this from there.
-    static var blockedUserIDs: Set<String> { [] }
+    /// People whose content this phone hides (design.md 11): whom the
+    /// writer blocked, as the last sync listed them (`blocked_user_ids`,
+    /// api #176) and as blocks and unblocks made here left them (ios #322).
+    static var blockedUserIDs: Set<String> { engine?.library.blockedUserIDs ?? [] }
 
     /// Online: a shared collection says when it shows only what is on
     /// this phone, and a page waiting to upload says it waits for the
@@ -73,6 +72,8 @@ enum SharedCollections {
     /// pulled at launch. `-SHARED-STORY`: ios #319's (`UITestSharedStory`).
     /// `-SHARED-LINKS`: ios #318's share links (`UITestSharedLinks`).
     /// `-SHARED-CREW`, `-SHARED-NOTICES`: ios #321's (`UITestSharedCrew`).
+    /// `-SHARED-SUSPENDED` and the report and block seams: ios #322's
+    /// (`UITestSharedSafety`).
     private static func uiTestEngine(_ account: Account) -> SharingEngine {
         let store = SharedStore()
         store.wipe()
@@ -81,6 +82,7 @@ enum SharedCollections {
         engine.attach(to: account)
         let arguments = ProcessInfo.processInfo.arguments
         UITestSharedUploads.apply(api, arguments: arguments)
+        UITestSharedSafety.apply(api, arguments: arguments)
         if UITestSharedCrew.apply(api, engine: engine, arguments: arguments) { return engine }
         if arguments.contains("-SHARED-STORY") {
             UITestSharedStory.tell(engine: engine, store: store, api: api)

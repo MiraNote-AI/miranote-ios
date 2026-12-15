@@ -167,6 +167,10 @@ public enum MiraNoteConfig {
         /// with the no-tolerance line for objectionable content and abusive
         /// people that App Review 1.2 asks for: point this at that page then.
         public static let communityRules = terms
+        /// The safety contact (design.md 11, Q15), shown in Settings > About
+        /// where sharing exists (ios #322), on the web preview and in the policy.
+        public static let safetyEmail = "safety@miranote.app"
+        public static let safetyContact = URL(string: "mailto:\(safetyEmail)")!
         /// Must be live before the app is submitted (api #95 step 6).
         public static let privacy = URL(string: "https://miranote.app/privacy")!
         /// Apple's page for the writer's subscriptions: deleting the account

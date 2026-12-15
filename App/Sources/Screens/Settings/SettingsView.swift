@@ -9,7 +9,7 @@ import SwiftUI
 /// (`Account.isOffered`). PRIVACY & LEGAL (no URLs yet) is
 /// left out until the links exist. AI & PRIVACY says what goes
 /// to the AI providers and withdraws consent (#151). A TestFlight install adds a TESTING card: the photo trigger's
-/// switch (InstallSource).
+/// switch (InstallSource). SHARING and ABOUT: where sharing exists (ios #322).
 struct SettingsView: View {
     var settings: AppSettings
     var consent: AIConsent = .shared
@@ -55,6 +55,7 @@ struct SettingsView: View {
                         .settingsCard()
                         .accessibilityElement(children: .contain)
                         .accessibilityIdentifier("settings.plusCard")
+                    SettingsSharingSection(account: account)
                 }
 
                 SettingsEyebrow(text: "AI & PRIVACY", size: 12, tracking: 1.5)
@@ -70,6 +71,7 @@ struct SettingsView: View {
                         .padding(.horizontal, 19)
                         .settingsCard()
                 }
+                SettingsAboutSection()
             }
             .padding(.horizontal, SettingsStyle.inset)
             .padding(.top, 24)

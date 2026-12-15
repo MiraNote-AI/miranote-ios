@@ -38,6 +38,9 @@ public final class SharingEngine {
     @ObservationIgnored var watching: Task<Void, Never>?
     /// Files being fetched now: not asked for twice.
     @ObservationIgnored var downloading = Set<String>()
+    /// Bumped by each block and unblock made here: a sync answer asked
+    /// for before one does not undo it (ios #322).
+    @ObservationIgnored var blockEdits = 0
 
     public init(store: SharedStore, api: SharingAPI, accountID: @escaping @MainActor () -> String?,
                 now: @escaping () -> Date = Date.init,
@@ -63,7 +66,8 @@ public final class SharingEngine {
     func update(_ change: (inout SharedLibrary) -> Void) {
         change(&library)
         if library.accountID == nil,
-           !library.collections.isEmpty || !library.outbox.isEmpty || library.displayName != nil {
+           !library.collections.isEmpty || !library.outbox.isEmpty || library.displayName != nil
+            || !library.blockedUserIDs.isEmpty {
             library.accountID = accountID()
         }
         store.save(library)

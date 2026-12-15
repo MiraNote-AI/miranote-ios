@@ -137,7 +137,10 @@ final class SharedLeaveRemoveUITests: XCTestCase {
         answer("Make Ann the owner?", saying: "You become an editor.", with: "Make owner")
         expectValue(any("shared.member.Ann"), contains: "Owner")
         expectValue(any("shared.member.Mia"), contains: "Editor")
-        XCTAssertFalse(any("shared.member.Sam.menu").exists, "an editor manages nobody")
+        // An editor manages nobody: Sam's menu has only Report and Block (ios #322).
+        any("shared.member.Sam.menu").tap()
+        XCTAssertTrue(app.buttons["shared.member.report"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["shared.member.role"].exists, "an editor manages nobody")
     }
 
     // MARK: Delete a page

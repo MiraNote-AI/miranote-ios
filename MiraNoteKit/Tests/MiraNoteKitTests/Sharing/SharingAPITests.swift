@@ -5,14 +5,14 @@ import XCTest
 /// our token (never the beta one), and reads refusals into typed reasons.
 @MainActor
 final class SharingAPITests: XCTestCase {
-    private struct Seen {
+    struct Seen {
         let method: String
         let path: String
         let body: [String: Any]
         let auth: String?
     }
 
-    private var seen: [Seen] = []
+    var seen: [Seen] = []
     private let base = URL(string: "https://accounts.test")!
 
     override func tearDown() {
@@ -21,7 +21,7 @@ final class SharingAPITests: XCTestCase {
     }
 
     /// Answers every request with `status` and `body`, recording it.
-    private func api(_ status: Int = 200, _ body: String = "{}", headers: [String: String]? = nil) -> LiveSharingAPI {
+    func api(_ status: Int = 200, _ body: String = "{}", headers: [String: String]? = nil) -> LiveSharingAPI {
         StubURLProtocol.handler = { [unowned self] request in
             let sent = (try? JSONSerialization.jsonObject(with: request.capturedBody ?? Data())) as? [String: Any]
             seen.append(Seen(method: request.httpMethod ?? "", path: request.url?.path ?? "", body: sent ?? [:],

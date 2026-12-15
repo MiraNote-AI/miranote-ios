@@ -221,21 +221,66 @@ public struct AssetURLs: Equatable, Sendable {
     }
 }
 
+/// Route 19's reasons (design.md 11). The server also takes `self_harm`;
+/// v0 offers "Violence or self-harm" as `violence` alone (ios #322).
+public enum SharedReportReason: String, Codable, CaseIterable, Sendable {
+    case spam, sexual, harassment, violence, other
+}
+
+/// Route 19's body. A member names the collection; someone holding a link
+/// who has not joined sends the link's token instead, and no collection
+/// id: the server finds the collection from the link (api #188). Absent
+/// fields are left out of the JSON.
 public struct SharedReport: Codable, Equatable, Sendable {
-    public var collectionID: UUID
+    /// The longest note, in Unicode scalars as the server counts them.
+    public static let noteLimit = 500
+
+    public var collectionID: UUID?
     public var pageID: UUID?
     public var userID: String?
-    public var reason: String
+    public var reason: SharedReportReason
     public var note: String?
+    public var linkToken: String?
     enum CodingKeys: String, CodingKey {
         case collectionID = "collection_id", pageID = "page_id", userID = "user_id", reason, note
+        case linkToken = "link_token"
     }
-    public init(collectionID: UUID, pageID: UUID? = nil, userID: String? = nil, reason: String, note: String? = nil) {
+
+    /// A member's report of the collection, a page or a person. The note
+    /// is cleaned as `note(_:)` does.
+    public init(collectionID: UUID, pageID: UUID? = nil, userID: String? = nil, reason: SharedReportReason,
+                note: String? = nil) {
         self.collectionID = collectionID
         self.pageID = pageID
         self.userID = userID
         self.reason = reason
-        self.note = note
+        self.note = note.flatMap(Self.note)
+    }
+
+    /// A report from a share link, before joining.
+    public init(linkToken: String, reason: SharedReportReason, note: String? = nil) {
+        self.linkToken = linkToken
+        self.reason = reason
+        self.note = note.flatMap(Self.note)
+    }
+
+    /// The note as it is sent: line breaks as `\n`, no other control
+    /// character but tabs (the server refuses them), trimmed; nil when
+    /// nothing is left.
+    public static func note(_ raw: String) -> String? {
+        let lines = raw.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
+        var kept = String.UnicodeScalarView()
+        kept.append(contentsOf: lines.unicodeScalars.filter {
+            $0 == "\n" || $0 == "\t" || $0.properties.generalCategory != .control
+        })
+        let trimmed = String(kept).trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
+    /// How long the note is as the server counts it (Unicode scalars,
+    /// after cleaning): at most `noteLimit` goes.
+    public static func noteLength(_ raw: String) -> Int {
+        note(raw)?.unicodeScalars.count ?? 0
     }
 }
 
@@ -255,11 +300,18 @@ public struct SyncAnswer: Codable, Equatable, Sendable {
     public var collections: [SyncCollection]
     public var removed: [SyncRemoval]
     public var serverTime: Date?
-    enum CodingKeys: String, CodingKey { case collections, removed, serverTime = "server_time" }
-    public init(collections: [SyncCollection], removed: [SyncRemoval] = [], serverTime: Date? = nil) {
+    /// Everyone the caller blocked (api #176): their pages and elements
+    /// still come, and the phone hides them. nil: the answer did not say.
+    public var blockedUserIDs: [String]?
+    enum CodingKeys: String, CodingKey {
+        case collections, removed, serverTime = "server_time", blockedUserIDs = "blocked_user_ids"
+    }
+    public init(collections: [SyncCollection], removed: [SyncRemoval] = [], serverTime: Date? = nil,
+                blockedUserIDs: [String]? = nil) {
         self.collections = collections
         self.removed = removed
         self.serverTime = serverTime
+        self.blockedUserIDs = blockedUserIDs
     }
 }
 

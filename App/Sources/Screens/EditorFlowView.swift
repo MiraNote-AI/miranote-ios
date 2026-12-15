@@ -480,6 +480,8 @@ struct HomeFlow: View {
                         LanguageView(settings: settings, onBack: { path.removeLast() })
                     case .profile:
                         ProfileView(profile: profile, onBack: { path.removeLast() })
+                    case .blocked:
+                        BlockedPeopleView(onBack: { path.removeLast() })
                     }
                 }
                 .navigationBarHidden(true)
