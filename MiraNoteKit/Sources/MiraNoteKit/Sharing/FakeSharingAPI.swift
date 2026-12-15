@@ -175,7 +175,11 @@ public final class FakeSharingAPI: SharingAPI {
 
     public func setRole(_ role: SharedRole, of userID: String, in collection: UUID) async throws -> SharedMember {
         try await record("PATCH member")
-        guard try member(collection).members[me] == .owner else { throw refuse(403, .forbiddenRole) }
+        let found = try member(collection)
+        guard found.members[me] == .owner else { throw refuse(403, .forbiddenRole) }
+        guard role != .owner else { throw refuse(422, .other("invalid_role")) }
+        guard userID != me else { throw refuse(409, .ownerMustTransfer) }
+        guard found.members[userID] != nil else { throw refuse(404, .notFound) }
         collections[collection]?.members[userID] = role
         _ = bump(collection, page: nil)
         return SharedMember(userID: userID, displayName: names[userID], role: role)
@@ -186,9 +190,15 @@ public final class FakeSharingAPI: SharingAPI {
         let found = try member(collection)
         if userID == me, found.members[me] == .owner { throw refuse(409, .ownerMustTransfer) }
         guard userID == me || found.members[me] == .owner else { throw refuse(403, .forbiddenRole) }
+        guard found.members[userID] != nil else { throw refuse(404, .notFound) }
         collections[collection]?.members[userID] = nil
-        if userID == me { removals[collection] = .left }
+        if userID == me { removals[collection] = .left } else { collections[collection]?.barred.insert(userID) }
         _ = bump(collection, page: nil)
+        // Their own pages leave with them (api #177).
+        for page in found.pages.values where page.authorID == userID && page.mode != .together {
+            collections[collection]?.pages[page.id] = nil
+            _ = bump(collection, page: page.id)
+        }
     }
 
     public func transferOwner(of collection: UUID, to userID: String) async throws {
@@ -227,9 +237,14 @@ public final class FakeSharingAPI: SharingAPI {
         return page
     }
 
+    /// As api #175 route 15: its author while an owner or editor, or the
+    /// owner, any page.
     public func deletePage(_ pageID: UUID, in collection: UUID) async throws {
         try await record("DELETE page")
-        guard try member(collection).pages[pageID] != nil else { throw refuse(404, .notFound) }
+        let found = try member(collection)
+        guard let page = found.pages[pageID] else { throw refuse(404, .notFound) }
+        let role = found.members[me]
+        guard role == .owner || (role == .editor && page.authorID == me) else { throw refuse(403, .forbiddenRole) }
         collections[collection]?.pages[pageID] = nil
         _ = bump(collection, page: pageID)
     }
@@ -333,6 +348,13 @@ extension FakeSharingAPI {
     /// A member's display name (their profile, route 2).
     public func serverSetName(_ name: String?, for userID: String) {
         names[userID] = name
+    }
+
+    /// The owner, on another phone, changes a member's role, or adds them
+    /// (`nil` takes them out).
+    public func serverSetRole(_ role: SharedRole?, of userID: String, in id: UUID) {
+        collections[id]?.members[userID] = role
+        _ = bump(id, page: nil)
     }
 
     /// The caller leaves the collection by someone else's hand.

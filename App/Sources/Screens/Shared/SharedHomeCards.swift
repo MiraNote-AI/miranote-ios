@@ -105,29 +105,30 @@ struct SharedRemovalNotices: View {
     }
 }
 
-/// A create or rename the server refused for good (ios #317): Home says
-/// why, then gives it up. A collection never made leaves the phone; a
-/// refused rename takes the server's title back.
+/// A collection change the server refused for good: a create or rename
+/// (ios #317), a leave, delete, role change, removal or handover (ios
+/// #321). Home says why, then gives it up: a collection never made leaves
+/// the phone, anything else takes the server's word back.
 private struct SharedRefusedTitles: ViewModifier {
     let engine: SharingEngine
     /// Answered: not shown again while it is being given up.
     @State private var answered: UUID?
 
     func body(content: Content) -> some View {
-        let refused = engine.refusedTitles.first { $0.id != answered }
-        content.alert(refused.map(Self.title) ?? "", isPresented: Binding(get: { refused != nil }, set: { _ in })) {
+        let refused = engine.refusedChanges.first { $0.id != answered }
+        content.alert(refused.map(title) ?? "", isPresented: Binding(get: { refused != nil }, set: { _ in })) {
             Button("OK") {
                 guard let refused else { return }
                 answered = refused.id
                 Task { await engine.giveUp(refused.id) }
             }
         } message: {
-            if let failure = refused?.failure {
-                let problem = Text(SharedProblemText.text(SharingProblem(failure)))
+            if let refused, let failure = refused.failure {
+                let problem = Text(problem(refused, failure))
                 // A refused create takes the copies added to it; their
                 // originals are still in the journal (ios #320).
-                if case .createCollection = refused?.kind,
-                   let id = refused?.collectionID, engine.library.collection(id)?.pages.isEmpty == false {
+                if case .createCollection = refused.kind,
+                   let id = refused.collectionID, engine.library.collection(id)?.pages.isEmpty == false {
                     problem + Text(verbatim: " ") + Text("The pages you added stay in your own collections.")
                 } else {
                     problem
@@ -136,12 +137,31 @@ private struct SharedRefusedTitles: ViewModifier {
         }
     }
 
-    private static func title(_ operation: OutboxOperation) -> String {
+    private func title(_ operation: OutboxOperation) -> String {
+        let collection = operation.collectionID.flatMap(engine.library.collection)
+        let name = { (userID: String) in
+            collection.map { SharedNames.first(userID, in: $0) } ?? String(appCopy: "A member")
+        }
+        let place = collection?.title ?? operation.title ?? ""
         switch operation.kind {
         case .createCollection(let title): return String(appCopy: "Couldn't share \(title)")
         case .renameCollection(let title): return String(appCopy: "Couldn't rename to \(title)")
+        // A handover queued by the owner's Leave: the collection left already.
+        case .leave, .transferOwner where collection == nil: return String(appCopy: "Couldn't leave \(place)")
+        case .deleteCollection: return String(appCopy: "Couldn't delete \(place)")
+        case .setRole(let userID, _): return String(appCopy: "Couldn't change \(name(userID))'s role")
+        case .removeMember(let userID): return String(appCopy: "Couldn't remove \(name(userID))")
+        case .transferOwner(let userID): return String(appCopy: "Couldn't make \(name(userID)) the owner")
         default: return ""
         }
+    }
+
+    private func problem(_ operation: OutboxOperation, _ failure: SharingFailure) -> String {
+        let problem = SharingProblem(failure)
+        if case .transferOwner = operation.kind, problem == .collectionLimit {
+            return String(appCopy: "The new owner already owns 50 shared collections.")
+        }
+        return SharedProblemText.text(problem)
     }
 }
 

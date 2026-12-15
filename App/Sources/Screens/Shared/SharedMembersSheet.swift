@@ -2,12 +2,17 @@ import MiraNoteKit
 import SwiftUI
 
 /// The members entry (design.md 1.5): each member's name, role, the pages
-/// they added and the day they joined (when the server says). Inviting,
-/// roles and removing someone come with IOS-2 (#317).
+/// they added and the day they joined (when the server says). The owner
+/// also changes roles, removes people and hands the collection over, on
+/// each other member (ios #321, design.md 1.7); nobody else sees these.
 struct SharedMembersSheet: View {
     let collectionID: UUID
 
-    private var collection: SharedCollection? { SharedCollections.engine?.library.collection(collectionID) }
+    @State private var removing: SharedMember?
+    @State private var handingTo: SharedMember?
+
+    private var engine: SharingEngine? { SharedCollections.engine }
+    private var collection: SharedCollection? { engine?.library.collection(collectionID) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -30,6 +35,68 @@ struct SharedMembersSheet: View {
         .presentationDetents([.medium, .large])
         // A system sheet: light whatever the theme, as the journal's.
         .preferredColorScheme(.light)
+        .alert(removing.map { String(appCopy: "Remove \(name($0))?") } ?? "",
+               isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })) {
+            Button("Cancel", role: .cancel) {}
+            Button("Remove", role: .destructive) {
+                if let removing { try? engine?.removeMember(removing.userID, from: collectionID) }
+            }
+        } message: {
+            if let removing, let collection, let text = SharedConfirmText.removing(removing, from: collection) {
+                Text(text)
+            }
+        }
+        .alert(handingTo.map { String(appCopy: "Make \(name($0)) the owner?") } ?? "",
+               isPresented: Binding(get: { handingTo != nil }, set: { if !$0 { handingTo = nil } })) {
+            Button("Cancel", role: .cancel) {}
+            Button("Make owner") {
+                if let handingTo { try? engine?.makeOwner(handingTo.userID, of: collectionID) }
+            }
+        } message: {
+            Text("You become an editor.")
+        }
+    }
+
+    private func name(_ member: SharedMember) -> String {
+        collection.map { SharedNames.first(member.userID, in: $0) } ?? String(appCopy: "A member")
+    }
+
+    /// The owner's actions on another member: Make viewer or Make editor,
+    /// Make owner (editors only), Remove.
+    @ViewBuilder private func actions(_ member: SharedMember, in collection: SharedCollection) -> some View {
+        if Self.manages(member, in: collection) {
+            let first = SharedPeople.firstName(name(member))
+            Menu {
+                Button {
+                    try? engine?.setRole(member.role == .editor ? .viewer : .editor, of: member.userID,
+                                         in: collectionID)
+                } label: {
+                    if member.role == .editor {
+                        Label("Make viewer", systemImage: "eye")
+                    } else {
+                        Label("Make editor", systemImage: "square.and.pencil")
+                    }
+                }
+                .accessibilityIdentifier("shared.member.role")
+                if member.role == .editor {
+                    Button { handingTo = member } label: { Label("Make owner", systemImage: "crown") }
+                        .accessibilityIdentifier("shared.member.owner")
+                }
+                Button(role: .destructive) { removing = member } label: {
+                    Label("Remove", systemImage: "person.badge.minus")
+                }
+                .accessibilityIdentifier("shared.member.remove")
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Palette.ink)
+                    .frame(width: 34, height: 34)
+                    .background(Circle().strokeBorder(Palette.hairline, lineWidth: Metrics.hairline))
+                    .minimumHitTarget()
+            }
+            .accessibilityLabel("More")
+            .accessibilityIdentifier("shared.member.\(first).menu")
+        }
     }
 
     private func row(_ member: SharedMember, in collection: SharedCollection) -> some View {
@@ -55,6 +122,15 @@ struct SharedMembersSheet: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("shared.member.\(SharedPeople.firstName(name))")
+        .frame(maxWidth: .infinity, alignment: .leading)
+        // Room for the owner's "..." so a long name or line wraps before it.
+        .padding(.trailing, Self.manages(member, in: collection) ? 48 : 0)
+        .overlay(alignment: .trailing) { actions(member, in: collection) }
+    }
+
+    /// The owner has actions on every other member's row.
+    private static func manages(_ member: SharedMember, in collection: SharedCollection) -> Bool {
+        collection.role == .owner && member.userID != SharedCollections.me && member.role != .owner
     }
 
     /// "Owner, 3 pages, Joined Dec 9", parted by middle dots.

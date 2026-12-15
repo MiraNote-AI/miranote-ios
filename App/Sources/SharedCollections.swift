@@ -72,6 +72,7 @@ enum SharedCollections {
     /// `-SHARED-SEED`: the account owns one collection on that server,
     /// pulled at launch. `-SHARED-STORY`: ios #319's (`UITestSharedStory`).
     /// `-SHARED-LINKS`: ios #318's share links (`UITestSharedLinks`).
+    /// `-SHARED-CREW`, `-SHARED-NOTICES`: ios #321's (`UITestSharedCrew`).
     private static func uiTestEngine(_ account: Account) -> SharingEngine {
         let store = SharedStore()
         store.wipe()
@@ -80,6 +81,7 @@ enum SharedCollections {
         engine.attach(to: account)
         let arguments = ProcessInfo.processInfo.arguments
         UITestSharedUploads.apply(api, arguments: arguments)
+        if UITestSharedCrew.apply(api, engine: engine, arguments: arguments) { return engine }
         if arguments.contains("-SHARED-STORY") {
             UITestSharedStory.tell(engine: engine, store: store, api: api)
         } else if arguments.contains("-SHARED-SEED") {

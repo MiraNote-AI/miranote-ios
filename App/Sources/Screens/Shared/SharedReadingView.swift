@@ -11,6 +11,8 @@ struct SharedReading {
     var offersWhoAddedWhat: Bool
     /// Bumped when the page's files have come down: the page redraws.
     var filesArrived = 0
+    /// Delete for everyone, where the reader may (ios #321).
+    var onDelete: (() -> Void)?
 }
 
 /// The reader's "Who added what" (design.md 1.5): on, each element wears
@@ -36,6 +38,31 @@ struct WhoAddedWhatToggle: View {
     }
 }
 
+/// The reader's buttons on a shared page: "Who added what" where more
+/// than one person added to it (ios #319), and Delete for everyone where
+/// the reader may (ios #321).
+struct SharedReaderButtons: View {
+    let shared: SharedReading
+    @Binding var showsWhoAddedWhat: Bool
+
+    var body: some View {
+        if shared.offersWhoAddedWhat { WhoAddedWhatToggle(isOn: $showsWhoAddedWhat) }
+        if let delete = shared.onDelete {
+            Button(action: delete) {
+                Image(systemName: "trash")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Palette.ink)
+                    .frame(width: 34, height: 34)
+                    .background(Circle().fill(Palette.onInk)
+                        .overlay(Circle().strokeBorder(Palette.hairline, lineWidth: Metrics.hairline)))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Delete for everyone")
+            .accessibilityIdentifier("reading.delete")
+        }
+    }
+}
+
 /// A shared page in the reader (ios #319): the page as drawn (a blocked
 /// person's elements left out), marked seen, its files fetched now on any
 /// network (`open`). Not editable here yet; a together page is read like
@@ -46,6 +73,7 @@ struct SharedReadingView: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var filesArrived = 0
+    @State private var deleting: SharedPage?
 
     var body: some View {
         let blocked = SharedCollections.blockedUserIDs
@@ -53,11 +81,15 @@ struct SharedReadingView: View {
            let page = collection.visiblePages(hiding: blocked).first(where: { $0.id == pageID }) {
             ReadingView(memory: page.memory(hiding: blocked), onBack: { dismiss() },
                         photoSaver: HomeFlow.makePhotoSaver(),
-                        shared: Self.reading(page, in: collection, hiding: blocked, filesArrived: filesArrived))
+                        shared: Self.reading(page, in: collection, hiding: blocked, filesArrived: filesArrived,
+                                             onDelete: engine.canDelete(page, in: collection)
+                                                 ? { deleting = page } : nil))
                 .task(id: pageID) {
                     await engine.open(pageID, in: collectionID)
                     filesArrived += 1
                 }
+                // Deleted: the page goes, and the reader with it (below).
+                .sharedDeletePageAlert($deleting, in: collection)
         } else {
             // Gone while open (deleted, or the collection left this phone).
             Color.clear
@@ -66,8 +98,8 @@ struct SharedReadingView: View {
         }
     }
 
-    static func reading(_ page: SharedPage, in collection: SharedCollection,
-                        hiding blocked: Set<String>, filesArrived: Int = 0) -> SharedReading {
+    static func reading(_ page: SharedPage, in collection: SharedCollection, hiding blocked: Set<String>,
+                        filesArrived: Int = 0, onDelete: (() -> Void)? = nil) -> SharedReading {
         let authors = page.authorIDs.filter { !blocked.contains($0) }
         var tags: [CanvasItem.ID: String] = [:]
         for item in page.doc.memory.items {
@@ -75,7 +107,8 @@ struct SharedReadingView: View {
         }
         let together = page.mode == .together || authors.count > 1
         return SharedReading(byline: together ? madeBy(authors, in: collection) : addedBy(page, in: collection),
-                             tags: tags, offersWhoAddedWhat: together, filesArrived: filesArrived)
+                             tags: tags, offersWhoAddedWhat: together, filesArrived: filesArrived,
+                             onDelete: onDelete)
     }
 
     /// "Added by Sam, Dec 9", or "Added by you, Dec 9". The day is the
@@ -96,5 +129,25 @@ struct SharedReadingView: View {
         list.locale = AppSettings.shared.language.locale
         let joined = list.string(from: names) ?? names.joined(separator: ", ")
         return String(appCopy: "Made by \(joined)")
+    }
+}
+
+extension View {
+    /// "Delete for everyone?" (design.md 1.7), on the card and in the
+    /// reader: the author's own page, or any page for the owner.
+    func sharedDeletePageAlert(_ page: Binding<SharedPage?>, in collection: SharedCollection?) -> some View {
+        alert("Delete for everyone?",
+              isPresented: Binding(get: { page.wrappedValue != nil }, set: { if !$0 { page.wrappedValue = nil } })) {
+            Button("Cancel", role: .cancel) {}
+            Button("Delete", role: .destructive) {
+                if let shown = page.wrappedValue, let collection {
+                    try? SharedCollections.engine?.deletePage(shown.id, in: collection.id)
+                }
+            }
+        } message: {
+            if let shown = page.wrappedValue, let collection {
+                Text(SharedConfirmText.deleting(shown, in: collection))
+            }
+        }
     }
 }

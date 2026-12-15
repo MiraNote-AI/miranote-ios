@@ -86,15 +86,19 @@ extension SharingEngine {
         update { $0.origins[journalPageID.uuidString] = nil }
     }
 
-    /// Takes the writer's own page out of a collection: its waiting writes
-    /// go, and a delete is queued if the server has it or is getting it.
-    func removePage(_ pageID: UUID, in collectionID: UUID) {
+    /// Takes a page out of a collection: the writer's own, or for the
+    /// owner anyone's (ios #321; another's page has no writes waiting
+    /// here). Its waiting writes go, so do the origins that name it, and a
+    /// delete is queued if the server has it or is getting it. Callers
+    /// check the right first (`deletePage`).
+    public func removePage(_ pageID: UUID, in collectionID: UUID) {
         guard let index = library.collections.firstIndex(where: { $0.id == collectionID }),
               let page = library.collections[index].pages.first(where: { $0.id == pageID }) else { return }
         let sending = library.outbox.contains { $0.id == inFlight && $0.pageID == pageID }
         update {
             $0.collections[index].pages.removeAll { $0.id == pageID }
             $0.outbox.removeAll { $0.collectionID == collectionID && $0.pageID == pageID && $0.id != inFlight }
+            $0.forgetOrigins { $0.collectionID == collectionID && $0.pageID == pageID }
         }
         if page.version > 0 || sending { enqueue(.deletePage(pageID: pageID), in: collectionID) }
         forgetUnused(Set(Self.files(page)))

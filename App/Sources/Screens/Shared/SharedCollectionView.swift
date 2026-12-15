@@ -11,8 +11,11 @@ struct SharedCollectionView: View {
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
     @State private var showsMembers = false
-    /// A refused page's detail, while its alert is up.
-    @State private var failure: String?
+    /// A refused page, while its alert is up: why, and Try again or
+    /// Remove for the writer's own (ios #321).
+    @State private var failure: (page: SharedPage, reason: String)?
+    /// Delete for everyone, asked of this page (ios #321).
+    @State private var deleting: SharedPage?
 
     private var engine: SharingEngine? { SharedCollections.engine }
     private var collection: SharedCollection? { engine?.library.collection(collectionID) }
@@ -47,9 +50,15 @@ struct SharedCollectionView: View {
         .sheet(isPresented: $showsMembers) {
             SharedMembersSheet(collectionID: collectionID)
         }
-        .alert(failure ?? "", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
+        .alert(failure.map { SharedPageBadge.failureDetail($0.reason) } ?? "",
+               isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
+            if let page = failure?.page, page.author == SharedCollections.me {
+                Button("Try again") { engine?.retryPage(page.id, in: collectionID) }
+                Button("Remove", role: .destructive) { engine?.removePage(page.id, in: collectionID) }
+            }
             Button("OK", role: .cancel) {}
         }
+        .sharedDeletePageAlert($deleting, in: collection)
         .onAppear {
             engine?.watch(collectionID)
             #if DEBUG
@@ -194,6 +203,13 @@ struct SharedCollectionView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .contextMenu {
+            if engine?.canDelete(page, in: collection) == true {
+                Button(role: .destructive) { deleting = page } label: {
+                    Label("Delete for everyone", systemImage: "trash")
+                }
+            }
+        }
         // Before the overlay: on the whole card it would replace the
         // refused dot's own identifier.
         .accessibilityIdentifier("shared.page.\(page.doc.memory.title)")
@@ -201,7 +217,7 @@ struct SharedCollectionView: View {
         // A refused page's dot opens its detail (design 5.3).
         .overlay(alignment: .topTrailing) {
             if case .failed(let reason) = state {
-                Button { failure = SharedPageBadge.failureDetail(reason) } label: {
+                Button { failure = (page, reason) } label: {
                     Color.clear.frame(width: 44, height: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)

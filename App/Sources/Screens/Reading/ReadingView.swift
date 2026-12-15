@@ -58,7 +58,7 @@ struct ReadingView: View {
                     Spacer()
                     circleButton("square.and.arrow.up", id: "reading.share") { setExport(open: !showsExport) }
                     if let shared {
-                        if shared.offersWhoAddedWhat { WhoAddedWhatToggle(isOn: $showsWhoAddedWhat) }
+                        SharedReaderButtons(shared: shared, showsWhoAddedWhat: $showsWhoAddedWhat)
                     } else {
                         ShareToButton(memory: memory)
                         circleButton("pencil", id: "reading.edit", action: onEdit)
