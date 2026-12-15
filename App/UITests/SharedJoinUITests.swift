@@ -51,7 +51,10 @@ final class SharedJoinUITests: XCTestCase {
         app.buttons["shared.join.join"].tap()
         XCTAssertTrue(any("shared.collection.screen").waitForExistence(timeout: 8))
         XCTAssertTrue(any("shared.members").exists)
-        XCTAssertFalse(any("shared.menu").exists, "a viewer has no menu")
+        // Since ios #321 a viewer's menu holds Leave alone.
+        any("shared.menu").tap()
+        XCTAssertTrue(app.buttons["shared.menu.leave"].firstMatch.waitForExistence(timeout: 3), "Leave")
+        XCTAssertFalse(app.buttons["shared.menu.invite"].exists, "a viewer has no Invite")
     }
 
     func testAnOwnerWithNoNameReadsWithoutOne() {
