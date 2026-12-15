@@ -177,6 +177,36 @@ final class SharedCopiesEngineTests: XCTestCase {
         XCTAssertTrue(engine.library.outbox.isEmpty)
     }
 
+    func testUpdateWhileTheFirstCopyWaitsSendsThePageAfterItsNewFiles() async throws {
+        let lisbon = try XCTUnwrap(engine.createCollection(title: "Lisbon"))
+        let page = try original()
+        let first = try copy(page)
+        engine.add(first, of: page, to: lisbon)
+
+        // Still uploading (or offline): the original gets a new second
+        // photo and is saved again, and the writer taps Update.
+        let newer = try images.save(SharedImageFixtures.png(alpha: false, red: 0.2), id: UUID())
+        var edited = page
+        edited.items[1] = CanvasItem(content: .image(ImageRef(displayName: "hill again", fileName: newer)),
+                                     position: .zero)
+        edited.savedAt = page.savedAt?.addingTimeInterval(60)
+        let previous = try XCTUnwrap(engine.copyPage(try XCTUnwrap(engine.staleCopies(of: edited).first)))
+        let second = try copy(edited, replacing: previous, snapshot: SharedImageFixtures.jpegWithEveryMetadataBlock())
+        XCTAssertEqual(second.newFiles.map(\.kind), [.photo, .snapshot])
+        engine.add(second, of: edited, to: lisbon)
+        await engine.drain()
+
+        XCTAssertEqual(api.calls, ["PUT collection"] + Array(repeating: ["POST asset", "PUT storage"], count: 4)
+            .flatMap { $0 } + ["PUT page"], "the kept tram and sticker, the new photo and snapshot, then the page")
+        let server = try XCTUnwrap(api.serverPage(first.page.id, in: lisbon))
+        XCTAssertEqual(server.version, 1)
+        XCTAssertEqual(server.doc, second.page.doc)
+        XCTAssertEqual(server.snapshotAssetID, second.page.snapshotAssetID)
+        let synced = try XCTUnwrap(engine.library.collection(lisbon)?.pages.first)
+        XCTAssertEqual(engine.library.state(of: synced, in: lisbon, online: true), .synced)
+        XCTAssertTrue(engine.library.outbox.isEmpty)
+    }
+
     func testADraftOrAPageNeverSavedAgainOffersNoUpdate() throws {
         let lisbon = try XCTUnwrap(engine.createCollection(title: "Lisbon"))
         let page = try original()

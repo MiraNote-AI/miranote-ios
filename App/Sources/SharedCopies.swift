@@ -7,6 +7,10 @@ import SwiftUI
 /// original stays in the journal, which never learns of the copy.
 @MainActor
 enum SharedCopies {
+    /// Why a copy was not queued, other than its size: no sharing (signed
+    /// out), or the collection went (removed, deleted or left) meanwhile.
+    enum Unqueued: Error { case noSharing, collectionGone }
+
     /// The copier for the signed-in writer; nil without sharing or signed out.
     static var copier: SharedPageCopier? {
         guard let engine = SharedCollections.engine, let me = SharedCollections.me else { return nil }
@@ -22,23 +26,26 @@ enum SharedCopies {
     /// Copies a saved journal page into a collection the writer can add
     /// to, or replaces its copy there (Update). It shows there at once and
     /// the outbox uploads it. Throws `SharedCopyProblem` before anything
-    /// is queued when the page is over the server's limits.
+    /// is queued when the page is over the server's limits, and `Unqueued`
+    /// when it could not be queued.
     static func add(_ memory: Memory, to collectionID: UUID) async throws {
         try await copy(memory, to: collectionID, journalPage: true)
     }
 
     /// Save on a page started in a shared collection ("+", design.md 1.4):
     /// it goes there as the writer's own page, and the journal keeps
-    /// nothing of it: its autosaved draft goes, and so do the files the
-    /// editor wrote, once copied into `Shared/media`. False when it is
-    /// too big to share: the caller files it in the journal instead. A
-    /// copy that fails later files it in the journal too.
+    /// nothing of it: once the copy is queued, its autosaved draft goes,
+    /// and so do the files the editor wrote (copied into `Shared/media`).
+    /// Until then the draft stays, so a crash mid-copy loses nothing.
+    /// False when it is too big to share or there is no sharing: the
+    /// caller files it in the journal instead. A copy that fails later
+    /// (the collection went meanwhile) files it in the journal too.
     static func save(_ memory: Memory, startedIn collectionID: UUID, journal: HomeViewModel) -> Bool {
-        guard check(memory) == nil else { return false }
-        journal.unfile(memory.id)
+        guard let copier, copier.check(memory) == nil else { return false }
         Task {
             do {
                 try await copy(memory, to: collectionID, journalPage: false)
+                journal.unfile(memory.id)
                 journal.forgetFiles(of: memory, images: ImageFileStore(), sounds: SoundFileStore(),
                                     favorites: .forCurrentProcess())
             } catch {
@@ -49,16 +56,20 @@ enum SharedCopies {
     }
 
     /// The copy, queued; with `journalPage`, recorded as the journal
-    /// page's copy (and replacing its earlier copy there).
+    /// page's copy (and replacing its earlier copy there). Throws when it
+    /// is not queued.
     private static func copy(_ memory: Memory, to collectionID: UUID, journalPage: Bool) async throws {
-        guard let engine = SharedCollections.engine, let copier else { return }
+        guard let engine = SharedCollections.engine, let copier else { throw Unqueued.noSharing }
         let previous = journalPage
             ? engine.copies(of: memory.id).first { $0.collectionID == collectionID }.flatMap(engine.copyPage) : nil
         var copy = try await Task.detached(priority: .userInitiated) {
             try copier.copy(memory, replacing: previous)
         }.value
         try copier.addSnapshot(snapshot(of: copy.page.doc.memory), to: &copy, replacing: previous)
-        if !engine.add(copy, of: journalPage ? memory : nil, to: collectionID) { copier.discard(copy) }
+        guard engine.add(copy, of: journalPage ? memory : nil, to: collectionID) else {
+            copier.discard(copy)
+            throw Unqueued.collectionGone
+        }
     }
 
     /// Update (design.md 1.8): every copy the original was saved after

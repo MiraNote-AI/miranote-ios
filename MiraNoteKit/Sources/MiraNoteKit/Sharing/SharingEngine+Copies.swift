@@ -30,10 +30,11 @@ extension SharingEngine {
     /// it shows at once as uploading, and goes through the outbox, its new
     /// files first. A copy of a page already in that collection replaces
     /// it (Update): a new version of the same page that starts afresh. Its
-    /// stopped save and the uploads of files it no longer names are given
-    /// up; a stopped upload of a file it still names is tried again; the
-    /// files it no longer names are forgotten. False when the collection
-    /// is gone; the copy's files are then the caller's to discard.
+    /// waiting or stopped save and the uploads of files it no longer names
+    /// are given up, so the new save goes after the new files; a stopped
+    /// upload of a file it still names is tried again; the files it no
+    /// longer names are forgotten. False when the collection is gone; the
+    /// copy's files are then the caller's to discard.
     @discardableResult
     public func add(_ copy: SharedPageCopier.Copy, of original: Memory?, to collectionID: UUID) -> Bool {
         guard let collection = library.collection(collectionID) else { return false }
@@ -47,8 +48,11 @@ extension SharingEngine {
             update {
                 $0.outbox.removeAll { operation in
                     guard mine(operation) else { return false }
-                    if case .uploadAsset(let upload) = operation.kind { return !named.contains(upload.fileName) }
-                    return operation.failure != nil
+                    switch operation.kind {
+                    case .uploadAsset(let upload): return !named.contains(upload.fileName)
+                    case .putPage: return true
+                    default: return operation.failure != nil
+                    }
                 }
                 for index in $0.outbox.indices where mine($0.outbox[index]) {
                     $0.outbox[index].failure = nil

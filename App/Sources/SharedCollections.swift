@@ -83,8 +83,9 @@ enum SharedCollections {
         if arguments.contains("-SHARED-STORY") {
             UITestSharedStory.tell(engine: engine, store: store, api: api)
         } else if arguments.contains("-SHARED-SEED") {
-            seed(api, role: arguments.firstIndex(of: "-SHARED-SEED-ROLE")
+            let lisbon = seed(api, role: arguments.firstIndex(of: "-SHARED-SEED-ROLE")
                 .flatMap { arguments.indices.contains($0 + 1) ? SharedRole(rawValue: arguments[$0 + 1]) : nil })
+            UITestSharedUploads.removeInBackground(from: lisbon, api: api, arguments: arguments)
             Task { await engine.pull(.joined) }
         } else if arguments.contains("-SHARED-LINKS") {
             UITestSharedLinks.seed(api, arguments: arguments)
@@ -95,14 +96,16 @@ enum SharedCollections {
 
     /// `-SHARED-SEED`: "Lisbon", the account's own; with `-SHARED-SEED-ROLE
     /// editor|viewer`, Ann's, with the account in it in that role (ios #317).
-    private static func seed(_ api: FakeSharingAPI, role: SharedRole?) {
+    private static func seed(_ api: FakeSharingAPI, role: SharedRole?) -> UUID {
+        let lisbon = UUID()
         guard let role, role != .owner else {
-            api.serverCreate(UUID(), title: "Lisbon", owner: api.me, members: [api.me: .owner])
-            return
+            api.serverCreate(lisbon, title: "Lisbon", owner: api.me, members: [api.me: .owner])
+            return lisbon
         }
         api.serverSetName("Ann Lee", for: UITestSharedStory.ann)
-        api.serverCreate(UUID(), title: "Lisbon", owner: UITestSharedStory.ann,
+        api.serverCreate(lisbon, title: "Lisbon", owner: UITestSharedStory.ann,
                          members: [UITestSharedStory.ann: .owner, api.me: role])
+        return lisbon
     }
     #endif
 }
