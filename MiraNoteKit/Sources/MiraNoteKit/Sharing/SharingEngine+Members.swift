@@ -29,10 +29,15 @@ extension SharingEngine {
     }
 
     /// Delete for everyone (route 4): the collection leaves this phone at
-    /// once. One the server never had (its create still waits) just goes.
+    /// once. One the server never had just goes: its create never went, or
+    /// the server refused it. A create that went and failed on the network
+    /// may have been made there, so the delete is sent (a 404 is done).
     public func deleteCollection(_ collectionID: UUID) throws {
         let collection = try owned(collectionID)
-        let neverMade = library.outbox.contains { $0.collectionID == collectionID && $0.isCreate && $0.id != inFlight }
+        let neverMade = library.outbox.contains {
+            $0.collectionID == collectionID && $0.isCreate && $0.id != inFlight
+                && ($0.attempts == 0 || $0.failure != nil)
+        }
         depart(collection, queuing: neverMade ? [] : [.deleteCollection])
     }
 

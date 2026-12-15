@@ -117,6 +117,38 @@ final class SharedMembersTests: SharedMembersCase {
         XCTAssertNotNil(engine.library.collection(joined))
     }
 
+    /// A create that went and lost its answer may be on the server: the
+    /// delete goes too, and a pull does not bring the collection back.
+    func testACreateThatTimedOutIsDeletedOnTheServerToo() async throws {
+        let engine = engine()
+        // Still in Lisbon after Porto goes, so a pull runs.
+        let lisbon = await lisbon(engine, members: [me: .owner])
+        let made = try engine.createCollection(named: "Porto")
+        api.failures["PUT collection"] = [.network(.timedOut)]
+        await engine.drain()
+        XCTAssertEqual(engine.library.outbox.first?.attempts, 1)
+        // The PUT was applied there; only its answer was lost.
+        api.serverCreate(made, title: "Porto", owner: me, members: [me: .owner])
+
+        try engine.deleteCollection(made)
+        XCTAssertNil(engine.library.collection(made))
+        XCTAssertEqual(kinds(engine), [.deleteCollection])
+        await engine.drain()
+        XCTAssertFalse(api.serverHasCollection(made))
+        XCTAssertTrue(engine.library.outbox.isEmpty)
+        await engine.pull(.refresh)
+        XCTAssertEqual(engine.library.collections.map(\.id), [lisbon], "Porto is not back on Home")
+
+        // One the server never got: the delete's 404 is done.
+        let lost = try engine.createCollection(named: "Faro")
+        api.failures["PUT collection"] = [.network(.offline)]
+        await engine.drain()
+        try engine.deleteCollection(lost)
+        await engine.drain()
+        XCTAssertEqual(api.calls.suffix(2), ["PUT collection", "DELETE collection"])
+        XCTAssertTrue(engine.library.outbox.isEmpty)
+    }
+
     // MARK: Members
 
     func testARoleChangeShowsAtOnceIsSentOnceAndAPullKeepsIt() async throws {
