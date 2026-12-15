@@ -3,13 +3,18 @@ import SwiftUI
 
 /// "Share to..." on a saved journal page (design.md 1.1, 1.4), from the
 /// reader and the collection grid's long-press menu: a shared collection
-/// the writer may add to, or a new one. Picking one hands the page to
-/// `SharedCollections.addPage(_:to:)`, where IOS-5 (#320) copies it in.
+/// the writer may add to, or a new one. Picking one copies the page in
+/// (`SharedCollections.addPage(_:to:)`, ios #320). A page too big to
+/// share says so in place of the list, before anything is made or queued.
 struct ShareToSheet: View {
     let memory: Memory
 
     @Environment(\.dismiss) private var dismiss
     @State private var creating = false
+    /// Why the page cannot be shared, said in place of the list.
+    @State private var problem: String?
+    /// A copy is being made: the rows wait.
+    @State private var adding = false
 
     /// The collections this writer can add pages to: owner or editor.
     private var collections: [SharedCollection] {
@@ -28,17 +33,35 @@ struct ShareToSheet: View {
                 .foregroundStyle(Palette.textSecondary)
                 .lineLimit(1)
                 .padding(.bottom, 10)
-            ScrollView {
-                VStack(spacing: 0) {
-                    row(Text("New shared collection"), systemImage: "plus", id: "shareTo.new") { creating = true }
-                    ForEach(collections) { collection in
-                        row(Text(verbatim: collection.title), systemImage: "person.2.fill",
-                            id: "shareTo.\(collection.title)") { add(to: collection.id) }
+            if let problem {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Image(systemName: "exclamationmark.circle")
+                        .accessibilityHidden(true)
+                    Text(verbatim: problem)
+                        .accessibilityIdentifier("shareTo.problem")
+                }
+                .font(.miraBody)
+                .foregroundStyle(Palette.ink)
+                // The paper fills the sheet, as the list does.
+                Spacer(minLength: 0)
+            } else {
+                ScrollView {
+                    VStack(spacing: 0) {
+                        row(Text("New shared collection"), systemImage: "plus", id: "shareTo.new") { creating = true }
+                        ForEach(collections) { collection in
+                            row(Text(verbatim: collection.title), systemImage: "person.2.fill",
+                                id: "shareTo.\(collection.title)") { add(to: collection.id) }
+                        }
                     }
                 }
+                .disabled(adding)
+                .opacity(adding ? 0.5 : 1)
             }
         }
         .padding(22)
+        .onAppear {
+            if SharedCopies.check(memory) != nil { problem = String(appCopy: "This page is too big to share.") }
+        }
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Palette.paper)
         .presentationDetents([.medium, .large])
@@ -69,8 +92,16 @@ struct ShareToSheet: View {
     }
 
     private func add(to collectionID: UUID) {
-        SharedCollections.addPage(memory, to: collectionID)
-        dismiss()
+        adding = true
+        Task {
+            do {
+                try await SharedCollections.addPage(memory, to: collectionID)
+                dismiss()
+            } catch {
+                problem = SharedCopies.text(error)
+                adding = false
+            }
+        }
     }
 }
 

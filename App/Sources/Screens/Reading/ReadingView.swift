@@ -71,6 +71,7 @@ struct ReadingView: View {
                         .lineLimit(1)
                         .accessibilityIdentifier("reading.byline")
                 }
+                if shared == nil { SharedOriginLine(memory: memory) }
             }
             .padding(.horizontal, Metrics.chromeInset)
             .padding(.vertical, 8)

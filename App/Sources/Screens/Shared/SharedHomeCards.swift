@@ -122,7 +122,17 @@ private struct SharedRefusedTitles: ViewModifier {
                 Task { await engine.giveUp(refused.id) }
             }
         } message: {
-            if let failure = refused?.failure { Text(SharedProblemText.text(SharingProblem(failure))) }
+            if let failure = refused?.failure {
+                let problem = Text(SharedProblemText.text(SharingProblem(failure)))
+                // A refused create takes the copies added to it; their
+                // originals are still in the journal (ios #320).
+                if case .createCollection = refused?.kind,
+                   let id = refused?.collectionID, engine.library.collection(id)?.pages.isEmpty == false {
+                    problem + Text(verbatim: " ") + Text("The pages you added stay in your own collections.")
+                } else {
+                    problem
+                }
+            }
         }
     }
 

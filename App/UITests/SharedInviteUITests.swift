@@ -159,7 +159,10 @@ final class SharedInviteUITests: XCTestCase {
         XCTAssertTrue(any("shareTo.new").waitForExistence(timeout: 5))
         any("shareTo.Lisbon").tap()
         XCTAssertTrue(any("shareTo.title").waitForNonExistence(timeout: 5))
-        XCTAssertEqual(any("debug.shareTo").label, "Lunch by the river -> Lisbon", "handed to IOS-5's seam")
+        // Copied in (ios #320): Lisbon opens with the page.
+        XCTAssertTrue(any("shared.collection.screen").waitForExistence(timeout: 10))
+        XCTAssertTrue(any("shared.page.Lunch by the river").waitForExistence(timeout: 5))
+        any("shared.back").tap()
 
         // From the reader, into a new shared collection.
         cover.tap()
@@ -178,7 +181,8 @@ final class SharedInviteUITests: XCTestCase {
         title.typeText("Porto")
         app.buttons["shared.create.done"].tap()
         XCTAssertTrue(any("shareTo.title").waitForNonExistence(timeout: 8))
-        XCTAssertEqual(any("debug.shareTo").label, "Lunch by the river -> Porto")
+        XCTAssertTrue(any("shared.page.Lunch by the river").waitForExistence(timeout: 10), "copied into Porto")
+        XCTAssertEqual(app.staticTexts["Porto"].exists, true)
         XCTAssertEqual(any("debug.sharedCollections").label, "2")
     }
 

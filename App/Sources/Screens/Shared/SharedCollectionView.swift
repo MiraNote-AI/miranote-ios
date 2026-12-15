@@ -43,6 +43,7 @@ struct SharedCollectionView: View {
         .refreshable { await engine?.pull(.refresh) }
         .screenBackground()
         .safeAreaInset(edge: .top) { header }
+        .safeAreaInset(edge: .bottom) { newPage }
         .sheet(isPresented: $showsMembers) {
             SharedMembersSheet(collectionID: collectionID)
         }
@@ -72,6 +73,7 @@ struct SharedCollectionView: View {
                 }
             }
             .buttonStyle(SoftPill())
+            .accessibilityIdentifier("shared.back")
             Spacer()
             VStack(spacing: 1) {
                 Text(collection?.title ?? "")
@@ -100,6 +102,26 @@ struct SharedCollectionView: View {
         .padding(.horizontal, Metrics.screenPadding)
         .padding(.vertical, 8)
         .background(theme.background.opacity(0.94))
+    }
+
+    /// "+" (design.md 1.4): the editor on a new page of the writer's own,
+    /// saved here, for the owner and editors (ios #320). The journal's
+    /// "+ New memory" pill.
+    @ViewBuilder private var newPage: some View {
+        if collection?.role.canAdd == true {
+            Button { SharedCollectionOpener.shared.newPage = collectionID } label: {
+                Text("+ New memory")
+                    .font(.miraPill)
+                    .foregroundStyle(theme.onSmallButton(Palette.onInk))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 13)
+                    .background(Capsule().fill(theme.smallButton))
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("shared.add")
+            .padding(.horizontal, Metrics.screenPadding)
+            .padding(.bottom, 6)
+        }
     }
 
     /// Design 5.3's "Offline, reading" banner.
@@ -172,6 +194,10 @@ struct SharedCollectionView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        // Before the overlay: on the whole card it would replace the
+        // refused dot's own identifier.
+        .accessibilityIdentifier("shared.page.\(page.doc.memory.title)")
+        .accessibilityValue(SharedPageBadge.accessibilityValue(byline: byline, state: state, isNew: page.isNew))
         // A refused page's dot opens its detail (design 5.3).
         .overlay(alignment: .topTrailing) {
             if case .failed(let reason) = state {
@@ -183,8 +209,6 @@ struct SharedCollectionView: View {
                 .accessibilityIdentifier("shared.page.failure")
             }
         }
-        .accessibilityIdentifier("shared.page.\(page.doc.memory.title)")
-        .accessibilityValue(SharedPageBadge.accessibilityValue(byline: byline, state: state, isNew: page.isNew))
     }
 }
 

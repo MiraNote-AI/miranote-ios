@@ -16,6 +16,8 @@ struct CollectionDetailView: View {
     @State private var datingNote: Memory?
     /// The page "Share to..." picks a shared collection for (ios #317).
     @State private var sharingNote: Memory?
+    /// A page just deleted that has shared copies: asks about them (ios #320).
+    @State private var deletedWithCopies: Memory?
     @State private var pickedDate = Date.now
 
     private var collection: MemoryCollection? {
@@ -77,6 +79,7 @@ struct CollectionDetailView: View {
             .preferredColorScheme(.light)
         }
         .sheet(item: $sharingNote) { ShareToSheet(memory: $0) }
+        .sharedCopiesQuestion(for: $deletedWithCopies)
         .safeAreaInset(edge: .bottom) {
             Button(action: onNewMemory) {
                 Text("+ New memory")
@@ -204,6 +207,7 @@ struct CollectionDetailView: View {
             }
             Button(role: .destructive) {
                 viewModel.deleteNote(memory.id, from: collectionID)
+                if SharedCollections.engine?.copies(of: memory.id).isEmpty == false { deletedWithCopies = memory }
             } label: {
                 Label("Delete", systemImage: "trash")
             }

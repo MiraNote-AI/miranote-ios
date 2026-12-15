@@ -27,14 +27,12 @@ enum SharedCollections {
     static var me: String? { Account.shared.userID }
 
     /// "Share to..." picked a shared collection for a saved journal page
-    /// (ios #317). SEAM for IOS-5 (#320): copy the page in here -- its
-    /// files into `Shared/media`, `engine.savePage(_:newFiles:in:)`, and
-    /// its `SharedOrigin` -- and open the collection. v0 copies nothing.
-    static func addPage(_ memory: Memory, to collectionID: UUID) {
-        #if DEBUG
-        let title = engine?.library.collection(collectionID)?.title ?? ""
-        UITestShareToLog.shared.last = "\(memory.title) -> \(title)"
-        #endif
+    /// (ios #317): the page is copied in (ios #320, `SharedCopies`), and
+    /// the collection opens once the sheet has gone. Throws, queuing
+    /// nothing, when the page is too big to share.
+    static func addPage(_ memory: Memory, to collectionID: UUID) async throws {
+        try await SharedCopies.add(memory, to: collectionID)
+        SharedCollectionOpener.shared.pending = collectionID
     }
 
     /// People whose content this phone hides (design.md 11). SEAM: nobody
@@ -81,6 +79,7 @@ enum SharedCollections {
         let engine = SharingEngine(store: store, api: api, accountID: { account.userID }, unmetered: { false })
         engine.attach(to: account)
         let arguments = ProcessInfo.processInfo.arguments
+        UITestSharedUploads.apply(api, arguments: arguments)
         if arguments.contains("-SHARED-STORY") {
             UITestSharedStory.tell(engine: engine, store: store, api: api)
         } else if arguments.contains("-SHARED-SEED") {
@@ -107,17 +106,6 @@ enum SharedCollections {
     }
     #endif
 }
-
-#if DEBUG
-/// -UITEST: the last page "Share to..." handed over, for a test to read
-/// on Home (`debug.shareTo`) until IOS-5 copies pages.
-@MainActor
-@Observable
-final class UITestShareToLog {
-    static let shared = UITestShareToLog()
-    var last = ""
-}
-#endif
 
 /// Whether the phone is online, and on Wi-Fi or wired outside Low Data
 /// Mode: where every shared file may come down, not only snapshots and
@@ -180,11 +168,6 @@ struct SharedCollectionsProbe: View {
                 .opacity(0.01)
                 .frame(width: 1, height: 1)
                 .accessibilityIdentifier("debug.sharedCollections")
-            Text(verbatim: UITestShareToLog.shared.last)
-                .font(.system(size: 1))
-                .opacity(0.01)
-                .frame(width: 1, height: 1)
-                .accessibilityIdentifier("debug.shareTo")
         }
     }
 }

@@ -35,10 +35,14 @@ final class SharedLinkInbox {
 extension View {
     /// Home's shared collections: the pulls (ios #316) and share links
     /// (ios #318). `coverUp`: a link waits while it is true; `path` is
-    /// where a joined collection opens.
-    func sharedCollections(onHome: Bool, coverUp: Bool, path: Binding<NavigationPath>) -> some View {
+    /// where a joined collection opens. `onNewPage`: a shared collection's
+    /// "+" (ios #320).
+    func sharedCollections(onHome: Bool, coverUp: Bool, path: Binding<NavigationPath>,
+                           onNewPage: @escaping (UUID) -> Void) -> some View {
         sharedCollectionsPulls(onHome: onHome)
             .modifier(SharedLinkOpening(coverUp: coverUp, path: path))
+            // Where "Share to..." just added a page, and the "+" (ios #320).
+            .modifier(SharedCollectionOpening(path: path, onNewPage: onNewPage))
     }
 }
 
