@@ -182,15 +182,24 @@ struct SharedInviteSheet: View {
 enum SharedProblemText {
     static func text(_ problem: SharingProblem) -> String {
         switch problem {
-        case .offline: return String(appCopy: "You're offline. Invite links need a connection.")
-        case .rateLimited: return String(appCopy: "Too many tries. Try again in a little while.")
+        case .offline, .rateLimited, .signedOut, .failed: return attempt(problem)
         case .collectionLimit: return String(appCopy: "You can make up to 50 shared collections.")
         case .invalidName: return String(appCopy: "Use 1 to 40 characters.")
         case .invalidTitle: return String(appCopy: "Use 1 to 80 characters.")
         case .notAllowed: return String(appCopy: "Only the owner can do that.")
         case .gone: return String(appCopy: "You're no longer in this collection.")
+        case .notAnEditor: return String(appCopy: "Only an editor can become the owner.")
+        case .ownerMustTransfer: return String(appCopy: "Choose a new owner before you leave.")
+        }
+    }
+
+    /// The problems of the try itself rather than of the request.
+    private static func attempt(_ problem: SharingProblem) -> String {
+        switch problem {
+        case .offline: return String(appCopy: "You're offline. Invite links need a connection.")
+        case .rateLimited: return String(appCopy: "Too many tries. Try again in a little while.")
         case .signedOut: return String(appCopy: "Sign in again in Settings to share.")
-        case .failed: return String(appCopy: "Something went wrong. Try again.")
+        default: return String(appCopy: "Something went wrong. Try again.")
         }
     }
 }

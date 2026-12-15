@@ -64,6 +64,14 @@ struct DeleteAccountSheet: View {
               "Your MiraNote account and your Sign in with Apple link to MiraNote.")
         // The server keeps ai_usage rows with user_id set to null (api #116).
         point("What is kept", "Your AI usage records stop being linked to you.")
+        // Only where sharing exists (`Account.isOffered`): design.md 9.1,
+        // with api #177's rule for owned collections (ios #321).
+        if SharedCollections.engine != nil {
+            point("What is deleted from shared collections", """
+            Pages you added to shared collections are deleted from MiraNote and disappear for the other members. \
+            Shared collections you own pass to the editor who joined first, or are deleted if there is no editor.
+            """)
+        }
         point("What stays",
               "Your pages, photos and voice stay on this phone. Deleting your account removes none of them.")
         VStack(alignment: .leading, spacing: 4) {

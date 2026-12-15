@@ -6,6 +6,10 @@ import XCTest
 /// mock Apple and accounts service answer (-UITEST). Pages stay.
 final class DeleteAccountUITests: XCTestCase {
     private var app: XCUIApplication!
+    static let sharedPoint = """
+    Pages you added to shared collections are deleted from MiraNote and disappear for the other members. \
+    Shared collections you own pass to the editor who joined first, or are deleted if there is no editor.
+    """
 
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -39,6 +43,11 @@ final class DeleteAccountUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["What is kept"].exists, "AI usage is kept unlinked, not deleted")
         XCTAssertTrue(app.staticTexts["What stays"].exists)
         XCTAssertTrue(app.staticTexts["Your subscription"].exists)
+        // ios #321, design.md 9.1: what happens to shared content.
+        XCTAssertTrue(app.staticTexts["What is deleted from shared collections"].exists)
+        // Over XCUI's 128-character identifier limit: matched by label.
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == %@", Self.sharedPoint)).firstMatch.exists,
+                      "the shared point's text")
         XCTAssertTrue(app.links["deleteAccount.manageSubscriptions"].exists
                       || app.buttons["deleteAccount.manageSubscriptions"].exists, "Apple's subscriptions page")
         app.buttons["deleteAccount.delete"].tap()
@@ -123,6 +132,8 @@ final class DeleteAccountUITests: XCTestCase {
         XCTAssertTrue(app.buttons["settings.language"].exists, "Settings is up")
         XCTAssertFalse(app.staticTexts["settings.signedIn"].exists, "no ACCOUNT card")
         XCTAssertFalse(app.buttons["settings.deleteAccount"].exists)
+        // Nor the shared point (ios #321): it shows only where sharing is.
+        XCTAssertFalse(app.staticTexts["What is deleted from shared collections"].exists)
     }
 
     /// A 401 is also what the server answers once the account is deleted

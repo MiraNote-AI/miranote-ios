@@ -97,6 +97,18 @@
         }
       }
     },
+    "%@ becomes the owner." : {
+      "comment" : "Shared collection (ios #321): the owner's leave confirm message (the new owner's first name).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 将成为所有者。"
+          }
+        }
+      }
+    },
     "%@ deleted %@" : {
       "comment" : "One-time notice on Home: the owner (first name) deleted the shared collection (title).",
       "extractionState" : "manual",
@@ -153,6 +165,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "“%@”已被删除"
+          }
+        }
+      }
+    },
+    "%@'s own collections are not touched." : {
+      "comment" : "Shared collection (ios #321): the owner deletes another member's page (first name): that member's own collections stay.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 自己的合集不受影响。"
           }
         }
       }
@@ -437,6 +461,42 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld 页"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld pages of %@ will be removed from %@." : {
+      "comment" : "Shared collection (ios #321): members list: remove confirm message: the count (first), the member's first name, the collection title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%2$@'s %1$lld page will be removed from %3$@."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%2$@'s %1$lld pages will be removed from %3$@."
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%2$@ 在“%3$@”里的 %1$lld 页将被移除。"
                 }
               }
             }
@@ -1775,6 +1835,30 @@
         }
       }
     },
+    "Choose a new owner" : {
+      "comment" : "Shared collection (ios #321): the owner's leave sheet: pick an editor to take the collection over.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择新的所有者"
+          }
+        }
+      }
+    },
+    "Choose a new owner before you leave." : {
+      "comment" : "Shared collection (ios #321): Home alert: a leave refused for owner_must_transfer.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退出前请先选择新的所有者。"
+          }
+        }
+      }
+    },
     "Choose a photo from your device" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2171,6 +2255,30 @@
         }
       }
     },
+    "Couldn't change %@'s role" : {
+      "comment" : "Shared collection (ios #321): Home alert: the server refused a role change (first name).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法更改 %@ 的权限"
+          }
+        }
+      }
+    },
+    "Couldn't delete %@" : {
+      "comment" : "Shared collection (ios #321): Home alert: the server refused to delete the collection (title).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法删除“%@”"
+          }
+        }
+      }
+    },
     "Couldn't find that in this picture. Try naming it differently." : {
       "comment" : "Cutout of a named object: the server found nothing by that name (404).",
       "extractionState" : "manual",
@@ -2179,6 +2287,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这张图片里没找到你说的东西，换个说法试试。"
+          }
+        }
+      }
+    },
+    "Couldn't leave %@" : {
+      "comment" : "Shared collection (ios #321): Home alert: the server refused to let the writer leave (collection title).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法退出“%@”"
           }
         }
       }
@@ -2205,6 +2325,18 @@
         }
       }
     },
+    "Couldn't make %@ the owner" : {
+      "comment" : "Shared collection (ios #321): Home alert: the server refused a handover (first name).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法让 %@ 成为所有者"
+          }
+        }
+      }
+    },
     "Couldn't reach MiraNote's AI server. Check your connection -- if that is fine, the server is offline and the team needs to know." : {
       "comment" : "Network error: no connection to the server.",
       "extractionState" : "manual",
@@ -2224,6 +2356,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "连不上转写服务，再试一次？"
+          }
+        }
+      }
+    },
+    "Couldn't remove %@" : {
+      "comment" : "Shared collection (ios #321): Home alert: the server refused a removal (first name).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法移除 %@"
           }
         }
       }
@@ -2501,6 +2645,18 @@
         }
       }
     },
+    "Delete %@ for everyone?" : {
+      "comment" : "Shared collection (ios #321): the owner's delete-collection confirm title (collection title).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要为所有人删除“%@”吗？"
+          }
+        }
+      }
+    },
     "Delete account" : {
       "comment" : "Settings > Account (api #95 step 6): opens the account deletion sheet; also the sheet's delete button.",
       "extractionState" : "manual",
@@ -2509,6 +2665,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "删除账户"
+          }
+        }
+      }
+    },
+    "Delete for everyone" : {
+      "comment" : "Shared collection (ios #321): the owner's menu item, the leave sheet's button and a card's long-press item: delete for every member.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "为所有人删除"
+          }
+        }
+      }
+    },
+    "Delete for everyone?" : {
+      "comment" : "Shared collection (ios #321): delete-page confirm title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要为所有人删除吗？"
           }
         }
       }
@@ -3738,6 +3918,18 @@
         }
       }
     },
+    "It was made in %@, so it will be gone everywhere." : {
+      "comment" : "Shared collection (ios #321): deleting a page started in the collection with + (collection title): no original exists.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这一页是在“%@”里新建的，删除后将彻底消失。"
+          }
+        }
+      }
+    },
     "Join" : {
       "comment" : "Join sheet (ios #318): joins the shared collection.",
       "extractionState" : "manual",
@@ -3936,6 +4128,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "版面、照片和其他内容都保持不变。"
+          }
+        }
+      }
+    },
+    "Leave" : {
+      "comment" : "Shared collection (ios #321): the menu item and the confirm's button: leave the collection.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退出"
+          }
+        }
+      }
+    },
+    "Leave %@" : {
+      "comment" : "Shared collection (ios #321): the owner's leave sheet title (collection title).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退出“%@”"
+          }
+        }
+      }
+    },
+    "Leave %@?" : {
+      "comment" : "Shared collection (ios #321): leave confirm title (collection title).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要退出“%@”吗？"
           }
         }
       }
@@ -4223,6 +4451,30 @@
         }
       }
     },
+    "Make %@ the owner and leave?" : {
+      "comment" : "Shared collection (ios #321): the owner's leave confirm (the new owner's first name).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要让 %@ 成为所有者并退出吗？"
+          }
+        }
+      }
+    },
+    "Make %@ the owner?" : {
+      "comment" : "Shared collection (ios #321): members list: hand over confirm title (first name).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要让 %@ 成为所有者吗？"
+          }
+        }
+      }
+    },
     "Make MiraNote feel like yours." : {
       "comment" : "Glossary: MiraNote stays MiraNote.",
       "extractionState" : "manual",
@@ -4269,6 +4521,42 @@
         }
       }
     },
+    "Make editor" : {
+      "comment" : "Shared collection (ios #321): members list: change a viewer to an editor.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改为可编辑"
+          }
+        }
+      }
+    },
+    "Make owner" : {
+      "comment" : "Shared collection (ios #321): members list: hand the collection over to this editor.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设为所有者"
+          }
+        }
+      }
+    },
+    "Make someone an editor first." : {
+      "comment" : "Shared collection (ios #321): the owner's leave sheet when no member is an editor: only an editor can become the owner.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请先将一位成员改为可编辑。"
+          }
+        }
+      }
+    },
     "Make text warmer" : {
       "comment" : "Canvas chat quick action.",
       "extractionState" : "manual",
@@ -4289,6 +4577,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "让文字更温暖一些"
+          }
+        }
+      }
+    },
+    "Make viewer" : {
+      "comment" : "Shared collection (ios #321): members list: change an editor to a viewer.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改为仅查看"
           }
         }
       }
@@ -4383,6 +4683,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "成员"
+          }
+        }
+      }
+    },
+    "Members keep the pages in their own collections." : {
+      "comment" : "Shared collection (ios #321): delete-collection confirm message: members' originals stay with them.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "成员仍会保留他们自己合集里的页面。"
           }
         }
       }
@@ -5705,6 +6017,18 @@
         }
       }
     },
+    "Only an editor can become the owner." : {
+      "comment" : "Shared collection (ios #321): Home alert: a handover refused for not_an_editor.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只有可编辑的成员才能成为所有者。"
+          }
+        }
+      }
+    },
     "Only some photos are visible" : {
       "comment" : "Photo trigger progress: the user shared only some photos (limited access).",
       "extractionState" : "manual",
@@ -5939,6 +6263,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "页面会在 30 天后永久删除。"
+          }
+        }
+      }
+    },
+    "Pages you added to shared collections are deleted from MiraNote and disappear for the other members. Shared collections you own pass to the editor who joined first, or are deleted if there is no editor." : {
+      "comment" : "Settings > Delete account (ios #321, design.md 9.1 and api #177): what account deletion does to shared collections.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你添加到共享合集的页面会从 MiraNote 删除，其他成员也将无法再看到。你拥有的共享合集会转给最早加入的可编辑成员；如果没有可编辑成员，合集会被删除。"
           }
         }
       }
@@ -6780,6 +7116,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在画布外松手"
+          }
+        }
+      }
+    },
+    "Remove" : {
+      "comment" : "Shared collection (ios #321): members list: remove someone; a refused card's alert: take the page out of the collection.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除"
+          }
+        }
+      }
+    },
+    "Remove %@?" : {
+      "comment" : "Shared collection (ios #321): members list: remove confirm title (first name).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要移除 %@ 吗？"
           }
         }
       }
@@ -8608,6 +8968,30 @@
         }
       }
     },
+    "The new owner already owns 50 shared collections." : {
+      "comment" : "Shared collection (ios #321): Home alert: a handover refused for collection_limit.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新的所有者已拥有 50 个共享合集。"
+          }
+        }
+      }
+    },
+    "The original stays in your own collections." : {
+      "comment" : "Shared collection (ios #321): deleting the writer's copy of one of their own pages: the original is not touched.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "原页面仍保留在你自己的合集里。"
+          }
+        }
+      }
+    },
     "The pages you added stay in your own collections." : {
       "comment" : "Home alert after a shared collection could not be made: the pages copied into it are gone from it, but their originals are still in the writer's journal.",
       "extractionState" : "manual",
@@ -9719,6 +10103,18 @@
         }
       }
     },
+    "What is deleted from shared collections" : {
+      "comment" : "Settings > Delete account (ios #321, design.md 9.1): heading, only where sharing exists.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共享合集中会删除什么"
+          }
+        }
+      }
+    },
     "What is kept" : {
       "comment" : "Settings > Delete account (api #95 step 6): heading of the point about what the server keeps after deletion.",
       "extractionState" : "manual",
@@ -10038,6 +10434,18 @@
         }
       }
     },
+    "You become an editor." : {
+      "comment" : "Shared collection (ios #321): members list: hand over confirm message, the owner becomes an editor.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你将变为可编辑成员。"
+          }
+        }
+      }
+    },
     "You can be in up to 100 shared collections." : {
       "comment" : "Join sheet (ios #318): the writer is already in 100 shared collections.",
       "extractionState" : "manual",
@@ -10104,6 +10512,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你无法加入这个合集。"
+          }
+        }
+      }
+    },
+    "You own %@. Choose a new owner before you leave, or delete it for everyone." : {
+      "comment" : "Shared collection (ios #321): the owner's leave sheet (collection title).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你是“%@”的所有者。退出前请选择新的所有者，或为所有人删除它。"
           }
         }
       }
@@ -10240,6 +10660,42 @@
         }
       }
     },
+    "Your %lld pages will be removed from %@. Your own collections are not touched." : {
+      "comment" : "Shared collection (ios #321): leave confirm message: how many pages the writer added (count first), the collection title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Your %lld page will be removed from %@. Your own collections are not touched."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Your %lld pages will be removed from %@. Your own collections are not touched."
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "你在“%2$@”里的 %1$lld 页将被移除。你自己的合集不受影响。"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Your AI usage records stop being linked to you." : {
       "comment" : "Settings > Delete account (api #95 step 6): what the server keeps with user_id set to null (api #116).",
       "extractionState" : "manual",
@@ -10365,6 +10821,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的名字会显示在你添加的页面上，也会出现在成员列表里。"
+          }
+        }
+      }
+    },
+    "Your own collections are not touched." : {
+      "comment" : "Shared collection (ios #321): leave confirm when the writer added no pages: their own (journal) collections stay as they are.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你自己的合集不受影响。"
           }
         }
       }

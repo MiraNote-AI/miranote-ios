@@ -110,7 +110,11 @@ final class SharedInviteUITests: XCTestCase {
         launch(["-SHARED-SEED", "-SHARED-SEED-ROLE", "viewer"])
         openLisbon()
         XCTAssertTrue(any("shared.members").exists)
-        XCTAssertFalse(any("shared.menu").exists, "no Invite, no Rename: no menu")
+        // Since ios #321 a viewer's menu holds Leave alone.
+        any("shared.menu").tap()
+        XCTAssertTrue(menuItem("shared.menu.leave", "Leave").waitForExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["shared.menu.invite"].exists, "no Invite")
+        XCTAssertFalse(app.buttons["shared.menu.rename"].exists, "no Rename")
     }
 
     func testOfflineTheInviteSheetSaysSoInsteadOfSpinning() {
