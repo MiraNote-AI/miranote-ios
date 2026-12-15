@@ -99,6 +99,18 @@ final class SharedCopiesEngineTests: XCTestCase {
                        "as api #175 does: the copy fills `authors`")
     }
 
+    func testAPageStartedInTheCollectionHasNoJournalOriginal() async throws {
+        let lisbon = try XCTUnwrap(engine.createCollection(title: "Lisbon"))
+        let started = try original()
+        let copy = try copy(started)
+        XCTAssertTrue(engine.add(copy, of: nil, to: lisbon))
+        XCTAssertTrue(engine.library.origins.isEmpty, "no journal page to point back to")
+        XCTAssertEqual(engine.copies(of: started.id), [])
+        await engine.drain()
+        XCTAssertEqual(api.serverPage(copy.page.id, in: lisbon)?.version, 1)
+        XCTAssertEqual(api.serverPage(copy.page.id, in: lisbon)?.authorID, me)
+    }
+
     // MARK: Update
 
     func testUpdateSendsANewVersionOfTheSamePageAndOnlyTheChangedFiles() async throws {

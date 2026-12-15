@@ -51,14 +51,30 @@ public final class HomeViewModel {
             store.save(library)
             return
         }
+        forget(pending.map(\.memory), images: images, sounds: sounds, favorites: favoriteStickers)
+    }
+
+    /// A page saved to a shared collection instead of the journal (ios
+    /// #320, a page started there): the files the editor wrote for it,
+    /// copied into `Shared/media`, leave the journal's folders unless a
+    /// page on the shelf or in the bin, or a favorite, names them. If the
+    /// favorites cannot be read, any file may be one: nothing is deleted.
+    public func forgetFiles(of memory: Memory, images: ImageFileStore, sounds: SoundFileStore,
+                            favorites: StickerFavoritesStore) {
+        guard let favoriteStickers = try? favorites.load() else { return }
+        forget([memory], images: images, sounds: sounds, favorites: favoriteStickers)
+    }
+
+    /// Deletes the pages' files that no kept page or favorite names.
+    private func forget(_ pages: [Memory], images: ImageFileStore, sounds: SoundFileStore,
+                        favorites: [GeneratedSticker]) {
         let kept = library.collections.flatMap(\.memories) + library.trash.map(\.memory)
-        let keptImages = Set(kept.flatMap(\.imageFileNames) + favoriteStickers.map(\.fileName))
+        let keptImages = Set(kept.flatMap(\.imageFileNames) + favorites.map(\.fileName))
         let keptSounds = Set(kept.flatMap(\.soundFileNames))
-        let purged = pending.map(\.memory)
-        for name in Set(purged.flatMap(\.imageFileNames)).subtracting(keptImages) {
+        for name in Set(pages.flatMap(\.imageFileNames)).subtracting(keptImages) {
             images.delete(fileName: name)
         }
-        for name in Set(purged.flatMap(\.soundFileNames)).subtracting(keptSounds) {
+        for name in Set(pages.flatMap(\.soundFileNames)).subtracting(keptSounds) {
             sounds.delete(fileName: name)
         }
     }

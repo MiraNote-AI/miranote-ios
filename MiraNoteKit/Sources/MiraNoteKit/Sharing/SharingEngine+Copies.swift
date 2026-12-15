@@ -25,7 +25,8 @@ extension SharingEngine {
         return copies(of: memory.id).filter { saved > ($0.copiedSavedAt ?? .distantPast) }
     }
 
-    /// Queues a copy of `original` (`SharedPageCopier`) in a collection:
+    /// Queues a copy of `original` (`SharedPageCopier`) in a collection,
+    /// or a page started there (`original` nil: no journal page, no origin):
     /// it shows at once as uploading, and goes through the outbox, its new
     /// files first. A copy of a page already in that collection replaces
     /// it (Update): a new version of the same page that starts afresh. Its
@@ -34,7 +35,7 @@ extension SharingEngine {
     /// files it no longer names are forgotten. False when the collection
     /// is gone; the copy's files are then the caller's to discard.
     @discardableResult
-    public func add(_ copy: SharedPageCopier.Copy, of original: Memory, to collectionID: UUID) -> Bool {
+    public func add(_ copy: SharedPageCopier.Copy, of original: Memory?, to collectionID: UUID) -> Bool {
         guard let collection = library.collection(collectionID) else { return false }
         let pageID = copy.page.id
         let old = collection.pages.first { $0.id == pageID }
@@ -57,14 +58,18 @@ extension SharingEngine {
             }
         }
         savePage(copy.page, newFiles: copy.newFiles, in: collectionID)
+        if let original { record(original, copiedTo: pageID, in: collectionID) }
+        if let old { forgetUnused(Set(Self.files(old)).subtracting(Self.files(copy.page))) }
+        return true
+    }
+
+    private func record(_ original: Memory, copiedTo pageID: UUID, in collectionID: UUID) {
         update {
             var origins = $0.origins[original.id.uuidString] ?? []
             origins.removeAll { $0.collectionID == collectionID && $0.pageID == pageID }
             origins.append(SharedOrigin(collectionID: collectionID, pageID: pageID, copiedSavedAt: original.savedAt))
             $0.origins[original.id.uuidString] = origins
         }
-        if let old { forgetUnused(Set(Self.files(old)).subtracting(Self.files(copy.page))) }
-        return true
     }
 
     /// "Remove there too" (design.md 1.8): every copy of the journal page

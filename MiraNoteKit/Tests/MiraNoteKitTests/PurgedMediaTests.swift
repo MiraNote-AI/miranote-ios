@@ -100,6 +100,33 @@ final class PurgedMediaTests: XCTestCase {
         XCTAssertTrue(next.trash.isEmpty)
     }
 
+    /// ios #320: a page started in a shared collection and saved there
+    /// leaves the files the editor wrote for it, once copied into
+    /// `Shared/media`; a file a journal page, a binned page or a favorite
+    /// names stays.
+    func testAPageSavedToASharedCollectionLeavesItsFilesUnlessTheJournalNamesThem() throws {
+        let photo = try images.save(Data([1]), id: UUID())
+        let clip = try sounds.save(Data([2]), id: UUID())
+        let onTheShelf = try images.save(Data([3]), id: UUID())
+        let inTheBin = try images.save(Data([4]), id: UUID())
+        let favorite = try images.save(Data([5]), id: UUID())
+        favorites.add(GeneratedSticker(prompt: "cat", symbolName: "photo", fileName: favorite, kind: .image))
+        let shared = page(images: [photo, onTheShelf, inTheBin, favorite], sticker: nil, backdrop: "",
+                          sounds: [clip])
+        let store = InMemoryCollectionStore(
+            collections: [MemoryCollection(title: "Log", memories: [page(images: [onTheShelf], sticker: nil,
+                                                                         backdrop: "", sounds: [])])],
+            trash: [TrashedMemory(memory: page(images: [], sticker: nil, backdrop: inTheBin, sounds: []),
+                                  collectionTitle: "Log")]
+        )
+
+        HomeViewModel(store: store).forgetFiles(of: shared, images: images, sounds: sounds, favorites: favorites)
+
+        XCTAssertFalse(images.exists(fileName: photo))
+        XCTAssertFalse(sounds.exists(fileName: clip))
+        for kept in [onTheShelf, inTheBin, favorite] { XCTAssertTrue(images.exists(fileName: kept)) }
+    }
+
     private func page(images: [String], sticker: String?, backdrop: String, sounds: [String]) -> Memory {
         var items = images.map {
             CanvasItem(content: .image(ImageRef(displayName: "photo", fileName: $0)), position: .zero)
