@@ -122,12 +122,17 @@ extension SharingEngine {
 
     /// Gives up a refused create or rename. A collection never made on the
     /// server leaves this phone; a refused rename takes the server's title
-    /// back at the next pull.
+    /// back at the next pull. A refused leave, delete or member change: see
+    /// `giveUpMemberChange` (ios #321).
     public func giveUp(_ operationID: UUID) async {
         guard let operation = library.outbox.first(where: { $0.id == operationID }),
               let collectionID = operation.collectionID else { return }
         if operation.isCreate {
             drop(collectionID, why: .left)
+            return
+        }
+        if operation.isMemberChange {
+            await giveUpMemberChange(operation, in: collectionID)
             return
         }
         await discard(operationID)

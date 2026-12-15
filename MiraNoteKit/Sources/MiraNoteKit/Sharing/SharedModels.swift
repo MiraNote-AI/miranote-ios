@@ -207,6 +207,15 @@ public struct SharedLibrary: Codable, Equatable, Sendable {
     public func collection(_ id: UUID) -> SharedCollection? {
         collections.first { $0.id == id }
     }
+
+    /// Forgets the copies `matching` names: their page or their collection
+    /// left this phone.
+    mutating func forgetOrigins(_ matching: (SharedOrigin) -> Bool) {
+        for key in origins.keys {
+            origins[key]?.removeAll(where: matching)
+            if origins[key]?.isEmpty == true { origins[key] = nil }
+        }
+    }
 }
 
 // MARK: - The outbox
@@ -264,15 +273,19 @@ public struct OutboxOperation: Codable, Equatable, Sendable, Identifiable {
     /// Set when the server refused it for good (a 4xx): the queue skips it
     /// and the reason shows on the item.
     public var failure: SharingFailure?
+    /// The collection's title when a leave or delete took it off this
+    /// phone (ios #321): a refusal's alert still names it.
+    public var title: String?
 
     public init(id: UUID = UUID(), collectionID: UUID?, kind: Kind, attempts: Int = 0,
-                notBefore: Date? = nil, failure: SharingFailure? = nil) {
+                notBefore: Date? = nil, failure: SharingFailure? = nil, title: String? = nil) {
         self.id = id
         self.collectionID = collectionID
         self.kind = kind
         self.attempts = attempts
         self.notBefore = notBefore
         self.failure = failure
+        self.title = title
     }
 
     /// The page the operation is about, if any.
@@ -293,11 +306,25 @@ public struct OutboxOperation: Codable, Equatable, Sendable, Identifiable {
     }
 
     /// About the whole collection: if it stops, nothing after it in that
-    /// collection can go.
+    /// collection can go. A stopped handover holds back the owner's leave
+    /// queued after it (ios #321).
     public var isCollectionWide: Bool {
         switch kind {
-        case .createCollection, .renameCollection, .deleteCollection, .leave: return true
+        case .createCollection, .renameCollection, .deleteCollection, .leave, .transferOwner: return true
         default: return false
+        }
+    }
+
+    /// The other member a role change, removal or handover is about.
+    public var memberID: String? { kind.memberID }
+}
+
+extension OutboxOperation.Kind {
+    /// The other member a role change, removal or handover is about.
+    public var memberID: String? {
+        switch self {
+        case .setRole(let userID, _), .removeMember(let userID), .transferOwner(let userID): return userID
+        default: return nil
         }
     }
 }

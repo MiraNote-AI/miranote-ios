@@ -121,6 +121,11 @@ extension SharingEngine {
                 $0.collections[index].coverPageID = remote.coverPageID
                 $0.collections[index].role = remote.role
                 if let members = remote.members { $0.collections[index].members = members }
+                // Role changes, removals and a handover made here and not
+                // yet sent stay as made (ios #321).
+                for operation in $0.outbox where operation.collectionID == remote.id && operation.failure == nil {
+                    Self.applyMemberChange(operation.kind, to: &$0.collections[index])
+                }
             } else {
                 $0.collections.append(SharedCollection(
                     id: remote.id, title: remote.title, ownerID: remote.ownerID, coverPageID: remote.coverPageID,
@@ -154,10 +159,7 @@ extension SharingEngine {
             guard old != nil else { return }
             update {
                 $0.collections[index].pages.removeAll { $0.id == change.id }
-                for key in $0.origins.keys {
-                    $0.origins[key]?.removeAll { $0.collectionID == collectionID && $0.pageID == change.id }
-                    if $0.origins[key]?.isEmpty == true { $0.origins[key] = nil }
-                }
+                $0.forgetOrigins { $0.collectionID == collectionID && $0.pageID == change.id }
             }
             forgetUnused(oldFiles)
             return
@@ -179,9 +181,10 @@ extension SharingEngine {
         forgetUnused(oldFiles.subtracting(Self.files(page)))
     }
 
-    /// The collection leaves this phone with its waiting writes and its
-    /// files. Removed or deleted by someone else, Home tells the writer
-    /// once (`removals`); leaving is their own doing.
+    /// The collection leaves this phone with its waiting writes, its
+    /// copies' origins and its files. Removed or deleted by someone else,
+    /// Home tells the writer once (`removals`); leaving, or deleting it
+    /// themselves, is their own doing (`.left`).
     func drop(_ collectionID: UUID, why: SharedRemoval.Why) {
         guard let collection = library.collection(collectionID) else { return }
         var files = Set(collection.pages.flatMap(Self.files))
@@ -191,10 +194,7 @@ extension SharingEngine {
         update {
             $0.collections.removeAll { $0.id == collectionID }
             $0.outbox.removeAll { $0.collectionID == collectionID }
-            for key in $0.origins.keys {
-                $0.origins[key]?.removeAll { $0.collectionID == collectionID }
-                if $0.origins[key]?.isEmpty == true { $0.origins[key] = nil }
-            }
+            $0.forgetOrigins { $0.collectionID == collectionID }
             if why != .left, !$0.removals.contains(where: { $0.collectionID == collectionID }) {
                 $0.removals.append(SharedRemoval(collectionID: collectionID, title: collection.title, why: why,
                                                  ownerName: collection.name(of: collection.ownerID)))

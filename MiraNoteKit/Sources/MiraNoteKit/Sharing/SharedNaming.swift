@@ -46,6 +46,10 @@ public enum SharingProblem: Equatable, Sendable {
     case notAllowed
     /// No longer in the collection, or it is gone.
     case gone
+    /// A new owner must be an editor (`not_an_editor`, ios #321).
+    case notAnEditor
+    /// The owner leaves only after handing over (`owner_must_transfer`).
+    case ownerMustTransfer
     /// The sign-in ended: sign in again.
     case signedOut
     /// Anything else: the server failed or answered what this build
@@ -74,6 +78,8 @@ public enum SharingProblem: Equatable, Sendable {
         case .invalidTitle: self = .invalidTitle
         case .forbiddenRole: self = .notAllowed
         case .notMember, .notFound, .collectionDeleted: self = .gone
+        case .notAnEditor: self = .notAnEditor
+        case .ownerMustTransfer: self = .ownerMustTransfer
         default: self = .failed
         }
     }
