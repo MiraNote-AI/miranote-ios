@@ -67,6 +67,7 @@ struct SharedPageBadge: View {
         case "too_large": return String(appCopy: "Couldn't upload: the photo is too large")
         case "quota_exceeded": return String(appCopy: "Shared storage is full")
         case "forbidden_role", "not_member": return String(appCopy: "You can no longer add to this collection")
+        case "suspended": return String(appCopy: "Your sharing is suspended.")
         default: return String(appCopy: "Couldn't upload this page")
         }
     }

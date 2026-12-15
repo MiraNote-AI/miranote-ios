@@ -134,10 +134,13 @@ struct SharedInviteSheet: View {
             }
             .font(Sans.font(size: 15, weight: 600))
             .foregroundStyle(Palette.ink)
-            Button("Try again") { Task { await load(reset: false) } }
-                .buttonStyle(SoftPill())
-                .disabled(loading)
-                .accessibilityIdentifier("shared.invite.retry")
+            // Suspended, trying again cannot work (api #178).
+            if problem != .suspended {
+                Button("Try again") { Task { await load(reset: false) } }
+                    .buttonStyle(SoftPill())
+                    .disabled(loading)
+                    .accessibilityIdentifier("shared.invite.retry")
+            }
         }
     }
 
@@ -190,6 +193,7 @@ enum SharedProblemText {
         case .gone: return String(appCopy: "You're no longer in this collection.")
         case .notAnEditor: return String(appCopy: "Only an editor can become the owner.")
         case .ownerMustTransfer: return String(appCopy: "Choose a new owner before you leave.")
+        case .suspended: return String(appCopy: "Your sharing is suspended.")
         }
     }
 

@@ -54,8 +54,14 @@ public final class FakeSharingAPI: SharingAPI {
     var collections: [UUID: Collection] = [:]
     var removals: [UUID: SharedRemoval.Why] = [:]
     var linkRows: [String: LinkRow] = [:]
-    /// The caller's sharing is suspended (api #178): joins are refused.
+    /// The caller's sharing is suspended (api #178): joins and every write
+    /// that adds or changes content, names or membership are refused.
     public var suspended = false
+    /// Every report stored (route 19), and when.
+    public internal(set) var serverReports: [SharedReport] = []
+    var reportTimes: [Date] = []
+    /// Whom the caller blocked (route 20), newest first.
+    var blocked: [String] = []
     var names: [String: String] = [:]
     /// Each file as registered: its page, kind, type and size (api #175).
     public private(set) var registered: [UUID: AssetRegistration] = [:]
@@ -100,6 +106,7 @@ public final class FakeSharingAPI: SharingAPI {
 
     public func setProfile(displayName: String) async throws -> SharedProfile {
         try await record("PUT profile")
+        try writer()
         names[me] = displayName
         return SharedProfile(displayName: displayName)
     }
@@ -109,6 +116,7 @@ public final class FakeSharingAPI: SharingAPI {
     /// among them, writes none.
     public func putCollection(_ id: UUID, title: String) async throws -> CollectionPut {
         try await record("PUT collection")
+        try writer()
         if collections[id] == nil {
             collections[id] = Collection(title: title, ownerID: me, members: [me: .owner])
             _ = bump(id, page: nil)
@@ -133,7 +141,7 @@ public final class FakeSharingAPI: SharingAPI {
     public func sync(cursors: [UUID: Int]) async throws -> SyncAnswer {
         try await record("POST sync")
         lastCursors = cursors
-        var answer = SyncAnswer(collections: [], serverTime: Date())
+        var answer = SyncAnswer(collections: [], serverTime: Date(), blockedUserIDs: blocked)
         for (id, collection) in collections.sorted(by: { $0.key.uuidString < $1.key.uuidString }) {
             guard let role = collection.members[me] else { continue }
             let cursor = cursors[id] ?? 0
@@ -175,6 +183,7 @@ public final class FakeSharingAPI: SharingAPI {
 
     public func setRole(_ role: SharedRole, of userID: String, in collection: UUID) async throws -> SharedMember {
         try await record("PATCH member")
+        try writer()
         let found = try member(collection)
         guard found.members[me] == .owner else { throw refuse(403, .forbiddenRole) }
         guard role != .owner else { throw refuse(422, .other("invalid_role")) }
@@ -218,6 +227,7 @@ public final class FakeSharingAPI: SharingAPI {
 
     public func putPage(_ pageID: UUID, in collection: UUID, save: PageSave) async throws -> PageSaved {
         try await record("PUT page")
+        try writer()
         let found = try member(collection)
         guard found.members[me] != .viewer else { throw refuse(403, .forbiddenRole) }
         let current = found.pages[pageID]?.version ?? 0
@@ -251,10 +261,12 @@ public final class FakeSharingAPI: SharingAPI {
 
     public func setPresence(editing: Bool, page pageID: UUID, in collection: UUID) async throws {
         try await record("PUT presence")
+        try writer()
     }
 
     public func registerAsset(_ asset: AssetRegistration, in collection: UUID) async throws -> AssetRegistered {
         try await record("POST asset")
+        try writer()
         _ = try member(collection)
         try checkFile(asset)
         registered[asset.assetID] = asset
@@ -272,19 +284,6 @@ public final class FakeSharingAPI: SharingAPI {
             urls[id] = URL(string: "https://storage.miranote.test/get/\(id.uuidString)")!
         }
         return AssetURLs(urls: urls, expiresAt: Date().addingTimeInterval(3600))
-    }
-
-    public func report(_ report: SharedReport) async throws -> UUID {
-        try await record("POST report")
-        return UUID()
-    }
-
-    public func block(_ userID: String) async throws { try await record("PUT block") }
-    public func unblock(_ userID: String) async throws { try await record("DELETE block") }
-
-    public func blocks() async throws -> [BlockedUser] {
-        try await record("GET blocks")
-        return []
     }
 
     public func upload(_ data: Data, to target: UploadTarget) async throws {
@@ -312,6 +311,7 @@ extension FakeSharingAPI {
     /// Q14). Its token joins (`join(token:)`): `<id>:<role>:<n>`.
     public func link(for collection: UUID, role: SharedRole, reset: Bool) async throws -> SharedLink {
         try await record("POST link")
+        try writer()
         let found = try member(collection)
         guard role != .owner else { throw refuse(422, .other("invalid_role")) }
         guard found.members[me] != .viewer, !reset || found.members[me] == .owner else {

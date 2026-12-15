@@ -72,6 +72,7 @@ extension SharingEngine {
     func sync() async {
         let started = generation
         for _ in 0..<Self.maxRounds {
+            let edits = blockEdits
             var cursors: [UUID: Int] = [:]
             for collection in library.collections where !isUnsent(collection.id) {
                 cursors[collection.id] = collection.cursor
@@ -87,6 +88,12 @@ extension SharingEngine {
             }
             guard generation == started else { return }
             pullNotBefore = nil
+            // The server's list of who the writer blocked replaces this
+            // phone's, unless a block or unblock went since it was asked.
+            if let blocked = answer.blockedUserIDs.map(Set.init), blocked != library.blockedUserIDs,
+               blockEdits == edits {
+                update { $0.blockedUserIDs = blocked }
+            }
             for removal in answer.removed where !isUnsent(removal.id) {
                 drop(removal.id, why: removal.why)
             }

@@ -63,6 +63,14 @@ extension FakeSharingAPI {
         return (id, nil)
     }
 
+    /// The collection a working link opens (route 19's `link_token`): not
+    /// revoked, not expired, its collection still there; nil otherwise.
+    func workingLink(_ token: String) -> UUID? {
+        guard let found = try? open(token) else { return nil }
+        if let row = found.1, row.revoked || row.expiresAt <= now() { return nil }
+        return found.0
+    }
+
     /// A link the server keeps: `token` opens `collection` in `role`.
     public func serverLink(_ token: String, to collection: UUID, role: SharedRole, expiresAt: Date? = nil,
                            revoked: Bool = false) {

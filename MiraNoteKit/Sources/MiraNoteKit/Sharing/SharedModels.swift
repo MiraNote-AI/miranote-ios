@@ -193,15 +193,34 @@ public struct SharedLibrary: Codable, Equatable, Sendable {
     /// The name others see (design.md 1.1), once given on this phone:
     /// the first share asks for it until then (ios #317).
     public var displayName: String?
+    /// People this account blocked (design.md 11, ios #322): their pages
+    /// and elements are hidden everywhere. Each sync's `blocked_user_ids`
+    /// replaces it.
+    public var blockedUserIDs: Set<String>
 
     public init(accountID: String? = nil, collections: [SharedCollection] = [], outbox: [OutboxOperation] = [],
-                origins: [String: [SharedOrigin]] = [:], removals: [SharedRemoval] = [], displayName: String? = nil) {
+                origins: [String: [SharedOrigin]] = [:], removals: [SharedRemoval] = [], displayName: String? = nil,
+                blockedUserIDs: Set<String> = []) {
         self.accountID = accountID
         self.collections = collections
         self.outbox = outbox
         self.origins = origins
         self.removals = removals
         self.displayName = displayName
+        self.blockedUserIDs = blockedUserIDs
+    }
+
+    /// A `shared.json` written before a field was added reads with that
+    /// field empty, not as unreadable.
+    public init(from decoder: Decoder) throws {
+        let box = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(accountID: try box.decodeIfPresent(String.self, forKey: .accountID),
+                  collections: try box.decode([SharedCollection].self, forKey: .collections),
+                  outbox: try box.decode([OutboxOperation].self, forKey: .outbox),
+                  origins: try box.decode([String: [SharedOrigin]].self, forKey: .origins),
+                  removals: try box.decode([SharedRemoval].self, forKey: .removals),
+                  displayName: try box.decodeIfPresent(String.self, forKey: .displayName),
+                  blockedUserIDs: try box.decodeIfPresent(Set<String>.self, forKey: .blockedUserIDs) ?? [])
     }
 
     public func collection(_ id: UUID) -> SharedCollection? {

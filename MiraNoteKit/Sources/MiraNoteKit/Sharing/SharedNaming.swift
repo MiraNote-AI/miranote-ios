@@ -52,6 +52,9 @@ public enum SharingProblem: Equatable, Sendable {
     case ownerMustTransfer
     /// The sign-in ended: sign in again.
     case signedOut
+    /// The account's sharing is suspended (`suspended`, api #178): every
+    /// write and join is refused until the team lifts it.
+    case suspended
     /// Anything else: the server failed or answered what this build
     /// cannot read.
     case failed
@@ -80,6 +83,7 @@ public enum SharingProblem: Equatable, Sendable {
         case .notMember, .notFound, .collectionDeleted: self = .gone
         case .notAnEditor: self = .notAnEditor
         case .ownerMustTransfer: self = .ownerMustTransfer
+        case .suspended: self = .suspended
         default: self = .failed
         }
     }

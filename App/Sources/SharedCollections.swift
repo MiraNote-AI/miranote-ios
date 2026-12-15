@@ -35,11 +35,10 @@ enum SharedCollections {
         SharedCollectionOpener.shared.pending = collectionID
     }
 
-    /// People whose content this phone hides (design.md 11). SEAM: nobody
-    /// yet. The sync is to list them as `blocked_user_ids` (API-4, api
-    /// #176) once blocking exists (API-6, api #178); neither the sync
-    /// answer nor the store carries them today. Fill this from there.
-    static var blockedUserIDs: Set<String> { [] }
+    /// People whose content this phone hides (design.md 11): whom the
+    /// writer blocked, as the last sync listed them (`blocked_user_ids`,
+    /// api #176) and as blocks and unblocks made here left them (ios #322).
+    static var blockedUserIDs: Set<String> { engine?.library.blockedUserIDs ?? [] }
 
     /// Online: a shared collection says when it shows only what is on
     /// this phone, and a page waiting to upload says it waits for the

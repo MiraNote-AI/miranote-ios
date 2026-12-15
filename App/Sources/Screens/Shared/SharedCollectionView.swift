@@ -53,7 +53,10 @@ struct SharedCollectionView: View {
         .alert(failure.map { SharedPageBadge.failureDetail($0.reason) } ?? "",
                isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
             if let page = failure?.page, page.author == SharedCollections.me {
-                Button("Try again") { engine?.retryPage(page.id, in: collectionID) }
+                // Suspended (api #178): trying again cannot work.
+                if failure?.reason != "suspended" {
+                    Button("Try again") { engine?.retryPage(page.id, in: collectionID) }
+                }
                 Button("Remove", role: .destructive) { engine?.removePage(page.id, in: collectionID) }
             }
             Button("OK", role: .cancel) {}
