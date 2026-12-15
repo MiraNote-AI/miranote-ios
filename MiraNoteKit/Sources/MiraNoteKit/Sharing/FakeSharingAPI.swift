@@ -57,7 +57,8 @@ public final class FakeSharingAPI: SharingAPI {
     /// The caller's sharing is suspended (api #178): joins are refused.
     public var suspended = false
     var names: [String: String] = [:]
-    private var registered: [UUID: AssetRegistration] = [:]
+    /// Each file as registered: its page, kind, type and size (api #175).
+    public private(set) var registered: [UUID: AssetRegistration] = [:]
 
     public init(me: String = "00000000-0000-4000-8000-000000000001") {
         self.me = me
@@ -211,12 +212,9 @@ public final class FakeSharingAPI: SharingAPI {
         guard found.members[me] != .viewer else { throw refuse(403, .forbiddenRole) }
         let current = found.pages[pageID]?.version ?? 0
         guard save.baseVersion == current else { throw refuse(409, .versionConflict(currentVersion: current)) }
-        let missing = save.doc.fileNames.contains { name in
-            UUID(uuidString: String(name.prefix(36))).map { assets[$0] == nil } ?? true
-        }
-        guard !missing else { throw refuse(422, .assetMissing) }
-        let seq = bump(collection, page: pageID)
         let author = found.pages[pageID]?.authorID ?? me
+        try checkDoc(save, of: pageID, author: author)
+        let seq = bump(collection, page: pageID)
         collections[collection]?.pages[pageID] = SharedPageChange(
             id: pageID, seq: seq, mode: save.mode, authorID: author, version: current + 1, doc: save.doc,
             snapshotAssetID: save.snapshotAssetID)
@@ -243,6 +241,7 @@ public final class FakeSharingAPI: SharingAPI {
     public func registerAsset(_ asset: AssetRegistration, in collection: UUID) async throws -> AssetRegistered {
         try await record("POST asset")
         _ = try member(collection)
+        try checkFile(asset)
         registered[asset.assetID] = asset
         if assets[asset.assetID] != nil { return .ready }
         let url = URL(string: "https://storage.miranote.test/c/\(collection.uuidString)/\(asset.assetID.uuidString)")!

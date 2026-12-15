@@ -88,7 +88,13 @@ public final class SharedStore {
     }
 
     private func prepareMediaDirectory() throws {
-        var media = mediaDirectory
+        try Self.prepareMediaDirectory(mediaDirectory)
+    }
+
+    /// Creates `media/` excluded from backup; the page copier writes there
+    /// off the main actor too.
+    nonisolated static func prepareMediaDirectory(_ directory: URL) throws {
+        var media = directory
         try FileManager.default.createDirectory(at: media, withIntermediateDirectories: true)
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
