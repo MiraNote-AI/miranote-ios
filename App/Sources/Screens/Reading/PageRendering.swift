@@ -136,6 +136,8 @@ struct StaticElementView: View {
                     .frame(width: item.size.width, height: item.size.height)
                     .clipped()
                     .photoFrame(ref.frameName)
+                    // The photo's pixels, not the placeholder (UI tests).
+                    .accessibilityIdentifier("reading.photo")
             } else {
                 GradientPlaceholder(tint: Palette.tan)
             }

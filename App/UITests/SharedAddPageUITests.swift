@@ -206,7 +206,7 @@ final class SharedAddPageUITests: XCTestCase {
         XCTAssertTrue(kept.waitForExistence(timeout: 5), "filed in Daily Log, not lost")
         kept.tap()
         XCTAssertTrue(app.buttons["reading.edit"].waitForExistence(timeout: 5))
-        XCTAssertTrue(any("element.image").exists, "with its photo")
+        XCTAssertTrue(any("reading.photo").waitForExistence(timeout: 5), "with its photo drawn, not a placeholder")
     }
 
     func testAViewerHasNoPlus() {
