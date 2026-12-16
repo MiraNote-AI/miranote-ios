@@ -90,6 +90,51 @@ Free signing expires after 7 days and the icon stops opening. Plug in,
 press Run once. TestFlight builds do not have this problem; they expire
 after 90 days instead.
 
+## Share links on a device
+
+A share link comes in two forms, and both open the join sheet.
+
+- `miranote://s/<token>` is what the share page's "Open in MiraNote"
+  button opens. It works in every build, free personal team included,
+  with none of the steps below: the scheme is in `project.yml`.
+- `https://share.miranote.app/s/<token>` is the universal link. Tapped
+  in Messages or Notes, it opens the app only when the build carries the
+  Associated Domains entitlement. Opened inside Safari on the share page
+  itself it stays in Safari (Apple's rule), which is why the page has
+  the button.
+
+For the universal link:
+
+1. The App ID `ai.miranote.app` on the paid team needs Associated
+   Domains, next to Sign in with Apple, and its provisioning profiles
+   regenerated after. The free personal team cannot have it: a build
+   signed by that team leaves `MIRANOTE_ENTITLEMENTS` empty.
+2. Set `MIRANOTE_ENTITLEMENTS` in `Config/Secrets.xcconfig`:
+   - `App/Entitlements/MiraNote+Links.entitlements` for TestFlight.
+     iOS reads the share host's universal-link file through Apple's
+     CDN, not from our server.
+   - `App/Entitlements/MiraNote+LinksDev.entitlements` for a
+     development build (Run from Xcode). Its `?mode=developer` makes the
+     phone read the file straight from `share.miranote.app`, without
+     waiting for the CDN. Turn on iPhone Settings > Developer >
+     Associated Domains Development first. Developer mode only applies
+     to a development-signed app: never upload a build with this file.
+3. Before the first TestFlight build with the entitlement, check that
+   Apple's CDN serves the file:
+   `curl -i https://app-site-association.cdn-apple.com/a/v1/share.miranote.app`
+   must answer 200 with `W7U365VR4U.ai.miranote.app` in `appIDs` and
+   `/s/*` in `components`. The CDN caches the file; an update can take
+   days to show there.
+4. Install, then long-press a share link in Notes. "Open in MiraNote"
+   in the menu means iOS has made the association.
+
+Moving the app to another team (an organization account) changes its
+app id to `<new team id>.ai.miranote.app`. Add it to the accounts
+service's `SHARE_APP_IDS`, next to the current one (miranote-api,
+`poc/accounts/README.md`), and wait for Apple's CDN to serve it before
+the first build signed by the new team, or that build's links open in
+Safari.
+
 ## What the error messages mean
 
 Each one names a different failure and a different fix. They are worth
