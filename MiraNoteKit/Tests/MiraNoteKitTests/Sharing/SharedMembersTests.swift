@@ -41,6 +41,33 @@ final class SharedMembersTests: SharedMembersCase {
         XCTAssertNil(engine.library.collection(collection))
     }
 
+    /// Someone else leaves, on their phone (ios #323, flow 6): the next
+    /// pull here takes them off the members and their pages off the
+    /// collection, with their files; everyone else's stay.
+    func testAnotherMembersLeaveTakesThemAndTheirPagesAtTheNextPull() async throws {
+        let engine = engine()
+        unmetered = true
+        let collection = await lisbon(engine, owner: ann, members: [ann: .owner, me: .editor, sam: .editor])
+        save("Tram 28", by: ann, in: collection)
+        save("Pasteis", by: sam, in: collection)
+        save("Sintra", by: sam, in: collection)
+        save("Ferry", by: me, in: collection)
+        await engine.pull(.refresh)
+        XCTAssertEqual(engine.library.collection(collection)?.pageCount(of: sam), 2)
+        XCTAssertEqual(files(engine).count, 4, "every photo came down")
+
+        api.serverLeave(sam, from: collection)
+        XCTAssertEqual(titles(engine, collection).count, 4, "nothing changes here before the pull")
+        await engine.pull(.refresh)
+
+        let lisbon = try XCTUnwrap(engine.library.collection(collection), "the writer is still in")
+        XCTAssertEqual(Set(lisbon.members.map(\.userID)), [ann, me], "Sam is off the members")
+        XCTAssertEqual(titles(engine, collection), ["Ferry", "Tram 28"], "Sam's pages are gone, the rest stay")
+        XCTAssertEqual(files(engine).count, 2, "and their photos with them")
+        XCTAssertTrue(engine.library.outbox.isEmpty, "nothing to send")
+        XCTAssertEqual(engine.library.removals, [], "no notice: the writer was not removed")
+    }
+
     func testTheOwnerHandsOverBeforeLeavingMakeOwnerThenLeave() async throws {
         let engine = engine()
         let collection = await lisbon(engine, members: [me: .owner, ann: .editor, sam: .viewer])
