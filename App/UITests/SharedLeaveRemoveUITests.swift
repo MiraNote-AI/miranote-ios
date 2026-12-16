@@ -66,8 +66,11 @@ final class SharedLeaveRemoveUITests: XCTestCase {
         XCTAssertTrue(any("shared.member.Ann").waitForExistence(timeout: 5))
         XCTAssertTrue(any("shared.member.Mia").exists)
         XCTAssertFalse(any("shared.member.Sam").exists, "Sam is off the list")
-        any("shared.members.sheet").swipeDown(velocity: .fast)
-        XCTAssertTrue(any("shared.members.sheet").waitForNonExistence(timeout: 5))
+        // Dragged most of the way down: a swipe on the small title leaves the half-height sheet up.
+        let sheet = any("shared.members.sheet")
+        sheet.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 5), "the members sheet closes")
         any("shared.back").tap()
         app.expectSharedCollections(1)
         let journal = app.buttons["collection.Daily Log"]
