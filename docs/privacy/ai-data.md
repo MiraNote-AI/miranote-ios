@@ -1,26 +1,33 @@
 # What leaves the device for AI
 
-Source for the privacy policy, the App Store privacy label and the in-app
-"How Mira uses AI" sheet (iOS #151, App Store Review Guideline 5.1.2(i)).
-Checked 2026-11-11 against miranote-ios `dev` (49a3ad4) and miranote-api
-`dev` (ee9f7cb): the services' code defaults and `.env.example` files. The
-running beta reads its own `.env` files on the team Mac, which were not
-checked; confirm the model lines there before publishing. The photo memories
-rows were checked again 2026-12-05 against miranote-ios #294 (repeat themes)
-and miranote-api `dev` (2cfc9e1, with api #146).
+Source for the in-app "How Mira uses AI" sheet (iOS #151, App Store Review
+Guideline 5.1.2(i)) and the App Store privacy label, kept in line with the
+privacy policy (miranote.app/privacy, miranote-web `site/privacy/index.html`).
+
+Checked 2026-12-16 (iOS #336) against the privacy policy on miranote-web
+`dev` (a169cf1), miranote-ios `dev` (e76cd60) and miranote-api `dev`
+(c486980): the services' code defaults and `.env.example` files. The beta
+host runs api 361b3a8 (on api `dev`, 2026-12-12), whose voice service is the
+same as `dev`'s; its own `.env` files were not read. Which engine and models
+the beta uses comes from its startup log lines, quoted in the miranote-web #13
+review. Where the policy at a169cf1 says more than the code (its voice row
+sends the transcript to DeepSeek; it calls a selection's context "a little of
+the text around them"), this file follows the code. The photo memories rows
+were checked 2026-12-05 against miranote-ios #294 (repeat themes) and
+miranote-api `dev` (2cfc9e1, with api #146).
 
 Every request goes from the app to our server first (`beta-*.miranote.app`,
-a Cloudflare tunnel to the team Mac, bearer token), and from there to the
-provider. The app asks for consent (`AIConsent`) before any of the rows below
-except photo memories, which has its own switch (iOS #172).
+a Cloudflare tunnel to the team Mac in the United States, bearer token), and
+from there to the provider. The app asks for consent (`AIConsent`) before any
+of the rows below except photo memories, which has its own switch (iOS #172).
 
 ## Data table
 
 | Feature (app) | Sent from the phone | Server endpoint | Third party that receives it | Model | Region |
 | --- | --- | --- | --- | --- | --- |
-| Clean / Expand / Polish / Shorten | The block's words | text `/clean`, `/expand`, `/polish`, `/shorten` | DeepSeek | `deepseek-chat` (code default; env `LLM_MODEL`) | China |
+| Clean / Expand / Polish / Shorten / Rewrite (the Rewrite row, Mira, Go in the chat box while writing) | The block's words. With words selected (iOS #238; Clean, Expand and Rewrite), the selected words and the block's text before and after them, up to 4,000 characters on each side (`TextSurroundings.sideLimit`, api `SELECTION_SIDE_CAP`). For Rewrite, the instruction the writer typed (up to 500 characters) | text `/clean`, `/expand`, `/polish`, `/shorten`, `/rewrite` | DeepSeek | `deepseek-chat` (code default; env `LLM_MODEL`) | China |
 | Mira chat (chat screen and canvas strip) | The message, up to 8 matching pages (600 characters each), the page being edited (element list, text, colors, and a rendered image of the page) | chat `/chat` | DeepSeek (text). The page image goes to Google Vertex AI `/describe` only when Mira looks at the page; picture tools call the image rows below | `deepseek-chat` (code default) | China |
-| Voice dictation (canvas, chat, text) | The recording (m4a) | voice `/transcribe` | None for the audio: Whisper runs on our Mac. The transcript goes to Alibaba Cloud (DashScope) for correction | Whisper `medium` on the Mac; correction `qwen3.5-flash` | Audio: our Mac. Text: China (Beijing) |
+| Voice dictation (canvas, chat, text) | The recording (m4a) | voice `/transcribe` | YanYi, a hosted speech-to-text service (`TRANSCRIBE_ENGINE=yanyi` on the beta). Our server re-encodes the audio to 16 kHz mono and sends it to YanYi; YanYi's text is the transcript. No second provider: the correction pass runs only on the Whisper engine (voice `main.py`, `engine == "whisper"`) | YanYi `mode=medium` (env `YANYI_MODE`) | Audio: where YanYi runs, not known yet (the policy's `[operator]` and `[country]` markers) |
 | Stickers, backgrounds, pictures | The prompt | image `/generate` | Alibaba Cloud (DashScope) | `qwen3.8-flash` (prompt expansion), `z-image-turbo` (image) | China (Beijing) |
 | Photo / sticker AI edits (restyle, "make it ...") | The image and the instruction | image `/stylize` | Google Vertex AI | `gemini-3.1-flash-lite-image` | Vertex `global` endpoint |
 | Cutout of a named object | The image and the object's name | image `/cutout?prompt=` | Google Vertex AI (finds the box); GroundingDINO and SAM run on the Mac | `gemini-3.1-flash-lite` | Vertex `global` |
@@ -52,17 +59,32 @@ by the shipped build (`localOutline: true`).
 Not wired to a backend: `StickerGenerationService` and `StyleTransferService`
 are mocks in the live container.
 
-Possible engine switches on the server, not the default: voice
-`TRANSCRIBE_ENGINE=yanyi` sends the audio to the hosted YanYi API; image
-`IMAGE_MODEL` / `STYLE_MODEL` roll back to other Gemini models; text and chat
-`LLM_BASE_URL` can point at Gemini or OpenAI. Any such switch changes this
-table and the in-app Details list.
+Possible engine switches on the server, not what the beta runs today:
+
+- Voice `TRANSCRIBE_ENGINE=whisper` (the code default): the audio stays on
+  the Mac (Whisper `medium`) and only then is the transcript sent for
+  correction, to `LLM_BASE_URL` / `LLM_MODEL` (code default Alibaba
+  DashScope `qwen3.5-flash`; the beta's startup line names DeepSeek
+  `deepseek-flash`). So DeepSeek corrects the text only when the engine is
+  Whisper.
+- Voice `TRANSCRIBE_ENGINE=funasr` (api #155): our own Qwen3-ASR service on
+  the same Mac, with no correction pass, falling back to Whisper (and its
+  correction) when it cannot answer. iOS #310 owns the app's copy for it.
+- Image `IMAGE_MODEL` / `STYLE_MODEL` roll back to other Gemini models; text
+  and chat `LLM_BASE_URL` can point at Gemini or OpenAI.
+
+Any such switch changes this table and the in-app Details list.
 
 ## What our server keeps
 
-- Text, voice, image: nothing is written to disk. Requests are handled
-  in memory; the voice and Vision paths use temporary files deleted after the
-  request.
+The privacy policy's "What our server keeps and for how long" has the same
+rows.
+
+- Text, voice, image: words, recordings and photos are not stored. Requests
+  are handled in memory; the voice and Vision paths use temporary files
+  deleted when the request ends (voice `main.py` deletes the upload in a
+  `finally`, `yanyi_client.py` its re-encoded copy). What the service logs
+  keep is below.
 - Chat: the conversation is kept in memory for `SESSION_TTL_SECONDS`
   (default 3600 s) after its last message, so follow-ups have context. Not on
   disk; a restart drops it.
@@ -73,12 +95,54 @@ table and the in-app Details list.
   go to the same log, one line per call with the model's reply and the
   photo numbers, and are purged with it after 7 days. No image bytes are
   logged.
-- Service logs (`logs/beta/*.log`, never rotated): request sizes and errors;
-  the image service also logs the object name of a named cutout and the
-  detector's raw box answer. No page text, photo or audio is logged.
+- Service logs (`logs/beta/<name>-service.log` on the beta Mac), up to 90
+  days:
+  - uvicorn's access line for each request: the IP address the request came
+    from (uvicorn takes it from cloudflared's forwarded header on loopback),
+    the route with its query string, and the status. So the image service's
+    lines carry the instruction typed for a photo edit (`/stylize?prompt=`),
+    a named cutout's object name (`/cutout?prompt=`) and Mira's question
+    when it looks at a page or photo (`/describe?prompt=`);
+  - the services' own lines: request sizes and errors, and for a named
+    cutout the box where the object was found;
+  - no page text, photo or audio.
+- Log retention (api #161 and #163, `scripts/launchd/rotate_logs.sh`, run
+  daily at 04:00 by `ai.miranote.beta-logrotate`): a log is rotated at 10 MB
+  or once its lines are 30 days old, healthy `GET /health` lines are left
+  out, and every rotated generation is deleted before it is 90 days old. The
+  beta checkout (361b3a8) has this script; whether its launchd job is
+  installed on the host was not checked here.
 
-What the providers keep is governed by their own API terms (DeepSeek,
-Alibaba Cloud Model Studio, Google Vertex AI); not reviewed here.
+What the providers keep is summarized in the policy's provider bullets
+(DeepSeek, Alibaba Cloud Model Studio's Beijing region, Google Vertex AI).
+YanYi's operator, country and terms are not known yet; the policy marks them
+for the host owner to fill.
+
+## Shared collections (arrives with sign-in)
+
+Not an AI feature, and not in the beta yet (MiraNote-AI/.github#44). It is
+the one place a user's content is stored on our servers. The privacy
+policy's "Shared collections" section is the full text; in short:
+
+- **What is copied.** When a page is added to a shared collection, the app
+  sends a copy of its text, photos, stickers, backdrop, voice clips and a
+  rendered image of the page (`SharedPageCopier`). Photos are re-encoded
+  with their metadata removed, location included (`SharedMediaCleaning`);
+  the AI's descriptions of photos are left out. The display name and
+  memberships are stored too. Sharing itself sends nothing to an AI
+  provider.
+- **Where.** In the United States: pages, memberships and display names in
+  a Neon database (AWS us-east-1); photos, voice clips and page images in
+  Cloudflare R2 under its US jurisdiction; the sharing API behind Cloudflare.
+- **How long.** Until the page's author or the collection's owner deletes
+  it, the author leaves or is removed, or the owner deletes the collection.
+  The rows go at once and the files within about an hour; files an Update
+  stops using go within about 7 days; database backups age out within 30
+  days; reports are kept 1 year. Deleting the account removes everything
+  the user added within about an hour.
+- **AI later.** On a page made together (arrives later), any member's Mira
+  request sends that page, with what other members added, to the providers
+  above.
 
 ## App behavior (iOS #151)
 
@@ -95,7 +159,7 @@ Alibaba Cloud Model Studio, Google Vertex AI); not reviewed here.
   AI" (withdraws; the sheet shows again),
   or "Turn on AI features" (shows the sheet) while consent is not given.
 - Photo memories keep their own confirmation and switch; the AI sheet does
-  not ask again for them.
+  not ask again for them, and "Stop sending to AI" does not turn them off.
 - Repeat themes also run an overnight background task (`BGProcessingTask`
   `app.miranote.photo-trigger.themes`, only while the phone is charging and
   online, up to about 4 minutes a run). It reads new photos on the phone and
@@ -105,7 +169,31 @@ Alibaba Cloud Model Studio, Google Vertex AI); not reviewed here.
 
 ## For the App Store privacy label
 
-Data types that leave the device for the features above: User Content
-(other user content: page text, chat messages), Photos or Videos, Audio Data,
-and coarse Location (photo memories only). Purpose: App Functionality. Not
-linked to identity (no account; a shared beta token), not used for tracking.
+### The beta as it is
+
+- **Data types** that leave the device for the features above: User Content
+  (Other User Content: page text, chat messages, typed instructions),
+  Photos or Videos, and Audio Data. Coarse Location is sent only by photo
+  memories, which never run in an App Store build.
+- **Purpose:** App Functionality. Not used for tracking.
+- **Linked:** there is no account; every copy uses one shared beta token, so
+  nothing is tied to a name, email or Apple ID. The service logs do keep
+  each request's IP address for up to 90 days (What our server keeps).
+  Decide whether that makes these rows "linked to you" before the label is
+  submitted.
+
+### With sign-in and sharing
+
+Design 10.3 (MiraNote-AI/.github#44), on top of the accounts design 7.3
+(miranote-api `docs/specs/2026-11-06-accounts-and-subscriptions-design.md`,
+which also declares Purchase History, Product Interaction and the AI rows).
+Every row below is **linked to the user**, for **App Functionality**, and
+**not used for tracking**:
+
+| Apple data type | Why |
+| --- | --- |
+| Contact Info > Name | Display name (users may type a real name) |
+| User Content > Photos or Videos | Shared photos and page images |
+| User Content > Audio Data | Shared voice clips |
+| User Content > Other User Content | Shared page text; report notes |
+| Identifiers > User ID | Our user id and Apple's user identifier (accounts 7.3) |
