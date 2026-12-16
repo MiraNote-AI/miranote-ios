@@ -2057,14 +2057,14 @@
         }
       }
     },
-    "Clean, Expand, Polish and Shorten" : {
+    "Clean, Expand, Polish, Shorten and Rewrite" : {
       "comment" : "AI details: the text tools' row.",
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "整理、扩写、润色和精简"
+            "value" : "纠错、扩写、润色、精简和改写"
           }
         }
       }
@@ -6319,14 +6319,14 @@
         }
       }
     },
-    "Our server keeps no words, photos or voice after the result is made, except: Mira chats and photo-memory jobs for up to 1 hour, a photo-memory log for up to 7 days, and names of cut-out objects in server logs." : {
+    "Our server keeps no words, photos or voice after the result is made, except: Mira chats and photo-memory jobs for up to 1 hour, a photo-memory log for up to 7 days, and server logs for up to 90 days. The logs hold the IP address each request comes from, what you typed for a photo edit, names of cut-out objects and Mira's questions about a page or photo." : {
       "comment" : "AI consent sheet (#151): what is kept.",
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "结果生成后，我们的服务器不会保留你的文字、照片或语音，以下除外：Mira 对话和照片回忆任务最多保留 1 小时，照片回忆日志最多保留 7 天，抠图物体的名称会留在服务器日志里。"
+            "value" : "结果生成后，我们的服务器不会保留你的文字、照片或语音，以下除外：Mira 对话和照片回忆任务最多保留 1 小时，照片回忆日志最多保留 7 天，服务器日志最多保留 90 天。日志里有每次请求的来源 IP 地址、你编辑照片时输入的指令、抠图物体的名称，以及 Mira 查看页面或照片时提出的问题。"
           }
         }
       }
@@ -9267,14 +9267,14 @@
         }
       }
     },
-    "The photo and your instruction, to Google (Gemini). A cutout of something you name sends the photo to Gemini to find it; the name stays in our server log." : {
+    "The photo and your instruction, to Google (Gemini). A cutout of something you name sends the photo to Gemini to find it. The instruction and the name stay in our server log for up to 90 days." : {
       "comment" : "AI consent Details list (#151): what is sent and to whom.",
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "照片和你的指令，发送给 Google（Gemini）。抠出你指定的物体时，照片会发送给 Gemini 来找到它；物体名称会留在我们的服务器日志里。"
+            "value" : "照片和你的指令，发送给 Google（Gemini）。抠出你指定的物体时，照片会发送给 Gemini 来找到它。指令和物体名称会在我们的服务器日志里保留最多 90 天。"
           }
         }
       }
@@ -11221,14 +11221,14 @@
         }
       }
     },
-    "Your recording is written down by Whisper on our server. The words then go to Alibaba Cloud (Qwen, China) to fix mistakes." : {
+    "Your recording goes from our server to YanYi, a speech-to-text service, which writes it down." : {
       "comment" : "AI consent Details list (#151): what is sent and to whom.",
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你的录音由我们服务器上的 Whisper 转成文字，文字再发送给阿里云（通义千问，中国）纠正错误。"
+            "value" : "你的录音会经我们的服务器发送给语音转文字服务 YanYi，由它转成文字。"
           }
         }
       }
@@ -11317,14 +11317,14 @@
         }
       }
     },
-    "Your words, to DeepSeek." : {
+    "Your words, or the words you selected and the text around them, to DeepSeek. A rewrite also sends what you asked for." : {
       "comment" : "AI consent Details list (#151): what is sent and to whom.",
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你的文字，发送给 DeepSeek。"
+            "value" : "你的文字，或你选中的文字连同前后的内容，发送给 DeepSeek。改写时，你提的要求也会一起发送。"
           }
         }
       }

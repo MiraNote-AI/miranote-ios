@@ -72,8 +72,9 @@ struct AIDataSummary: View {
                 """)
             point("What we keep", """
                 Our server keeps no words, photos or voice after the result is made, except: Mira chats and \
-                photo-memory jobs for up to 1 hour, a photo-memory log for up to 7 days, and names of cut-out \
-                objects in server logs.
+                photo-memory jobs for up to 1 hour, a photo-memory log for up to 7 days, and server logs for up \
+                to 90 days. The logs hold the IP address each request comes from, what you typed for a photo \
+                edit, names of cut-out objects and Mira's questions about a page or photo.
                 """)
         }
     }
@@ -123,22 +124,25 @@ struct AIDataDetails: View {
             .accessibilityIdentifier("\(idPrefix).details")
             if open {
                 VStack(alignment: .leading, spacing: 10) {
-                    row("Clean, Expand, Polish and Shorten", "Your words, to DeepSeek.")
+                    row("Clean, Expand, Polish, Shorten and Rewrite", """
+                        Your words, or the words you selected and the text around them, to DeepSeek. A rewrite \
+                        also sends what you asked for.
+                        """)
                     row("Mira chat", """
                         Your message, the page you are on and pages that match it, to DeepSeek. When Mira looks \
                         at your page, a picture of it goes to Google (Gemini). Pictures Mira makes or edits go \
                         to the providers below.
                         """)
                     row("Voice typing", """
-                        Your recording is written down by Whisper on our server. The words then go to Alibaba Cloud \
-                        (Qwen, China) to fix mistakes.
+                        Your recording goes from our server to YanYi, a speech-to-text service, which writes it down.
                         """)
                     row("Stickers, backgrounds and pictures", """
                         What you ask for, to Alibaba Cloud (Qwen and Z-Image, China).
                         """)
                     row("Photo edits", """
                         The photo and your instruction, to Google (Gemini). A cutout of something you name sends the \
-                        photo to Gemini to find it; the name stays in our server log.
+                        photo to Gemini to find it. The instruction and the name stay in our server log for up to \
+                        90 days.
                         """)
                     row("Photos on a page", """
                         Each photo you add is described by Google (Gemini) so Mira can talk about it.
