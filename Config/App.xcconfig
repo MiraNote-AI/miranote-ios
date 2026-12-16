@@ -21,12 +21,23 @@ DEVELOPMENT_TEAM = FBY8RBCZ9M
 // accounts service, another deployment).
 ACCOUNTS_BASE_URL =
 
-// Sign in with Apple's entitlement (api #95), off while ACCOUNTS_BASE_URL
-// is empty: nothing asks to sign in then. A device build that carries it
-// needs the "Sign in with Apple" capability on the App ID of the team that
-// signs it, which the free personal team above cannot have. Turn it on
-// with ACCOUNTS_BASE_URL, once the App ID has the capability:
-// MIRANOTE_ENTITLEMENTS = App/Entitlements/MiraNote.entitlements
+// The entitlements file the build is signed with; empty, none. A device
+// build signs only when the App ID of the team that signs it has every
+// capability in the file, which the free personal team above cannot have,
+// so the files stay off here and a build picks one (Secrets.xcconfig):
+// - App/Entitlements/MiraNote.entitlements: Sign in with Apple (api #95).
+//   Off while ACCOUNTS_BASE_URL is empty: nothing asks to sign in then.
+//   Turn it on with ACCOUNTS_BASE_URL, once the App ID has the capability.
+// - App/Entitlements/MiraNote+Links.entitlements: the same, plus universal
+//   links (applinks:share.miranote.app, ios #315), for TestFlight. Only
+//   once the App ID also has Associated Domains and the profiles are
+//   regenerated; until then it does not sign, and MiraNote.entitlements
+//   still does.
+// - App/Entitlements/MiraNote+LinksDev.entitlements: the same with
+//   ?mode=developer, for a development build (Run from Xcode) that reads
+//   share.miranote.app's file directly instead of Apple's CDN. The phone
+//   needs Settings > Developer > Associated Domains Development.
+// miranote://s/<token> needs none of them: the scheme is in project.yml.
 MIRANOTE_ENTITLEMENTS =
 
 // No app icon is committed yet (MiraNote-AI/.github#26). Empty here keeps
