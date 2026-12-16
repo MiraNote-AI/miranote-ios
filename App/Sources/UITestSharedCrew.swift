@@ -15,6 +15,9 @@ import UIKit
 ///   gives Ann and Sam 40-character names and join dates;
 /// - `-SHARED-DEMOTE-IN-BACKGROUND`: once the app goes to the background,
 ///   Ann makes the writer a viewer; the pull on coming back shows it;
+/// - `-SHARED-SAM-LEAVES-IN-BACKGROUND`: once the app goes to the
+///   background, Sam leaves "Lisbon" with Sam's own pages (ios #323); the
+///   next pull here shows it;
 /// - `-SHARED-NOTICES`: Ann removed the writer from "Porto" and deleted
 ///   "Faro", for Home's one-time notices.
 @MainActor
@@ -32,7 +35,12 @@ enum UITestSharedCrew {
               let role = SharedRole(rawValue: arguments[index + 1]) else { return false }
         let lisbon = crew(api, role: role, noEditor: arguments.contains("-SHARED-CREW-NO-EDITOR"),
                           longNames: arguments.contains("-SHARED-CREW-LONG-NAMES"))
-        if arguments.contains("-SHARED-DEMOTE-IN-BACKGROUND") { demoteInBackground(api, in: lisbon) }
+        if arguments.contains("-SHARED-DEMOTE-IN-BACKGROUND") {
+            inBackground { api.serverSetRole(.viewer, of: api.me, in: lisbon) }
+        }
+        if arguments.contains("-SHARED-SAM-LEAVES-IN-BACKGROUND") {
+            inBackground { api.serverLeave(sam, from: lisbon) }
+        }
         Task { await engine.pull(.joined) }
         return true
     }
@@ -64,11 +72,13 @@ enum UITestSharedCrew {
         return lisbon
     }
 
-    private static func demoteInBackground(_ api: FakeSharingAPI, in lisbon: UUID) {
+    /// Changes the server once the app goes to the background, as another
+    /// phone would.
+    private static func inBackground(_ change: @escaping @MainActor () -> Void) {
         let background = UIApplication.didEnterBackgroundNotification
         Task {
             for await _ in NotificationCenter.default.notifications(named: background) {
-                api.serverSetRole(.viewer, of: api.me, in: lisbon)
+                change()
                 return
             }
         }

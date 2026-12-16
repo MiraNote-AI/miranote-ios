@@ -1,8 +1,9 @@
 import XCTest
 
 /// ios #321 (IOS-7) on the in-memory server: leave with the writer's page
-/// count; the owner leaves through a new owner, or can only delete without
-/// an editor; the owner removes people, changes roles and hands over from
+/// count; another member's leave, seen at the next pull (ios #323); the
+/// owner leaves through a new owner, or can only delete without an
+/// editor; the owner removes people, changes roles and hands over from
 /// the members list; pages are deleted for everyone by their author or the
 /// owner, from the card and the reader; the owner deletes the collection;
 /// the other phones' notices on Home; a refused card's Try again and
@@ -39,6 +40,40 @@ final class SharedLeaveRemoveUITests: XCTestCase {
         XCTAssertFalse(app.buttons["shared.menu.invite"].exists, "a viewer has no Invite")
         answer("Leave Lisbon?", saying: "Your own collections are not touched.", with: "Leave")
         expectLisbonGone()
+    }
+
+    /// Sam leaves on their own phone (ios #323, flow 6): after a pull here
+    /// Sam's page and Sam are gone; the writer's own pages and journal stay.
+    func testAnotherMembersLeaveTakesTheirPageAtThePull() {
+        launch(["-SHARED-CREW", "editor", "-SHARED-SAM-LEAVES-IN-BACKGROUND"])
+        openLisbon()
+        XCTAssertTrue(any("shared.page.Pasteis").waitForExistence(timeout: 8), "Sam's page")
+        XCTAssertTrue(app.staticTexts["6 pages"].exists)
+        expectValue(any("shared.members"), contains: "3")
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 1)
+        app.activate()
+        XCTAssertTrue(any("shared.collection.screen").waitForExistence(timeout: 5))
+        let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+        top.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)))
+        XCTAssertTrue(any("shared.page.Pasteis").waitForNonExistence(timeout: 8), "Sam's page goes with Sam")
+        XCTAssertTrue(app.staticTexts["5 pages"].waitForExistence(timeout: 5), "one page fewer")
+        for title in ["Tram 28", "Ferry", "Sunset", "Fado", "Miradouro"] {
+            XCTAssertTrue(any("shared.page.\(title)").exists, "\(title) stays")
+        }
+        expectValue(any("shared.members"), contains: "2")
+        openMembers()
+        XCTAssertTrue(any("shared.member.Ann").waitForExistence(timeout: 5))
+        XCTAssertTrue(any("shared.member.Mia").exists)
+        XCTAssertFalse(any("shared.member.Sam").exists, "Sam is off the list")
+        any("shared.members.sheet").swipeDown(velocity: .fast)
+        XCTAssertTrue(any("shared.members.sheet").waitForNonExistence(timeout: 5))
+        any("shared.back").tap()
+        app.expectSharedCollections(1)
+        let journal = app.buttons["collection.Daily Log"]
+        reveal(journal)
+        journal.tap()
+        XCTAssertTrue(app.buttons["note.Lunch by the river"].waitForExistence(timeout: 5), "the journal is untouched")
     }
 
     func testTheOwnerLeavesByChoosingANewOwner() {
