@@ -84,6 +84,20 @@ extension FakeSharingAPI {
         collections[collection]?.barred.insert(userID)
     }
 
+    /// `userID` leaves, on their own phone (route 7 for oneself, then
+    /// api #177's `purge_user`): they go, free to join again, and their
+    /// own pages go with them, each a change in the feed, so the others'
+    /// next pull drops them.
+    public func serverLeave(_ userID: String, from collection: UUID) {
+        guard let found = collections[collection], found.members[userID] != nil else { return }
+        collections[collection]?.members[userID] = nil
+        _ = bump(collection, page: nil)
+        for page in found.pages.values where page.authorID == userID && page.mode != .together {
+            collections[collection]?.pages[page.id] = nil
+            _ = bump(collection, page: page.id)
+        }
+    }
+
     /// The owner deleted the collection: its links answer 410 `collection_deleted`.
     public func serverDeleteCollection(_ id: UUID) {
         collections[id] = nil
