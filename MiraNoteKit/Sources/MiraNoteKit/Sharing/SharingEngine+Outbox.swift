@@ -81,7 +81,7 @@ extension SharingEngine {
             return .paused
         case .refused(_, .versionConflict(let current), _):
             // An own page has one author: their newest save wins. A
-            // together page's merge comes with ios #239.
+            // together page waits for ios #340 to wire in SharedPageMerge.
             guard let pageID = operation.pageID, let collectionID = operation.collectionID,
                   library.collection(collectionID)?.pages.first(where: { $0.id == pageID })?.mode == .own
             else { break }

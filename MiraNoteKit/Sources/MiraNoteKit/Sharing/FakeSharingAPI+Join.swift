@@ -78,24 +78,23 @@ extension FakeSharingAPI {
                                   expiresAt: expiresAt ?? now().addingTimeInterval(14 * 24 * 3600), revoked: revoked)
     }
 
-    /// The owner removed `userID`, or blocked them.
+    /// The owner removed `userID`, or blocked them: their pages and
+    /// elements go with them (api #177's `purge_user`).
     public func serverBar(_ userID: String, from collection: UUID) {
         collections[collection]?.members[userID] = nil
         collections[collection]?.barred.insert(userID)
+        purge(userID, from: collection)
     }
 
     /// `userID` leaves, on their own phone (route 7 for oneself, then
     /// api #177's `purge_user`): they go, free to join again, and their
-    /// own pages go with them, each a change in the feed, so the others'
-    /// next pull drops them.
+    /// pages and elements go with them (`purge`), each page a change in
+    /// the feed, so the others' next pull has it.
     public func serverLeave(_ userID: String, from collection: UUID) {
         guard let found = collections[collection], found.members[userID] != nil else { return }
         collections[collection]?.members[userID] = nil
         _ = bump(collection, page: nil)
-        for page in found.pages.values where page.authorID == userID && page.mode != .together {
-            collections[collection]?.pages[page.id] = nil
-            _ = bump(collection, page: page.id)
-        }
+        purge(userID, from: collection)
     }
 
     /// The owner deleted the collection: its links answer 410 `collection_deleted`.
@@ -109,17 +108,23 @@ extension FakeSharingAPI {
 
 extension FakeSharingAPI {
     /// A page save as the server reads it: at most 200 elements and
-    /// 256,000 bytes; `authors` names exactly the elements, each the
-    /// author's on an own page; every file registered for this page (or
-    /// none yet) and uploaded; the snapshot a `snapshot` file.
-    func checkDoc(_ save: PageSave, of pageID: UUID, author: String) throws {
+    /// 256,000 bytes; `authors` names exactly the elements (`check_authors`):
+    /// on an own page each is the page author's; on a page made together
+    /// an element the stored version has (`before`) keeps its author there,
+    /// and any other is the saver's. Every file registered for this page
+    /// (or none yet) and uploaded; the snapshot a `snapshot` file.
+    func checkDoc(_ save: PageSave, of pageID: UUID, author: String, saver: String,
+                  before: [UUID: String]?) throws {
         let limits = SharedLimits.server
         guard save.doc.compactSize <= limits.documentBytes else { throw refuse(413, .docTooLarge) }
         let items = save.doc.memory.items
         guard items.count <= limits.elements else { throw refuse(422, .invalidDoc) }
-        let named = Set(save.doc.authors.keys.compactMap { UUID(uuidString: $0) })
-        guard named == Set(items.map(\.id)), save.doc.authors.count == items.count,
-              save.mode != .own || save.doc.authors.values.allSatisfy({ $0.lowercased() == author.lowercased() })
+        let named = Self.authors(save.doc)
+        guard Set(named.keys) == Set(items.map(\.id)), save.doc.authors.count == items.count,
+              items.allSatisfy({ item in
+                  let expected = save.mode == .own ? author : before?[item.id] ?? saver
+                  return named[item.id]?.lowercased() == expected.lowercased()
+              })
         else { throw refuse(422, .authorMismatch) }
         var files = save.doc.fileNames.map { UUID(uuidString: String($0.prefix(36))) }
         if let snapshot = save.snapshotAssetID {
