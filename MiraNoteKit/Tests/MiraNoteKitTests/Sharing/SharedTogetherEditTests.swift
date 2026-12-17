@@ -140,6 +140,29 @@ final class SharedTogetherEditTests: SharedTogetherCase {
         XCTAssertTrue(engine.rescues.isEmpty, "what they added leaves with them (design.md 1.7)")
     }
 
+    // MARK: Leaving
+
+    func testLeavingCountsTheWritersPagesAndThePagesMadeTogetherTheyAddedToApart() async throws {
+        let engine = engine()
+        await lisbonWithSintra(engine)
+        try edit(engine, { $0.items.append(line("Tiles everywhere", top: 400)) })
+        await engine.drain()
+        let mine = SharedPageDoc(memory: Memory(title: "Alfama"))
+        api.serverSave(page: SharedPageChange(id: UUID(), seq: 0, mode: .own, authorID: me, version: 1, doc: mine),
+                       in: lisbon)
+        let started = line("Belem", top: 60)
+        api.serverSave(page: SharedPageChange(id: UUID(), seq: 0, mode: .together, authorID: me, version: 1,
+                                              doc: SharedPageDoc(memory: Memory(title: "Belem", items: [started]),
+                                                                 authors: [started.id.uuidString: sam])), in: lisbon)
+        await engine.pull(.refresh)
+        let collection = try XCTUnwrap(engine.library.collection(lisbon))
+
+        XCTAssertEqual(collection.ownPageCount(of: me), 1, "Alfama; Belem, started here, is made together")
+        XCTAssertEqual(collection.togetherPageCount(of: me), 1, "Sintra; nothing of the writer's is on Belem")
+        XCTAssertEqual(collection.togetherPageCount(of: sam), 2)
+        XCTAssertEqual(collection.ownPageCount(of: sam), 0)
+    }
+
     // MARK: An own page gone on the server
 
     func testAnOwnPageDeletedOnTheServerIsNotMadeAgainAndTheJournalKeepsItsOriginal() async throws {

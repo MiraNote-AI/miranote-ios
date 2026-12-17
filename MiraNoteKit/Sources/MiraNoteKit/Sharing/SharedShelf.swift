@@ -78,6 +78,20 @@ public extension SharedCollection {
     func pageCount(of userID: String, hiding blocked: Set<String> = []) -> Int {
         visiblePages(hiding: blocked).filter { $0.author == userID }.count
     }
+
+    /// A member's own pages: what leaving or removal takes whole
+    /// (design.md 1.7). A page made together is counted apart.
+    func ownPageCount(of userID: String) -> Int {
+        pages.filter { $0.mode == .own && $0.author == userID }.count
+    }
+
+    /// The pages made together a member added to: leaving or removal takes
+    /// their elements off each (design.md 1.7, api #177's purge).
+    func togetherPageCount(of userID: String) -> Int {
+        pages.filter { page in
+            page.mode == .together && page.doc.memory.items.contains { page.author(of: $0.id) == userID }
+        }.count
+    }
 }
 
 /// A page's card status (design.md 5.3).

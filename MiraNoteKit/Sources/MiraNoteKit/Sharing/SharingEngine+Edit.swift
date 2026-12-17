@@ -147,7 +147,9 @@ extension SharingEngine {
     func rescueEdits(of page: SharedPage, in collection: SharedCollection) {
         let draft = draft(of: page.id)
         guard page.mode == .together, draft != nil || page.pendingBase != nil else { return }
-        let rescue = SharedRescue(pageTitle: page.doc.memory.title, collectionTitle: collection.title,
+        // Named as the others knew it, not as the edit renamed it.
+        let title = (page.pendingBase?.doc ?? draft?.base.doc ?? page.doc).memory.title
+        let rescue = SharedRescue(pageTitle: title, collectionTitle: collection.title,
                                   memory: draft?.memory ?? page.doc.memory, saved: draft == nil)
         update {
             $0.drafts.removeAll { $0.pageID == page.id }
