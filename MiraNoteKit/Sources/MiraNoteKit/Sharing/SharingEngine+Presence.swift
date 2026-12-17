@@ -8,17 +8,16 @@ extension SharingEngine {
     /// Everyone else editing this page now, in the server's order: on a
     /// page made together only (an own page never says so), without the
     /// writer, without anyone they blocked, and without a row whose
-    /// `until` has passed on this phone's clock.
+    /// `until` has passed on this phone's clock. User ids are uuids, so
+    /// they are compared in either case.
     public func editors(of pageID: UUID, in collectionID: UUID) -> [String] {
         guard library.collection(collectionID)?.pages.first(where: { $0.id == pageID })?.mode == .together,
               let rows = editing[collectionID] else { return [] }
-        let me = accountID()
-        let blocked = library.blockedUserIDs
+        var left = Set(library.blockedUserIDs.map { $0.lowercased() })
+        if let me = accountID() { left.insert(me.lowercased()) }
         let time = now()
-        var seen = Set<String>()
         return rows.filter {
-            $0.pageID == pageID && $0.until > time && $0.userID != me && !blocked.contains($0.userID)
-                && seen.insert($0.userID).inserted
+            $0.pageID == pageID && $0.until > time && left.insert($0.userID.lowercased()).inserted
         }.map(\.userID)
     }
 

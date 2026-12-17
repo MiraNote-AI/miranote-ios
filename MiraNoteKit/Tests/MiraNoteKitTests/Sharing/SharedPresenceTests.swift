@@ -94,6 +94,26 @@ final class SharedPresenceTests: SharedPresenceCase {
         XCTAssertEqual(engine.editors(of: sintra, in: lisbon), [sam])
     }
 
+    /// User ids are uuids: the server writes them in lower case, and the
+    /// writer's or a blocked id in another case is still the same person.
+    func testUserIdsAreComparedInEitherCase() async throws {
+        let engine = engine()
+        let (lisbon, sintra) = await lisbonWithSintra(engine)
+        try await api.block(sam)
+        await engine.pull(.refresh)
+        let until = clock.addingTimeInterval(45)
+        engine.applyEditing(SyncAnswer(collections: [
+            SyncCollection(id: lisbon, title: "Lisbon", ownerID: ann, role: .editor, seq: 1, editing: [
+                SharedEditing(pageID: sintra, userID: me.uppercased(), until: until),
+                SharedEditing(pageID: sintra, userID: sam.uppercased(), until: until),
+                SharedEditing(pageID: sintra, userID: ann.uppercased(), until: until),
+                SharedEditing(pageID: sintra, userID: ann, until: until)
+            ])
+        ]))
+        XCTAssertEqual(engine.editors(of: sintra, in: lisbon), [ann.uppercased()],
+                       "Ann once; not the writer, not Sam")
+    }
+
     func testAnOwnPageNeverSaysSomeoneIsAdding() async {
         let engine = engine()
         let (lisbon, _) = await lisbonWithSintra(engine)

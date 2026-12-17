@@ -142,17 +142,16 @@ final class SharingReaderRefreshTests: SharedPresenceCase {
         await waitFor { syncs() == before + 1 }
     }
 
-    func testAPullWhileReadingBringsTheNewVersionAndOpeningFetchesItsFiles() async {
+    func testAPullWhileReadingBringsTheNewVersionAndOpeningFetchesItsFiles() async throws {
         let engine = engine()
         let (lisbon, sintra) = await lisbonWithSintra(engine)
         await engine.open(sintra, in: lisbon)
         let photo = UUID()
         api.serverStore(asset: photo, data: Data("sun".utf8))
-        var memory = Memory(title: "Sintra")
-        memory.items = [CanvasItem(content: .image(ImageRef(displayName: "p", fileName: "\(photo.uuidString).jpg")),
-                                   position: .zero)]
-        api.serverSave(page: SharedPageChange(id: sintra, seq: 0, mode: .together, authorID: ann, version: 2,
-                                              doc: SharedPageDoc(memory: memory)), in: lisbon)
+        // Sam saves on his phone, through route 13's checks.
+        let shot = CanvasItem(content: .image(ImageRef(displayName: "p", fileName: "\(photo.uuidString).jpg")),
+                              position: .zero)
+        try api.serverEdit(page: sintra, in: lisbon, by: sam) { $0.items.append(shot) }
         api.serverSetEditing(sam, page: sintra, in: lisbon)
         let calls = api.calls.count
 

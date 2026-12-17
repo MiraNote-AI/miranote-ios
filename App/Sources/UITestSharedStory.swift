@@ -69,17 +69,14 @@ enum UITestSharedStory {
     }
 
     /// Sam saves "Sintra" on his phone (ios #340): a line and a photo of
-    /// his, added to what was there, as its next version.
+    /// his, added to what was there, through route 13's checks.
     static func samSavesSintra(_ api: FakeSharingAPI) {
-        guard let sintra, var saved = api.serverPage(sintra, in: lisbon), var doc = saved.doc else { return }
+        guard let sintra else { return }
         let sun = UUID()
         api.serverStore(asset: sun, data: picture(UIColor(red: 0.93, green: 0.74, blue: 0.33, alpha: 1)))
-        let line = text("The sun came out", top: 220), shot = photo(sun, top: 400)
-        doc.memory.items += [line, shot]
-        for item in [line, shot] { doc.authors[item.id.uuidString] = sam }
-        saved.doc = doc
-        saved.version = (saved.version ?? 1) + 1
-        api.serverSave(page: saved, in: lisbon)
+        _ = try? api.serverEdit(page: sintra, in: lisbon, by: sam) { memory in
+            memory.items += [text("The sun came out", top: 220), photo(sun, top: 400)]
+        }
     }
 
     /// The writer's own page: its first photo is up, the second keeps
