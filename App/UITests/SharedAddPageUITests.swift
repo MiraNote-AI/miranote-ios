@@ -168,6 +168,7 @@ final class SharedAddPageUITests: XCTestCase {
         launch(["-SHARED-SEED"])
         openLisbon()
         app.buttons["shared.add"].tap()
+        menuItem("New page").tap()
         addTextBlock("Tiles on every wall")
         let save = app.buttons["Save"]
         XCTAssertTrue(save.waitForExistence(timeout: 5))
@@ -186,6 +187,7 @@ final class SharedAddPageUITests: XCTestCase {
         launch(["-SHARED-SEED", "-SHARED-GONE-IN-BACKGROUND"])
         openLisbon()
         app.buttons["shared.add"].tap()
+        menuItem("New page").tap()
         addTextBlock("Tiles on every wall")
         addPhoto()
 
