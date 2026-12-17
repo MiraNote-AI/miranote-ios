@@ -64,7 +64,7 @@ public final class FakeSharingAPI: SharingAPI {
     var blocked: [String] = []
     var names: [String: String] = [:]
     /// Each file as registered: its page, kind, type and size (api #175).
-    public private(set) var registered: [UUID: AssetRegistration] = [:]
+    public internal(set) var registered: [UUID: AssetRegistration] = [:]
 
     public init(me: String = "00000000-0000-4000-8000-000000000001") {
         self.me = me
@@ -203,11 +203,8 @@ public final class FakeSharingAPI: SharingAPI {
         collections[collection]?.members[userID] = nil
         if userID == me { removals[collection] = .left } else { collections[collection]?.barred.insert(userID) }
         _ = bump(collection, page: nil)
-        // Their own pages leave with them (api #177).
-        for page in found.pages.values where page.authorID == userID && page.mode != .together {
-            collections[collection]?.pages[page.id] = nil
-            _ = bump(collection, page: page.id)
-        }
+        // Their pages and elements leave with them (api #177).
+        purge(userID, from: collection)
     }
 
     public func transferOwner(of collection: UUID, to userID: String) async throws {
@@ -225,20 +222,11 @@ public final class FakeSharingAPI: SharingAPI {
         try await record("DELETE link")
     }
 
+    /// As api #175 route 13, for the caller (`savePage(_:in:save:by:)`).
     public func putPage(_ pageID: UUID, in collection: UUID, save: PageSave) async throws -> PageSaved {
         try await record("PUT page")
         try writer()
-        let found = try member(collection)
-        guard found.members[me] != .viewer else { throw refuse(403, .forbiddenRole) }
-        let current = found.pages[pageID]?.version ?? 0
-        guard save.baseVersion == current else { throw refuse(409, .versionConflict(currentVersion: current)) }
-        let author = found.pages[pageID]?.authorID ?? me
-        try checkDoc(save, of: pageID, author: author)
-        let seq = bump(collection, page: pageID)
-        collections[collection]?.pages[pageID] = SharedPageChange(
-            id: pageID, seq: seq, mode: save.mode, authorID: author, version: current + 1, doc: save.doc,
-            snapshotAssetID: save.snapshotAssetID)
-        return PageSaved(version: current + 1, seq: seq)
+        return try savePage(pageID, in: collection, save: save, by: me)
     }
 
     public func page(_ pageID: UUID, in collection: UUID) async throws -> SharedPageChange {
@@ -357,10 +345,12 @@ extension FakeSharingAPI {
         _ = bump(id, page: nil)
     }
 
-    /// The caller leaves the collection by someone else's hand.
+    /// The caller leaves the collection by someone else's hand, their
+    /// pages and elements with them.
     public func serverRemoveMe(from id: UUID, why: SharedRemoval.Why) {
         if why == .deleted { collections[id] = nil } else { collections[id]?.members[me] = nil }
         removals[id] = why
+        purge(me, from: id)
     }
 
     /// Another member (or the owner) deleted a page.

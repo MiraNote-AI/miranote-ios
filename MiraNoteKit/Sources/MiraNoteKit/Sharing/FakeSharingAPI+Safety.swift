@@ -62,7 +62,7 @@ extension FakeSharingAPI {
 
     /// As api #187: oneself is 422, no such account 404. In each collection
     /// the caller owns where they are an editor or viewer, they are
-    /// removed with their own pages, as the owner's remove does.
+    /// removed with their pages and elements, as the owner's remove does.
     public func block(_ userID: String) async throws {
         try await record("PUT block")
         guard userID != me else { throw refuse(422, .other("invalid_request")) }
@@ -72,10 +72,7 @@ extension FakeSharingAPI {
             collections[id]?.members[userID] = nil
             collections[id]?.barred.insert(userID)
             _ = bump(id, page: nil)
-            for page in collection.pages.values where page.authorID == userID && page.mode != .together {
-                collections[id]?.pages[page.id] = nil
-                _ = bump(id, page: page.id)
-            }
+            purge(userID, from: id)
         }
         if !blocked.contains(userID) { blocked.insert(userID, at: 0) }
     }
