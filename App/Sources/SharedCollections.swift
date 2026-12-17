@@ -29,9 +29,10 @@ enum SharedCollections {
     /// "Share to..." picked a shared collection for a saved journal page
     /// (ios #317): the page is copied in (ios #320, `SharedCopies`), and
     /// the collection opens once the sheet has gone. Throws, queuing
-    /// nothing, when the page is too big to share.
-    static func addPage(_ memory: Memory, to collectionID: UUID) async throws {
-        try await SharedCopies.add(memory, to: collectionID)
+    /// nothing, when the page is too big to share. `together`: "Make
+    /// together..." (ios #340).
+    static func addPage(_ memory: Memory, to collectionID: UUID, together: Bool = false) async throws {
+        try await SharedCopies.add(memory, to: collectionID, together: together)
         SharedCollectionOpener.shared.pending = collectionID
     }
 
@@ -56,11 +57,18 @@ enum SharedCollections {
         guard Account.isOffered else { return nil }
         let account = Account.shared
         #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-UITEST") { return uiTestEngine(account) }
+        if ProcessInfo.processInfo.arguments.contains("-UITEST") { return drawing(uiTestEngine(account)) }
         #endif
         let engine = SharingEngine(store: SharedStore(), api: LiveSharingAPI(), accountID: { account.userID },
                                    unmetered: { network.unmetered })
         engine.attach(to: account)
+        return drawing(engine)
+    }
+
+    /// A page made together merged on save is drawn again with the
+    /// export's renderer (ios #340).
+    private static func drawing(_ engine: SharingEngine) -> SharingEngine {
+        engine.snapshots = { SharedCopies.snapshot(of: $0) }
         return engine
     }
 
@@ -88,6 +96,7 @@ enum SharedCollections {
         if arguments.contains("-SHARED-STORY") {
             UITestSharedStory.tell(engine: engine, store: store, api: api)
             UITestSharedPresence.apply(api, arguments: arguments)
+            UITestSharedEditing.apply(api, arguments: arguments)
         } else if arguments.contains("-SHARED-SEED") {
             let lisbon = seed(api, role: arguments.firstIndex(of: "-SHARED-SEED-ROLE")
                 .flatMap { arguments.indices.contains($0 + 1) ? SharedRole(rawValue: arguments[$0 + 1]) : nil })

@@ -9,6 +9,10 @@ import UIKit
 /// deleted "Porto", which the writer was in. Once the collection screen
 /// first shows, Sam adds "Late swim" on the server, for pull to refresh.
 /// `UITestSharedPresence` (ios #340) has Sam edit and save "Sintra".
+/// `-SHARED-STORY-VIEWER`: the writer is a viewer of "Lisbon" instead,
+/// with no page of their own (ios #340). `-SHARED-STORY-SAVES`: no
+/// "Alfama", so the writer's saves in Lisbon are not held behind its
+/// failing upload (the outbox is first in, first out per collection).
 @MainActor
 enum UITestSharedStory {
     static let ann = "00000000-0000-4000-8000-0000000000a1"
@@ -25,7 +29,9 @@ enum UITestSharedStory {
         let porto = UUID()
         api.serverSetName("Ann Lee", for: ann)
         api.serverSetName("Sam Park", for: sam)
-        api.serverCreate(lisbon, title: "Lisbon", owner: ann, members: [ann: .owner, sam: .editor, api.me: .editor],
+        let viewer = ProcessInfo.processInfo.arguments.contains("-SHARED-STORY-VIEWER")
+        api.serverCreate(lisbon, title: "Lisbon", owner: ann,
+                         members: [ann: .owner, sam: .editor, api.me: viewer ? .viewer : .editor],
                          joined: [ann: day(9), sam: day(10), api.me: day(11)])
         api.serverCreate(porto, title: "Porto", owner: ann, members: [ann: .owner, api.me: .editor])
         serverPages(api)
@@ -33,7 +39,9 @@ enum UITestSharedStory {
             await engine.pull(.joined)
             api.serverRemoveMe(from: porto, why: .deleted)
             await engine.pull(.refresh)
-            saveAlfama(engine: engine, store: store, api: api)
+            if !viewer, !ProcessInfo.processInfo.arguments.contains("-SHARED-STORY-SAVES") {
+                saveAlfama(engine: engine, store: store, api: api)
+            }
         }
     }
 

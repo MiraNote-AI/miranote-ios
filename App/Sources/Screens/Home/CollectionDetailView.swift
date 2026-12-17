@@ -14,8 +14,9 @@ struct CollectionDetailView: View {
 
     @Environment(\.theme) private var theme
     @State private var datingNote: Memory?
-    /// The page "Share to..." picks a shared collection for (ios #317).
-    @State private var sharingNote: Memory?
+    /// The page "Share to..." picks a shared collection for (ios #317),
+    /// or "Make together..." does (ios #340).
+    @State private var sharing: ShareToRequest?
     /// A page just deleted that has shared copies: asks about them (ios #320).
     @State private var deletedWithCopies: Memory?
     @State private var pickedDate = Date.now
@@ -78,7 +79,7 @@ struct CollectionDetailView: View {
             // A system sheet: light whatever the theme.
             .preferredColorScheme(.light)
         }
-        .sheet(item: $sharingNote) { ShareToSheet(memory: $0) }
+        .sheet(item: $sharing) { ShareToSheet(memory: $0.memory, together: $0.together) }
         .sharedCopiesQuestion(for: $deletedWithCopies)
         .safeAreaInset(edge: .bottom) {
             Button(action: onNewMemory) {
@@ -196,7 +197,12 @@ struct CollectionDetailView: View {
                 Label("Change date", systemImage: "calendar")
             }
             if SharedCollections.engine != nil, !memory.isDraft {
-                Button { sharingNote = memory } label: { Label("Share to...", systemImage: "person.2") }
+                Button { sharing = ShareToRequest(memory: memory, together: false) } label: {
+                    Label("Share to...", systemImage: "person.2")
+                }
+                Button { sharing = ShareToRequest(memory: memory, together: true) } label: {
+                    Label("Make together...", systemImage: "person.2.badge.plus")
+                }
             }
             ForEach(otherCollections) { destination in
                 Button {
