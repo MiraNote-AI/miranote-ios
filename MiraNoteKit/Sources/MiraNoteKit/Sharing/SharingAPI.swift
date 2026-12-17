@@ -26,7 +26,8 @@ public protocol SharingAPI: Sendable {
     func putPage(_ pageID: UUID, in collection: UUID, save: PageSave) async throws -> PageSaved
     func page(_ pageID: UUID, in collection: UUID) async throws -> SharedPageChange
     func deletePage(_ pageID: UUID, in collection: UUID) async throws
-    /// Together pages only (after v0): nothing calls it yet.
+    /// "I am editing this page" for 45 s, or no more (design.md 2.3):
+    /// sent by `SharedPresenceSender` only, never through the outbox.
     func setPresence(editing: Bool, page pageID: UUID, in collection: UUID) async throws
     // 17-18
     func registerAsset(_ asset: AssetRegistration, in collection: UUID) async throws -> AssetRegistered
@@ -338,14 +339,17 @@ public struct SyncCollection: Codable, Equatable, Sendable {
     /// With `resync`: the id of every page in the collection. Without it,
     /// a resync's `pages` must be every page, in one answer.
     public var pageIDs: [UUID]?
+    /// Who is editing which page now (route 16, design.md 2.3): every row
+    /// still running, whatever the cursor. Empty when the answer has none.
+    public var editing: [SharedEditing]
     enum CodingKeys: String, CodingKey {
         case id, title, ownerID = "owner_id", coverPageID = "cover_page_id", role, seq, members, pages
-        case hasMore = "has_more", resync, pageIDs = "page_ids"
+        case hasMore = "has_more", resync, pageIDs = "page_ids", editing
     }
 
     public init(id: UUID, title: String, ownerID: String, coverPageID: UUID? = nil, role: SharedRole, seq: Int,
                 members: [SharedMember]? = nil, pages: [SharedPageChange] = [], hasMore: Bool = false,
-                resync: Bool = false, pageIDs: [UUID]? = nil) {
+                resync: Bool = false, pageIDs: [UUID]? = nil, editing: [SharedEditing] = []) {
         self.id = id
         self.title = title
         self.ownerID = ownerID
@@ -357,6 +361,7 @@ public struct SyncCollection: Codable, Equatable, Sendable {
         self.hasMore = hasMore
         self.resync = resync
         self.pageIDs = pageIDs
+        self.editing = editing
     }
 
     public init(from decoder: Decoder) throws {
@@ -369,7 +374,8 @@ public struct SyncCollection: Codable, Equatable, Sendable {
                   pages: try box.decodeIfPresent([SharedPageChange].self, forKey: .pages) ?? [],
                   hasMore: try box.decodeIfPresent(Bool.self, forKey: .hasMore) ?? false,
                   resync: try box.decodeIfPresent(Bool.self, forKey: .resync) ?? false,
-                  pageIDs: try box.decodeIfPresent([UUID].self, forKey: .pageIDs))
+                  pageIDs: try box.decodeIfPresent([UUID].self, forKey: .pageIDs),
+                  editing: try box.decodeIfPresent([SharedEditing].self, forKey: .editing) ?? [])
     }
 }
 

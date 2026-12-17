@@ -15,6 +15,9 @@ extension SharingEngine {
         case refresh
         /// Every 15 s while a shared collection is on screen (`watch(_:)`).
         case collectionOnScreen
+        /// Every 10 s while a page made together is open in the reader
+        /// (`read(_:in:)`).
+        case pageOnScreen
         /// Right after this phone's own write went.
         case afterWrite
         /// Just joined: in a collection, though this phone has none yet.
@@ -22,7 +25,6 @@ extension SharingEngine {
     }
 
     static let homeInterval: TimeInterval = 30
-    static let watchInterval: TimeInterval = 15
     /// `has_more` rounds in one pull, at most.
     static let maxRounds = 50
 
@@ -36,6 +38,7 @@ extension SharingEngine {
     public func pull(_ reason: PullReason) async {
         guard accountID() != nil, isSharing || reason == .joined else { return }
         let time = now()
+        forgetEndedEditing()
         if let pullNotBefore, time < pullNotBefore { return }
         if reason == .home, let lastPull, time.timeIntervalSince(lastPull) < Self.homeInterval { return }
         guard !syncing else {
@@ -51,19 +54,6 @@ extension SharingEngine {
         syncing = false
         await downloadSnapshots()
         await downloadRest()
-    }
-
-    /// Pulls every 15 s while a shared collection is on screen; nil stops.
-    public func watch(_ collectionID: UUID?) {
-        watching?.cancel()
-        watching = nil
-        guard collectionID != nil else { return }
-        watching = Task { [weak self, sleep] in
-            while !Task.isCancelled {
-                guard (try? await sleep(Self.watchInterval)) != nil, !Task.isCancelled else { return }
-                await self?.pull(.collectionOnScreen)
-            }
-        }
     }
 
     /// One sync, asking again while a collection has more. A collection
@@ -100,6 +90,7 @@ extension SharingEngine {
             for remote in answer.collections {
                 apply(remote)
             }
+            applyEditing(answer)
             guard answer.collections.contains(where: \.hasMore) else { return }
         }
     }
@@ -208,7 +199,8 @@ extension SharingEngine {
             }
         }
         forgetUnused(files)
-        if library.collections.isEmpty { watch(nil) }
+        if editing[collectionID] != nil { editing[collectionID] = nil }
+        if library.collections.isEmpty { stopWatching() }
     }
 
     /// Every file a page names, its snapshot too.

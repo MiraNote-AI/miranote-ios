@@ -29,6 +29,9 @@ extension SharingEngine {
         wake = nil
         watching?.cancel()
         watching = nil
+        watchedCollection = nil
+        readerPage = nil
+        editing = [:]
         lastPull = nil
         pullNotBefore = nil
         pullAgain = false

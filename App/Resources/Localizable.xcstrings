@@ -97,6 +97,18 @@
         }
       }
     },
+    "%@ are adding to this page" : {
+      "comment" : "Reader and a shared page's card, on a page made together: two or more other members are editing it now (\"Sam and Ann\", joined in the app's language).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 正在为这一页添加内容"
+          }
+        }
+      }
+    },
     "%@ becomes the owner." : {
       "comment" : "Shared collection (ios #321): the owner's leave confirm message (the new owner's first name).",
       "extractionState" : "manual",
@@ -141,6 +153,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 邀请你查看这个合集"
+          }
+        }
+      }
+    },
+    "%@ is adding to this page" : {
+      "comment" : "Reader and a shared page's card, on a page made together: another member is editing it now (their first name).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 正在为这一页添加内容"
           }
         }
       }

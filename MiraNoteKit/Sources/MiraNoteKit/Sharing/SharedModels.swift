@@ -74,6 +74,21 @@ public struct SharedPageDoc: Codable, Equatable, Sendable {
     }
 }
 
+/// One presence row of a sync answer (route 16, api #176): someone is
+/// editing a page, until a time on the server's clock (45 s after their
+/// last `editing: true`).
+public struct SharedEditing: Codable, Equatable, Sendable {
+    public var pageID: UUID
+    public var userID: String
+    public var until: Date
+    enum CodingKeys: String, CodingKey { case pageID = "page_id", userID = "user_id", until }
+    public init(pageID: UUID, userID: String, until: Date) {
+        self.pageID = pageID
+        self.userID = userID
+        self.until = until
+    }
+}
+
 /// Where a page stands against the server, for its card (design.md 5.3).
 public enum SharedPageStatus: Codable, Equatable, Sendable {
     /// What the server has.
