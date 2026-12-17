@@ -51,6 +51,20 @@ public final class SharingEngine {
     /// Bumped by each block and unblock made here: a sync answer asked
     /// for before one does not undo it (ios #322).
     @ObservationIgnored var blockEdits = 0
+    /// The editor open on a page made together (ios #340): pulled for
+    /// every 10 s, its files kept, and the writer's presence sent.
+    @ObservationIgnored var openEdit: SharedEditOpening?
+    @ObservationIgnored var presence: SharedPresenceSender?
+    /// Saves of pages made together that merged someone else's, for the
+    /// toast (design.md 5.3). In memory only.
+    public internal(set) var mergeNotices: [SharedMergeNotice] = []
+    /// Who else saved, per page, over the merges of a save not yet up
+    /// ("" when the server did not say).
+    @ObservationIgnored var mergedSavers: [UUID: [String]] = [:]
+    /// Draws a page as a JPEG for its snapshot (the app's export
+    /// renderer), after a merge (design.md 2.2). Nil: no snapshot is drawn,
+    /// and the old one is sent as stale.
+    @ObservationIgnored public var snapshots: (@MainActor (Memory) -> Data?)?
 
     public init(store: SharedStore, api: SharingAPI, accountID: @escaping @MainActor () -> String?,
                 now: @escaping () -> Date = Date.init,

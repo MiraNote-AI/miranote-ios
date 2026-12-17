@@ -154,7 +154,8 @@ extension SharingEngine {
         let old = library.collections[index].pages.first { $0.id == change.id }
         let oldFiles = Set(old.map(Self.files) ?? [])
         if change.deleted {
-            guard old != nil else { return }
+            guard let old else { return }
+            rescueEdits(of: old, in: library.collections[index])
             update {
                 $0.collections[index].pages.removeAll { $0.id == change.id }
                 $0.forgetOrigins { $0.collectionID == collectionID && $0.pageID == change.id }
@@ -168,7 +169,7 @@ extension SharingEngine {
         let page = SharedPage(
             id: change.id, mode: change.mode ?? old?.mode ?? .own, author: author, version: version, doc: doc,
             status: .synced, lastSeenVersion: author == accountID() ? version : old?.lastSeenVersion ?? 0,
-            snapshotAssetID: change.snapshotAssetID)
+            snapshotAssetID: change.snapshotAssetID, snapshotStale: change.snapshotStale, updatedBy: change.updatedBy)
         update {
             if let pageIndex = $0.collections[index].pages.firstIndex(where: { $0.id == change.id }) {
                 $0.collections[index].pages[pageIndex] = page
@@ -185,6 +186,11 @@ extension SharingEngine {
     /// themselves, is their own doing (`.left`).
     func drop(_ collectionID: UUID, why: SharedRemoval.Why) {
         guard let collection = library.collection(collectionID) else { return }
+        // Edits of pages made together not yet up go to the journal, unless
+        // the writer left: what they added leaves with them (design.md 1.7).
+        if why != .left {
+            for page in collection.pages { rescueEdits(of: page, in: collection) }
+        }
         var files = Set(collection.pages.flatMap(Self.files))
         for operation in library.outbox where operation.collectionID == collectionID {
             if case .uploadAsset(let upload) = operation.kind { files.insert(upload.fileName) }
@@ -193,6 +199,7 @@ extension SharingEngine {
             $0.collections.removeAll { $0.id == collectionID }
             $0.outbox.removeAll { $0.collectionID == collectionID }
             $0.forgetOrigins { $0.collectionID == collectionID }
+            $0.drafts.removeAll { $0.collectionID == collectionID }
             if why != .left, !$0.removals.contains(where: { $0.collectionID == collectionID }) {
                 $0.removals.append(SharedRemoval(collectionID: collectionID, title: collection.title, why: why,
                                                  ownerName: collection.name(of: collection.ownerID)))
@@ -211,7 +218,7 @@ extension SharingEngine {
     /// Deletes the files no page and no waiting upload names any more.
     func forgetUnused(_ fileNames: Set<String>) {
         guard !fileNames.isEmpty else { return }
-        var used = Set(library.collections.flatMap { $0.pages.flatMap(Self.files) })
+        var used = Set(library.collections.flatMap { $0.pages.flatMap(Self.files) }).union(editFiles)
         for operation in library.outbox {
             if case .uploadAsset(let upload) = operation.kind { used.insert(upload.fileName) }
         }

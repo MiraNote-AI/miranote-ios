@@ -848,30 +848,10 @@ extension CanvasViewModel {
             composed.backgroundFileName = origin.backgroundFileName
             composed.backgroundSummary = origin.backgroundSummary
         }
-        let textBlocks: [(block: TextBlock, item: CanvasItem)] = composed.items.compactMap {
-            guard case .text(let block) = $0.content,
-                  !block.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
-            return (block, $0)
-        }
-        let titleEntry = textBlocks
-            .sorted { lhs, rhs in
-                if lhs.block.pointSize != rhs.block.pointSize {
-                    return lhs.block.pointSize > rhs.block.pointSize
-                }
-                return lhs.item.position.y < rhs.item.position.y
-            }
-            .first
-        // No text: keep the archive name (open+close must never rename).
-        let fallbackTitle = memory.title.isEmpty ? defaultTitle : memory.title
-        composed.title = titleEntry.map { String($0.block.text.prefix(48)) } ?? fallbackTitle
-        // The title block is the name, not prose -- keep it out of body.
-        let bodyBlocks = textBlocks.filter { $0.item.id != titleEntry?.item.id }
-        composed.body = textBlocks.isEmpty
-            ? memory.body
-            : bodyBlocks
-                .sorted { $0.item.position.y < $1.item.position.y }
-                .map(\.block.text)
-                .joined(separator: "\n\n")
+        let text = PageText.composed(of: composed.items, title: memory.title, body: memory.body,
+                                     defaultTitle: defaultTitle)
+        composed.title = text.title
+        composed.body = text.body
         composed.savedAt = .now
         return composed
     }

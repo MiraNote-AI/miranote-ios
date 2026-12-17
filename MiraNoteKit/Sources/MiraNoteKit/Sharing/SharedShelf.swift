@@ -89,6 +89,9 @@ public enum SharedPageState: Equatable, Sendable {
     case uploading(sent: Int, total: Int)
     /// Saved here; the phone is offline.
     case waitingForNetwork
+    /// A page made together whose save met a newer one after three merges
+    /// (ios #340): it waits and tries again.
+    case notSavedYet
     /// The server refused it: the reason code.
     case failed(reason: String)
 }
@@ -101,6 +104,7 @@ public extension SharedLibrary {
         if let failure = waiting.compactMap(\.failure).first { return .failed(reason: failure.reason) }
         if case .failed(let reason) = page.status { return .failed(reason: reason) }
         guard !waiting.isEmpty || page.status == .pending else { return .synced }
+        if waiting.contains(where: { $0.conflicted == true }) { return .notSavedYet }
         guard online else { return .waitingForNetwork }
         let unsent = Set(waiting.compactMap { operation -> String? in
             if case .uploadAsset(let upload) = operation.kind { return upload.fileName }
