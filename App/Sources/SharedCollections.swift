@@ -69,7 +69,8 @@ enum SharedCollections {
     /// emptied at launch, so nothing leaves the process, no run sees an
     /// earlier one's, and the reader finds files where the app does.
     /// `-SHARED-SEED`: the account owns one collection on that server,
-    /// pulled at launch. `-SHARED-STORY`: ios #319's (`UITestSharedStory`).
+    /// pulled at launch. `-SHARED-STORY`: ios #319's (`UITestSharedStory`),
+    /// with ios #340's presence (`-SHARED-PRESENCE`, `UITestSharedPresence`).
     /// `-SHARED-LINKS`: ios #318's share links (`UITestSharedLinks`).
     /// `-SHARED-CREW`, `-SHARED-NOTICES`: ios #321's (`UITestSharedCrew`).
     /// `-SHARED-SUSPENDED` and the report and block seams: ios #322's
@@ -86,6 +87,7 @@ enum SharedCollections {
         if UITestSharedCrew.apply(api, engine: engine, arguments: arguments) { return engine }
         if arguments.contains("-SHARED-STORY") {
             UITestSharedStory.tell(engine: engine, store: store, api: api)
+            UITestSharedPresence.apply(api, arguments: arguments)
         } else if arguments.contains("-SHARED-SEED") {
             let lisbon = seed(api, role: arguments.firstIndex(of: "-SHARED-SEED-ROLE")
                 .flatMap { arguments.indices.contains($0 + 1) ? SharedRole(rawValue: arguments[$0 + 1]) : nil })
@@ -139,7 +141,8 @@ private final class SharedNetwork {
 
 extension View {
     /// Home's pulls (design.md 5.1): when the app comes to the front, and
-    /// when Home appears (`onHome` turns true, and at launch).
+    /// when Home appears (`onHome` turns true, and at launch). The
+    /// on-screen pulls stop while the app is in the background.
     func sharedCollectionsPulls(onHome: Bool) -> some View {
         modifier(SharedCollectionsPulls(onHome: onHome))
     }
@@ -153,6 +156,9 @@ private struct SharedCollectionsPulls: ViewModifier {
         content
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { SharedCollections.pull(.foreground) }
+                // The on-screen pulls (15 s for a collection, 10 s for a
+                // page made together in the reader) pause in the background.
+                if phase != .inactive { SharedCollections.engine?.setInFront(phase == .active) }
             }
             .onChange(of: onHome) { _, home in
                 if home { SharedCollections.pull(.home) }

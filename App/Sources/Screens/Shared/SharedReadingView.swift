@@ -2,9 +2,13 @@ import MiraNoteKit
 import SwiftUI
 
 /// What the reader adds for a shared page (design.md 1.5): the "Added
-/// by" or "Made by" line, and each element's author for "Who added what".
+/// by" or "Made by" line, "Sam is adding to this page" while others edit
+/// a page made together (design.md 2.3), and each element's author for
+/// "Who added what".
 struct SharedReading {
     var byline: String
+    /// "Sam is adding to this page"; nil while nobody else edits it.
+    var adding: String?
     /// Element id to its author's first name.
     var tags: [CanvasItem.ID: String]
     /// The toggle shows where more than one person added to the page.
@@ -73,10 +77,33 @@ struct SharedReaderButtons: View {
     }
 }
 
+/// The lines under a shared page's title in the reader: "Added by" or
+/// "Made by", then "Sam is adding to this page" while others edit a page
+/// made together (ios #340), in the same type.
+struct SharedReaderLines: View {
+    let shared: SharedReading
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        line(shared.byline, id: "reading.byline")
+        if let adding = shared.adding { line(adding, id: "reading.adding") }
+    }
+
+    private func line(_ text: String, id: String) -> some View {
+        Text(verbatim: text)
+            .font(.miraCaption)
+            .foregroundStyle(theme.muted(Palette.textSecondary))
+            .lineLimit(1)
+            .accessibilityIdentifier(id)
+    }
+}
+
 /// A shared page in the reader (ios #319): the page as drawn (a blocked
 /// person's elements left out), marked seen, its files fetched now on any
-/// network (`open`). Not editable here yet; a together page is read like
-/// any page (no 10 s refresh and no "Sam is adding" before #239).
+/// network (`open`). Not editable here yet. A page made together is
+/// pulled every 10 s while it is open (`SharingEngine.read`, ios #340):
+/// another member's save shows in place, its files fetched as at opening,
+/// and "Sam is adding to this page" comes and goes with their editor.
 struct SharedReadingView: View {
     let collectionID: UUID
     let pageID: UUID
@@ -93,15 +120,25 @@ struct SharedReadingView: View {
             ReadingView(memory: page.memory(hiding: blocked), onBack: { dismiss() },
                         photoSaver: HomeFlow.makePhotoSaver(),
                         shared: Self.reading(page, in: collection, hiding: blocked, filesArrived: filesArrived,
+                                             adding: SharedNames.adding(engine.editors(of: pageID, in: collectionID),
+                                                                        in: collection),
                                              onDelete: engine.canDelete(page, in: collection)
                                                  ? { deleting = page } : nil,
                                              onReport: page.author == SharedCollections.me ? nil : {
                                                  reporting = .page(page, in: collection)
                                              }))
-                .task(id: pageID) {
+                // Again for each new version a pull brings while it is open.
+                .task(id: page.version) {
                     await engine.open(pageID, in: collectionID)
                     filesArrived += 1
                 }
+                .onAppear {
+                    engine.read(pageID, in: collectionID)
+                    #if DEBUG
+                    UITestSharedPresence.readerAppeared(pageID)
+                    #endif
+                }
+                .onDisappear { engine.read(nil, in: collectionID) }
                 // Deleted: the page goes, and the reader with it (below).
                 .sharedDeletePageAlert($deleting, in: collection)
                 // Blocking its author from here hides the page: the reader goes too.
@@ -115,7 +152,7 @@ struct SharedReadingView: View {
     }
 
     static func reading(_ page: SharedPage, in collection: SharedCollection, hiding blocked: Set<String>,
-                        filesArrived: Int = 0, onDelete: (() -> Void)? = nil,
+                        filesArrived: Int = 0, adding: String? = nil, onDelete: (() -> Void)? = nil,
                         onReport: (() -> Void)? = nil) -> SharedReading {
         let authors = page.authorIDs.filter { !blocked.contains($0) }
         var tags: [CanvasItem.ID: String] = [:]
@@ -124,7 +161,7 @@ struct SharedReadingView: View {
         }
         let together = page.mode == .together || authors.count > 1
         return SharedReading(byline: together ? madeBy(authors, in: collection) : addedBy(page, in: collection),
-                             tags: tags, offersWhoAddedWhat: together, filesArrived: filesArrived,
+                             adding: adding, tags: tags, offersWhoAddedWhat: together, filesArrived: filesArrived,
                              onDelete: onDelete, onReport: onReport)
     }
 
@@ -142,10 +179,7 @@ struct SharedReadingView: View {
         let names = authors.map {
             $0 == SharedCollections.me ? String(appCopy: "you") : SharedNames.first($0, in: collection)
         }
-        let list = ListFormatter()
-        list.locale = AppSettings.shared.language.locale
-        let joined = list.string(from: names) ?? names.joined(separator: ", ")
-        return String(appCopy: "Made by \(joined)")
+        return String(appCopy: "Made by \(SharedNames.joined(names))")
     }
 }
 

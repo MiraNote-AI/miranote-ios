@@ -2,9 +2,10 @@ import MiraNoteKit
 import SwiftUI
 
 /// A shared collection (ios #319, design.md 1.5 and 5.3): the journal
-/// screen's grid of page covers by month, each card with who added it and
-/// how its upload stands; the members entry in the header; pull to
-/// refresh, and a pull every 15 s while it is on screen.
+/// screen's grid of page covers by month, each card with who added it,
+/// who is adding to it now (a page made together, ios #340) and how its
+/// upload stands; the members entry in the header; pull to refresh, and a
+/// pull every 15 s while it is on screen.
 struct SharedCollectionView: View {
     let collectionID: UUID
 
@@ -188,6 +189,7 @@ struct SharedCollectionView: View {
     private func card(_ page: SharedPage, in collection: SharedCollection) -> some View {
         let state = engine?.library.state(of: page, in: collectionID, online: SharedCollections.online) ?? .synced
         let byline = SharedNames.cardLine(page, in: collection, hiding: blocked)
+        let adding = SharedNames.adding(engine?.editors(of: page.id, in: collectionID) ?? [], in: collection)
         return NavigationLink(value: SharedPageRoute(collectionID: collectionID, pageID: page.id)) {
             VStack(alignment: .leading, spacing: 5) {
                 PageCoverView(memory: page.memory(hiding: blocked), coverWidth: 164, coverHeight: 190)
@@ -196,6 +198,12 @@ struct SharedCollectionView: View {
                             .padding(8)
                     }
                 SharedAuthorChip(names: byline)
+                if let adding {
+                    Text(verbatim: adding)
+                        .font(.miraCaption)
+                        .foregroundStyle(theme.muted(Palette.textSecondary))
+                        .lineLimit(2)
+                }
                 if let status = SharedPageBadge.caption(state) {
                     Text(status)
                         .font(.miraCaption)
@@ -216,7 +224,8 @@ struct SharedCollectionView: View {
         // Before the overlay: on the whole card it would replace the
         // refused dot's own identifier.
         .accessibilityIdentifier("shared.page.\(page.doc.memory.title)")
-        .accessibilityValue(SharedPageBadge.accessibilityValue(byline: byline, state: state, isNew: page.isNew))
+        .accessibilityValue(SharedPageBadge.accessibilityValue(byline: byline, state: state, isNew: page.isNew,
+                                                               adding: adding))
         // A refused page's dot opens its detail (design 5.3).
         .overlay(alignment: .topTrailing) {
             if case .failed(let reason) = state {

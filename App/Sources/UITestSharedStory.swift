@@ -8,12 +8,16 @@ import UIKit
 /// the writer's own "Alfama" waits to upload its second photo. Ann then
 /// deleted "Porto", which the writer was in. Once the collection screen
 /// first shows, Sam adds "Late swim" on the server, for pull to refresh.
+/// `UITestSharedPresence` (ios #340) has Sam edit and save "Sintra".
 @MainActor
 enum UITestSharedStory {
     static let ann = "00000000-0000-4000-8000-0000000000a1"
     static let sam = "00000000-0000-4000-8000-0000000000b2"
     private static var api: FakeSharingAPI?
-    private static var lisbon = UUID()
+    private(set) static var lisbon = UUID()
+    /// "Sintra", made together, and Sam's own "Pasteis", once on the server.
+    private(set) static var sintra: UUID?
+    private(set) static var pasteis: UUID?
     private static var lateSwimSaved = false
 
     static func tell(engine: SharingEngine, store: SharedStore, api: FakeSharingAPI) {
@@ -49,15 +53,33 @@ enum UITestSharedStory {
 
         let voice = UUID()
         api.serverStore(asset: voice, data: silence(seconds: 4))
-        api.serverSave(page: page("Pasteis", author: sam, day: 10, items: [
+        let pasteis = page("Pasteis", author: sam, day: 10, items: [
             text("Pasteis de nata", top: 60),
             CanvasItem(content: .sound(SoundClip(duration: 4, note: "Sam laughing", fileName: "\(voice).wav")),
                        position: CGPoint(x: 180, y: 160), size: CGSize(width: 220, height: 44))
-        ]), in: lisbon)
+        ])
+        api.serverSave(page: pasteis, in: lisbon)
+        self.pasteis = pasteis.id
 
         let annLine = text("Sintra in the fog", top: 60), samLine = text("We got lost twice", top: 140)
-        api.serverSave(page: page("Sintra", author: ann, day: 11, mode: .together, items: [annLine, samLine],
-                                  authors: [annLine.id: ann, samLine.id: sam]), in: lisbon)
+        let sintra = page("Sintra", author: ann, day: 11, mode: .together, items: [annLine, samLine],
+                          authors: [annLine.id: ann, samLine.id: sam])
+        api.serverSave(page: sintra, in: lisbon)
+        self.sintra = sintra.id
+    }
+
+    /// Sam saves "Sintra" on his phone (ios #340): a line and a photo of
+    /// his, added to what was there, as its next version.
+    static func samSavesSintra(_ api: FakeSharingAPI) {
+        guard let sintra, var saved = api.serverPage(sintra, in: lisbon), var doc = saved.doc else { return }
+        let sun = UUID()
+        api.serverStore(asset: sun, data: picture(UIColor(red: 0.93, green: 0.74, blue: 0.33, alpha: 1)))
+        let line = text("The sun came out", top: 220), shot = photo(sun, top: 400)
+        doc.memory.items += [line, shot]
+        for item in [line, shot] { doc.authors[item.id.uuidString] = sam }
+        saved.doc = doc
+        saved.version = (saved.version ?? 1) + 1
+        api.serverSave(page: saved, in: lisbon)
     }
 
     /// The writer's own page: its first photo is up, the second keeps

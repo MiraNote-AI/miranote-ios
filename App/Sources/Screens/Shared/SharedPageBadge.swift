@@ -72,9 +72,11 @@ struct SharedPageBadge: View {
         }
     }
 
-    /// VoiceOver: who added it, then its state.
-    static func accessibilityValue(byline: [String], state: SharedPageState, isNew: Bool) -> String {
+    /// VoiceOver: who added it, who is adding to it now, then its state.
+    static func accessibilityValue(byline: [String], state: SharedPageState, isNew: Bool,
+                                   adding: String? = nil) -> String {
         var parts = [byline.joined(separator: " + ")]
+        if let adding { parts.append(adding) }
         if let caption = caption(state) { parts.append(caption) }
         if state == .synced, isNew { parts.append(String(appCopy: "New")) }
         return parts.joined(separator: ", ")
@@ -88,6 +90,23 @@ enum SharedNames {
     static func first(_ userID: String, in collection: SharedCollection) -> String {
         if userID == SharedCollections.me { return String(appCopy: "You") }
         return collection.name(of: userID).map(SharedPeople.firstName) ?? String(appCopy: "A member")
+    }
+
+    /// "Sam is adding to this page", or "Sam and Ann are adding to this
+    /// page" (design.md 2.3 and 5.3): the reader and the card of a page
+    /// made together while others edit it; nil while nobody does.
+    static func adding(_ editors: [String], in collection: SharedCollection) -> String? {
+        let names = editors.map { first($0, in: collection) }
+        guard let only = names.first else { return nil }
+        if names.count == 1 { return String(appCopy: "\(only) is adding to this page") }
+        return String(appCopy: "\(joined(names)) are adding to this page")
+    }
+
+    /// "Ann and Sam", "Ann, Sam, and Mia": in the app's language.
+    static func joined(_ names: [String]) -> String {
+        let list = ListFormatter()
+        list.locale = AppSettings.shared.language.locale
+        return list.string(from: names) ?? names.joined(separator: ", ")
     }
 
     /// A card's "Sam", or "Ann + Sam" for a page made together.

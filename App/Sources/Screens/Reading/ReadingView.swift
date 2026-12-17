@@ -12,7 +12,8 @@ struct ReadingView: View {
     var onBack: () -> Void = {}
     var onEdit: () -> Void = {}
     var photoSaver: PhotoSaver = .library
-    /// A shared page (ios #319): its byline and "Who added what"; no Edit.
+    /// A shared page (ios #319): its byline, who is adding to it now (ios
+    /// #340) and "Who added what"; no Edit.
     var shared: SharedReading?
 
     @Environment(\.theme) private var theme
@@ -64,14 +65,7 @@ struct ReadingView: View {
                         circleButton("pencil", id: "reading.edit", action: onEdit)
                     }
                 }
-                if let byline = shared?.byline {
-                    Text(verbatim: byline)
-                        .font(.miraCaption)
-                        .foregroundStyle(theme.muted(Palette.textSecondary))
-                        .lineLimit(1)
-                        .accessibilityIdentifier("reading.byline")
-                }
-                if shared == nil { SharedOriginLine(memory: memory) }
+                if let shared { SharedReaderLines(shared: shared) } else { SharedOriginLine(memory: memory) }
             }
             .padding(.horizontal, Metrics.chromeInset)
             .padding(.vertical, 8)
