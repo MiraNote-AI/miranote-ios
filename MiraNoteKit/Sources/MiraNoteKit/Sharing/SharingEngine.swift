@@ -36,6 +36,16 @@ public final class SharingEngine {
     /// The server's `Retry-After`: no pull before it.
     @ObservationIgnored var pullNotBefore: Date?
     @ObservationIgnored var watching: Task<Void, Never>?
+    /// What is on screen, for the on-screen pulls (`SharingEngine+Watch`):
+    /// the collection shown, the page open in the reader, and whether the
+    /// app is in front.
+    @ObservationIgnored var watchedCollection: UUID?
+    @ObservationIgnored var readerPage: (page: UUID, collection: UUID)?
+    @ObservationIgnored var inFront = true
+    /// Who is editing which page, by collection, as the last sync said
+    /// (design.md 2.3), each `until` on this phone's clock. In memory
+    /// only: a row lasts 45 s.
+    public internal(set) var editing: [UUID: [SharedEditing]] = [:]
     /// Files being fetched now: not asked for twice.
     @ObservationIgnored var downloading = Set<String>()
     /// Bumped by each block and unblock made here: a sync answer asked

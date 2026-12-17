@@ -24,6 +24,8 @@ public final class FakeSharingAPI: SharingAPI {
         var links: [SharedRole: SharedLink] = [:]
         /// Removed by the owner, or blocked by them: a link lets them in no more.
         var barred: Set<String> = []
+        /// Presence rows (route 16): page, then user, to when.
+        var editing: [UUID: [String: Date]] = [:]
     }
 
     /// An invite link the server keeps, by its token (routes 11 and 12).
@@ -141,7 +143,7 @@ public final class FakeSharingAPI: SharingAPI {
     public func sync(cursors: [UUID: Int]) async throws -> SyncAnswer {
         try await record("POST sync")
         lastCursors = cursors
-        var answer = SyncAnswer(collections: [], serverTime: Date(), blockedUserIDs: blocked)
+        var answer = SyncAnswer(collections: [], serverTime: now(), blockedUserIDs: blocked)
         for (id, collection) in collections.sorted(by: { $0.key.uuidString < $1.key.uuidString }) {
             guard let role = collection.members[me] else { continue }
             let cursor = cursors[id] ?? 0
@@ -170,7 +172,8 @@ public final class FakeSharingAPI: SharingAPI {
                 id: id, title: collection.title, ownerID: collection.ownerID, coverPageID: collection.coverPageID,
                 role: role, seq: hasMore ? sent.last?.seq ?? cursor : collection.seq,
                 members: memberChange ? members : nil, pages: sent, hasMore: hasMore, resync: resync,
-                pageIDs: resync ? collection.pages.keys.sorted { $0.uuidString < $1.uuidString } : nil))
+                pageIDs: resync ? collection.pages.keys.sorted { $0.uuidString < $1.uuidString } : nil,
+                editing: editingRows(of: collection)))
         }
         // A collection that is gone left no feed: it reads as deleted (ios #316, api #176).
         for id in cursors.keys where collections[id]?.members[me] == nil {
@@ -257,11 +260,6 @@ public final class FakeSharingAPI: SharingAPI {
         guard role == .owner || (role == .editor && page.authorID == me) else { throw refuse(403, .forbiddenRole) }
         collections[collection]?.pages[pageID] = nil
         _ = bump(collection, page: pageID)
-    }
-
-    public func setPresence(editing: Bool, page pageID: UUID, in collection: UUID) async throws {
-        try await record("PUT presence")
-        try writer()
     }
 
     public func registerAsset(_ asset: AssetRegistration, in collection: UUID) async throws -> AssetRegistered {
