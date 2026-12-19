@@ -21,8 +21,9 @@ extension HomeFlow {
         /// A blank page started from a journal's "+ New memory": filed there.
         case editorIn(journal: MemoryCollection.ID)
         /// A blank page started in a shared collection (ios #320): Save
-        /// adds it there; leaving without Save keeps it as a journal draft.
-        case editorInShared(collection: UUID)
+        /// adds it there, made together if `together` (ios #340); leaving
+        /// without Save keeps it as a journal draft.
+        case editorInShared(collection: UUID, together: Bool)
         case editMemory(Memory)
         case chat
         /// A page Mira drafted in chat, opening in the editor as a new note;
@@ -35,7 +36,7 @@ extension HomeFlow {
             switch self {
             case .editor: return "editor"
             case .editorIn(let journal): return "editor-in-\(journal.uuidString)"
-            case .editorInShared(let collection): return "editor-in-shared-\(collection.uuidString)"
+            case .editorInShared(let collection, _): return "editor-in-shared-\(collection.uuidString)"
             case .editMemory(let memory): return "edit-\(memory.id.uuidString)"
             case .chat: return "chat"
             case .draft(let memory, _, _): return "draft-\(memory.id.uuidString)"
@@ -51,8 +52,14 @@ extension HomeFlow {
 
         /// The shared collection a new page is saved to, when started in one.
         var sharedCollection: UUID? {
-            if case .editorInShared(let id) = self { return id }
+            if case .editorInShared(let id, _) = self { return id }
             return nil
+        }
+
+        /// A new page started in a shared collection is made together.
+        var sharedTogether: Bool {
+            if case .editorInShared(_, let together) = self { return together }
+            return false
         }
     }
 }

@@ -8,6 +8,9 @@ extension FakeSharingAPI {
     /// `_check_can_edit` (an own page only by its author, a page made
     /// together by anyone who may edit those), its version, then its mode
     /// (409 `mode_mismatch`); then the doc and its authors (`checkDoc`).
+    /// A save on a version of a page the server does not have is 404: it
+    /// was deleted (ios #340). The page keeps who saved it (`updated_by`)
+    /// and whether its snapshot is stale.
     /// `RIGHTS` gives the owner and editors `ADD_PAGE`, `EDIT_OWN_PAGES`
     /// and `EDIT_TOGETHER_PAGES`, and a viewer none of them.
     func savePage(_ pageID: UUID, in collectionID: UUID, save: PageSave, by saver: String) throws -> PageSaved {
@@ -20,6 +23,8 @@ extension FakeSharingAPI {
             guard edits, mayEdit else { throw refuse(403, .forbiddenRole) }
         } else if !edits {
             throw refuse(403, .forbiddenRole)
+        } else if save.baseVersion != 0 {
+            throw refuse(404, .notFound)
         }
         let current = stored?.version ?? 0
         guard save.baseVersion == current else { throw refuse(409, .versionConflict(currentVersion: current)) }
@@ -30,7 +35,7 @@ extension FakeSharingAPI {
         let seq = bump(collectionID, page: pageID)
         collections[collectionID]?.pages[pageID] = SharedPageChange(
             id: pageID, seq: seq, mode: mode, authorID: author, version: current + 1, doc: save.doc,
-            snapshotAssetID: save.snapshotAssetID)
+            snapshotAssetID: save.snapshotAssetID, snapshotStale: save.snapshotStale, updatedBy: saver)
         return PageSaved(version: current + 1, seq: seq)
     }
 
@@ -51,7 +56,8 @@ extension FakeSharingAPI {
     /// page they started passes to the member among the other elements'
     /// authors who joined first, and goes when there is none; any other
     /// page left without elements goes. A changed page gets a new version
-    /// and loses its snapshot. Each page changed or deleted is a change in
+    /// and loses its snapshot (stale), and the leaver is no longer its
+    /// `updated_by`. Each page changed or deleted is a change in
     /// the feed, as is the collection when its cover page went. Files are
     /// not modelled: none is blanked or deleted.
     func purge(_ userID: String, from collectionID: UUID) {
@@ -82,7 +88,8 @@ extension FakeSharingAPI {
             let seq = bump(collectionID, page: page.id)
             collections[collectionID]?.pages[page.id] = SharedPageChange(
                 id: page.id, seq: seq, mode: page.mode, authorID: heir, version: (page.version ?? 0) + 1,
-                doc: doc, snapshotAssetID: nil)
+                doc: doc, snapshotAssetID: nil, snapshotStale: true,
+                updatedBy: Self.same(page.updatedBy, userID) ? nil : page.updatedBy)
         }
     }
 

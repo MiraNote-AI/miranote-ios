@@ -31,6 +31,10 @@ extension SharingEngine {
         watching = nil
         watchedCollection = nil
         readerPage = nil
+        openEdit = nil
+        presence?.stop()
+        mergeNotices = []
+        mergedSavers = [:]
         editing = [:]
         lastPull = nil
         pullNotBefore = nil

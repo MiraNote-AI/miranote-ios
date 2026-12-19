@@ -117,12 +117,19 @@ struct SharedCollectionView: View {
         .background(theme.background.opacity(0.94))
     }
 
-    /// "+" (design.md 1.4): the editor on a new page of the writer's own,
-    /// saved here, for the owner and editors (ios #320). The journal's
-    /// "+ New memory" pill.
+    /// "+" (design.md 1.4, 1.6): the editor on a new page, saved here, for
+    /// the owner and editors: "New page", the writer's own (ios #320), or
+    /// "New page together" (ios #340). The journal's "+ New memory" pill.
     @ViewBuilder private var newPage: some View {
         if collection?.role.canAdd == true {
-            Button { SharedCollectionOpener.shared.newPage = collectionID } label: {
+            Menu {
+                Button { SharedCollectionOpener.shared.newPage = (collectionID, false) } label: {
+                    Label("New page", systemImage: "doc")
+                }
+                Button { SharedCollectionOpener.shared.newPage = (collectionID, true) } label: {
+                    Label("New page together", systemImage: "person.2")
+                }
+            } label: {
                 Text("+ New memory")
                     .font(.miraPill)
                     .foregroundStyle(theme.onSmallButton(Palette.onInk))
@@ -190,6 +197,7 @@ struct SharedCollectionView: View {
         let state = engine?.library.state(of: page, in: collectionID, online: SharedCollections.online) ?? .synced
         let byline = SharedNames.cardLine(page, in: collection, hiding: blocked)
         let adding = SharedNames.adding(engine?.editors(of: page.id, in: collectionID) ?? [], in: collection)
+        let draft = engine?.draft(of: page.id) != nil
         return NavigationLink(value: SharedPageRoute(collectionID: collectionID, pageID: page.id)) {
             VStack(alignment: .leading, spacing: 5) {
                 PageCoverView(memory: page.memory(hiding: blocked), coverWidth: 164, coverHeight: 190)
@@ -198,18 +206,7 @@ struct SharedCollectionView: View {
                             .padding(8)
                     }
                 SharedAuthorChip(names: byline)
-                if let adding {
-                    Text(verbatim: adding)
-                        .font(.miraCaption)
-                        .foregroundStyle(theme.muted(Palette.textSecondary))
-                        .lineLimit(2)
-                }
-                if let status = SharedPageBadge.caption(state) {
-                    Text(status)
-                        .font(.miraCaption)
-                        .foregroundStyle(theme.muted(Palette.textSecondary))
-                        .lineLimit(2)
-                }
+                captions(adding: adding, draft: draft, state: state)
             }
             .contentShape(Rectangle())
         }
@@ -225,7 +222,7 @@ struct SharedCollectionView: View {
         // refused dot's own identifier.
         .accessibilityIdentifier("shared.page.\(page.doc.memory.title)")
         .accessibilityValue(SharedPageBadge.accessibilityValue(byline: byline, state: state, isNew: page.isNew,
-                                                               adding: adding))
+                                                               adding: adding, draft: draft))
         // A refused page's dot opens its detail (design 5.3).
         .overlay(alignment: .topTrailing) {
             if case .failed(let reason) = state {
@@ -236,6 +233,31 @@ struct SharedCollectionView: View {
                 .accessibilityLabel(Text(SharedPageBadge.failureDetail(reason)))
                 .accessibilityIdentifier("shared.page.failure")
             }
+        }
+    }
+}
+
+extension SharedCollectionView {
+    /// Under a card's author: who is adding to it now (ios #340), the
+    /// writer's own draft of a page made together (ios #340), then how its
+    /// upload stands.
+    @ViewBuilder func captions(adding: String?, draft: Bool, state: SharedPageState) -> some View {
+        if let adding {
+            Text(verbatim: adding)
+                .font(.miraCaption)
+                .foregroundStyle(theme.muted(Palette.textSecondary))
+                .lineLimit(2)
+        }
+        if draft {
+            Text("Draft")
+                .font(.miraCaption)
+                .foregroundStyle(theme.muted(Palette.textSecondary))
+        }
+        if let status = SharedPageBadge.caption(state) {
+            Text(status)
+                .font(.miraCaption)
+                .foregroundStyle(theme.muted(Palette.textSecondary))
+                .lineLimit(2)
         }
     }
 }

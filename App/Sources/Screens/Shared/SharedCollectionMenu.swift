@@ -99,22 +99,52 @@ struct SharedCollectionMenu: View {
 @MainActor
 enum SharedConfirmText {
     /// "Your 4 pages will be removed from Lisbon. Your own collections are
-    /// not touched."
+    /// not touched." With pages made together (design.md 1.7, ios #340):
+    /// "Your 4 pages will be removed from Lisbon. What you added to 2 pages
+    /// made together will be removed too. Your own collections are not
+    /// touched."
     static func leaving(_ collection: SharedCollection) -> String {
-        let count = SharedCollections.me.map { collection.pageCount(of: $0) } ?? 0
-        guard count > 0 else { return String(appCopy: "Your own collections are not touched.") }
+        let me = SharedCollections.me
+        let count = me.map { collection.ownPageCount(of: $0) } ?? 0
+        let together = me.map { collection.togetherPageCount(of: $0) } ?? 0
         let title = collection.title
-        return String(appCopy: """
-            Your \(count) pages will be removed from \(title). Your own collections are not touched.
-            """)
+        let untouched = String(appCopy: "Your own collections are not touched.")
+        guard together > 0 else {
+            guard count > 0 else { return untouched }
+            return String(appCopy: """
+                Your \(count) pages will be removed from \(title). Your own collections are not touched.
+                """)
+        }
+        guard count > 0 else {
+            let added = String(appCopy: """
+                What you added to \(together) pages made together will be removed from \(title).
+                """)
+            return added + " " + untouched
+        }
+        return [String(appCopy: "Your \(count) pages will be removed from \(title)."),
+                String(appCopy: "What you added to \(together) pages made together will be removed too."),
+                untouched].joined(separator: " ")
     }
 
-    /// "Ann's 3 pages will be removed from Lisbon."; nil without pages.
+    /// "Ann's 3 pages will be removed from Lisbon.", and what they added
+    /// to pages made together (ios #340); nil without either.
     static func removing(_ member: SharedMember, from collection: SharedCollection) -> String? {
-        let count = collection.pageCount(of: member.userID)
-        guard count > 0 else { return nil }
+        let count = collection.ownPageCount(of: member.userID)
+        let together = collection.togetherPageCount(of: member.userID)
         let name = SharedNames.first(member.userID, in: collection), title = collection.title
-        return String(appCopy: "\(count) pages of \(name) will be removed from \(title).")
+        switch (count > 0, together > 0) {
+        case (false, false):
+            return nil
+        case (true, false):
+            return String(appCopy: "\(count) pages of \(name) will be removed from \(title).")
+        case (false, true):
+            return String(appCopy: """
+                What \(name) added to \(together) pages made together will be removed from \(title).
+                """)
+        case (true, true):
+            return String(appCopy: "\(count) pages of \(name) will be removed from \(title).") + " "
+                + String(appCopy: "What \(name) added to \(together) pages made together will be removed too.")
+        }
     }
 
     /// Delete for everyone, on a page (design.md 1.7, 1.8): the writer's

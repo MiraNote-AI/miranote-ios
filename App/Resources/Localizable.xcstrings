@@ -97,6 +97,30 @@
         }
       }
     },
+    "%@ also changed this page. All the changes are kept." : {
+      "comment" : "Toast after Save of a page made together (ios #340): merged with two or more members' saves (\"Ann and Sam\", joined in the app's language).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 也修改了这一页。所有更改都已保留。"
+          }
+        }
+      }
+    },
+    "%@ also changed this page. Both changes are kept." : {
+      "comment" : "Toast after Save of a page made together (ios #340): merged with another member's save (first name).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 也修改了这一页。双方的更改都已保留。"
+          }
+        }
+      }
+    },
     "%@ are adding to this page" : {
       "comment" : "Reader and a shared page's card, on a page made together: two or more other members are editing it now (\"Sam and Ann\", joined in the app's language).",
       "extractionState" : "manual",
@@ -169,6 +193,18 @@
         }
       }
     },
+    "%@ is no longer in %@. Your changes are in %@." : {
+      "comment" : "Toast (ios #340): the page made together the writer edited was deleted before their save; the page title, the shared collection's title, then the journal collection it went to.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 已不在 %2$@ 中。你的更改已放入 %3$@。"
+          }
+        }
+      }
+    },
     "%@ paper" : {
       "comment" : "VoiceOver: a paper type, e.g. 'Grid paper'.",
       "extractionState" : "manual",
@@ -177,6 +213,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@纸"
+          }
+        }
+      }
+    },
+    "%@ saved changes. They'll be merged when you save." : {
+      "comment" : "Editor banner on a page made together (ios #340): another member (first name) saved while the writer edits.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 保存了更改。你保存时会合并这些更改。"
           }
         }
       }
@@ -2537,6 +2585,18 @@
         }
       }
     },
+    "Couldn't save yet. Will try again." : {
+      "comment" : "Under a page made together's card (ios #340): others kept saving first; the save waits and tries again.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂时无法保存，稍后会再试。"
+          }
+        }
+      }
+    },
     "Couldn't share %@" : {
       "comment" : "Home alert: the server refused to make the shared collection (its name).",
       "extractionState" : "manual",
@@ -4725,6 +4785,18 @@
         }
       }
     },
+    "Make together..." : {
+      "comment" : "On a saved journal page (reader, long-press menu): copy it into a shared collection as a page made together (ios #340).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一起制作…"
+          }
+        }
+      }
+    },
     "Make viewer" : {
       "comment" : "Shared collection (ios #321): members list: change an editor to a viewer.",
       "extractionState" : "manual",
@@ -4932,6 +5004,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mira 可以直接编辑这张画布。"
+          }
+        }
+      }
+    },
+    "Mira can see this page when any of you asks for help" : {
+      "comment" : "Make together sheet (ios #340, Q11): what goes to Mira on a page made together.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你们任何一人请 Mira 帮忙时，Mira 都能看到这一页"
           }
         }
       }
@@ -5498,6 +5582,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新页面"
+          }
+        }
+      }
+    },
+    "New page together" : {
+      "comment" : "A shared collection's + menu (ios #340): a new page made together with the other members.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一起制作新页面"
           }
         }
       }
@@ -8489,6 +8585,30 @@
         }
       }
     },
+    "Someone else also changed this page. Both changes are kept." : {
+      "comment" : "Toast after Save of a page made together (ios #340): it was merged with someone's save; the server did not say who.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其他人也修改了这一页。双方的更改都已保留。"
+          }
+        }
+      }
+    },
+    "Someone saved changes. They'll be merged when you save." : {
+      "comment" : "Editor banner on a page made together (ios #340): someone else saved while the writer edits; the server did not say who.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有人保存了更改。你保存时会合并这些更改。"
+          }
+        }
+      }
+    },
     "Something went wrong. Try again in a moment." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10403,6 +10523,78 @@
         }
       }
     },
+    "What %@ added to %lld pages made together will be removed from %@." : {
+      "comment" : "Shared collection (ios #340): members list: remove confirm when the member has no pages of their own there: first name, count, collection title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "What %1$@ added to %2$lld page made together will be removed from %3$@."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "What %1$@ added to %2$lld pages made together will be removed from %3$@."
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$@ 在“%3$@”里 %2$lld 个一起制作的页面中添加的内容将被移除。"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "What %@ added to %lld pages made together will be removed too." : {
+      "comment" : "Shared collection (ios #340): members list: remove confirm, after the member's own pages: what they added to pages made together (first name, then count).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "What %1$@ added to %2$lld page made together will be removed too."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "What %1$@ added to %2$lld pages made together will be removed too."
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$@ 在 %2$lld 个一起制作的页面里添加的内容也将被移除。"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "What is deleted" : {
       "comment" : "Settings > Delete account (api #95 step 6): heading.",
       "extractionState" : "manual",
@@ -10506,6 +10698,78 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "我们会保留什么"
+          }
+        }
+      }
+    },
+    "What you added to %lld pages made together will be removed from %@." : {
+      "comment" : "Shared collection (ios #340): leave confirm when the writer has no pages of their own there: what they added to pages made together (count first), the collection title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "What you added to %lld page made together will be removed from %@."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "What you added to %lld pages made together will be removed from %@."
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "你在“%2$@”里 %1$lld 个一起制作的页面中添加的内容将被移除。"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "What you added to %lld pages made together will be removed too." : {
+      "comment" : "Shared collection (ios #340): leave confirm, after the writer's own pages: what they added to pages made together goes too (count).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "What you added to %lld page made together will be removed too."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "What you added to %lld pages made together will be removed too."
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "你在 %lld 个一起制作的页面里添加的内容也将被移除。"
+                }
+              }
+            }
           }
         }
       }
@@ -11008,6 +11272,42 @@
         }
       }
     },
+    "Your %lld pages will be removed from %@." : {
+      "comment" : "Shared collection (ios #340): leave confirm, first sentence when the writer also added to pages made together: their own pages (count first), the collection title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Your %lld page will be removed from %@."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Your %lld pages will be removed from %@."
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "你在“%2$@”里的 %1$lld 页将被移除。"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Your %lld pages will be removed from %@. Your own collections are not touched." : {
       "comment" : "Shared collection (ios #321): leave confirm message: how many pages the writer added (count first), the collection title.",
       "extractionState" : "manual",
@@ -11110,6 +11410,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的选择决定应用的配色和字体。"
+          }
+        }
+      }
+    },
+    "Your draft is on this phone. Edit to finish it." : {
+      "comment" : "Reader of a page made together (ios #340): the writer left the editor without Save; their changes are kept only here.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的草稿保存在这部手机上。点编辑继续完成。"
           }
         }
       }

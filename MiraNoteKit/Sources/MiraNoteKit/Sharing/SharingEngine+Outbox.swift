@@ -76,17 +76,10 @@ extension SharingEngine {
     }
 
     private func outcome(of operation: OutboxOperation, failing error: SharingError) -> Outcome {
+        if let outcome = pageOutcome(of: operation, failing: error) { return outcome }
         switch error {
         case .signedOut:
             return .paused
-        case .refused(_, .versionConflict(let current), _):
-            // An own page has one author: their newest save wins. A
-            // together page waits for ios #340 to wire in SharedPageMerge.
-            guard let pageID = operation.pageID, let collectionID = operation.collectionID,
-                  library.collection(collectionID)?.pages.first(where: { $0.id == pageID })?.mode == .own
-            else { break }
-            updatePage(pageID, in: collectionID) { $0.version = current }
-            return .retry(after: nil)
         case .refused(403, .notMember, _):
             // No longer in it (removed, or the collection went): it leaves
             // this phone, as a sync's `removed` does (api #174).
@@ -105,6 +98,34 @@ extension SharingEngine {
             return .stop(SharingFailure(status: status, reason: reason.code, detail: detail))
         }
         return .stop(SharingFailure(status: 0, reason: "unreadable_answer"))
+    }
+
+    /// A page save's 409 and 404, if that is what it met.
+    private func pageOutcome(of operation: OutboxOperation, failing error: SharingError) -> Outcome? {
+        guard let pageID = operation.pageID, let collectionID = operation.collectionID,
+              let page = library.collection(collectionID)?.pages.first(where: { $0.id == pageID }) else { return nil }
+        switch error {
+        case .refused(_, .versionConflict(let current), _):
+            // An own page has one author: their newest save wins.
+            guard page.mode == .together else {
+                updatePage(pageID, in: collectionID) { $0.version = current }
+                return .retry(after: nil)
+            }
+            // Merged three times, and someone saved first each time
+            // (`sendTogether`): it waits, and tries (and merges) again.
+            if let index = library.outbox.firstIndex(where: { $0.id == operation.id }) {
+                update { $0.outbox[index].conflicted = true }
+            }
+            return .retry(after: nil)
+        case .refused(404, _, _) where operation.isPageSave && page.version > 0:
+            // A page the server had is gone (deleted, or purged): it is not
+            // made again (api #175 answers 404, ios #340). A new page's 404
+            // is its collection's, and stops as before.
+            pageGone(pageID, in: collectionID)
+            return .done
+        default:
+            return nil
+        }
     }
 
     private func finish(_ operation: OutboxOperation, _ outcome: Outcome) {
@@ -156,11 +177,14 @@ extension SharingEngine {
     }
 
     /// The page as the store holds it now, on the version it was based on.
+    /// A page made together the server has merges on a 409
+    /// (`sendTogether`).
     private func sendPage(_ pageID: UUID, in collectionID: UUID) async throws {
         // Deleted here since: nothing to send.
         guard let page = library.collection(collectionID)?.pages.first(where: { $0.id == pageID }) else { return }
+        if page.mode == .together, page.version > 0 { return try await sendTogether(pageID, in: collectionID) }
         let save = PageSave(baseVersion: page.version, mode: page.mode, doc: page.doc,
-                            snapshotAssetID: page.snapshotAssetID)
+                            snapshotAssetID: page.snapshotAssetID, snapshotStale: page.snapshotStale)
         let saved = try await api.putPage(pageID, in: collectionID, save: save)
         updatePage(pageID, in: collectionID) {
             $0.version = max($0.version, saved.version)
@@ -186,7 +210,7 @@ extension SharingEngine {
 
     /// Registers the file, then PUTs its bytes to storage unless the
     /// server has them already.
-    private func sendFile(_ upload: SharedAssetUpload, in collectionID: UUID) async throws {
+    func sendFile(_ upload: SharedAssetUpload, in collectionID: UUID) async throws {
         guard let data = try? Data(contentsOf: store.mediaURL(upload.fileName)) else {
             throw SharingError.refused(status: 0, reason: .other("file_missing"), detail: upload.fileName)
         }

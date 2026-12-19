@@ -308,7 +308,7 @@ struct HomeFlow: View {
     /// UI tests drive Mira with scripted services so working, stop, and
     /// failure states are deterministic; otherwise the app's own container
     /// is used. Either way each service asks for AI consent first (#151).
-    private static func editorServices(base: ServiceContainer) -> ServiceContainer {
+    static func editorServices(base: ServiceContainer) -> ServiceContainer {
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-UITEST") {
             return ServiceContainer.uiTestScripted.asking(.shared)
@@ -321,7 +321,7 @@ struct HomeFlow: View {
     /// at full level so the live bars draw the handoff's pattern. A mic that
     /// is slow to come up is `-MIC_START_DELAY <ms>`; `-TIME_TAKES` times
     /// each take.
-    @MainActor private static func makeRecorder() -> AudioRecording {
+    @MainActor static func makeRecorder() -> AudioRecording {
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-UITEST") {
             let delay = UserDefaults.standard.integer(forKey: "MIC_START_DELAY")
@@ -501,7 +501,9 @@ struct HomeFlow: View {
         }
         // Shared collections pull when the app comes back and Home appears; a share link waits for covers.
         .sharedCollections(onHome: path.isEmpty && route == nil, coverUp: route != nil || keeper.switching,
-                           path: $path) { route = .editorInShared(collection: $0) }
+                           path: $path) { route = .editorInShared(collection: $0, together: $1) }
+        // Edit on a page made together, and what follows its Save (ios #340).
+        .sharedPageEditing(journal: viewModel)
         // The Appearance setting, applied live (a choice redraws at once).
         .environment(\.theme, Theme(appearance: settings.appearance))
         // Pages the bin let go of at launch take their photos, sounds and
@@ -543,7 +545,8 @@ struct HomeFlow: View {
                         guard !cuttingFold else { return }
                         // Saved in a shared collection: it goes there, not the journal (ios #320).
                         if saved, let shared = presented.sharedCollection,
-                           SharedCopies.save(memory, startedIn: shared, journal: viewModel) { return leaveEditor() }
+                           SharedCopies.save(memory, startedIn: shared, together: presented.sharedTogether,
+                                             journal: viewModel) { return leaveEditor() }
                         viewModel.file(memory, inCollection: journal, orTitled: Self.inbox)
                         draftToastPending = memory.isDraft
                         // Only Home shows the jar, and only a saved page

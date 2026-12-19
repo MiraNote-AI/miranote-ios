@@ -78,6 +78,20 @@ public extension SharedCollection {
     func pageCount(of userID: String, hiding blocked: Set<String> = []) -> Int {
         visiblePages(hiding: blocked).filter { $0.author == userID }.count
     }
+
+    /// A member's own pages: what leaving or removal takes whole
+    /// (design.md 1.7). A page made together is counted apart.
+    func ownPageCount(of userID: String) -> Int {
+        pages.filter { $0.mode == .own && $0.author == userID }.count
+    }
+
+    /// The pages made together a member added to: leaving or removal takes
+    /// their elements off each (design.md 1.7, api #177's purge).
+    func togetherPageCount(of userID: String) -> Int {
+        pages.filter { page in
+            page.mode == .together && page.doc.memory.items.contains { page.author(of: $0.id) == userID }
+        }.count
+    }
 }
 
 /// A page's card status (design.md 5.3).
@@ -89,6 +103,9 @@ public enum SharedPageState: Equatable, Sendable {
     case uploading(sent: Int, total: Int)
     /// Saved here; the phone is offline.
     case waitingForNetwork
+    /// A page made together whose save met a newer one after three merges
+    /// (ios #340): it waits and tries again.
+    case notSavedYet
     /// The server refused it: the reason code.
     case failed(reason: String)
 }
@@ -101,6 +118,7 @@ public extension SharedLibrary {
         if let failure = waiting.compactMap(\.failure).first { return .failed(reason: failure.reason) }
         if case .failed(let reason) = page.status { return .failed(reason: reason) }
         guard !waiting.isEmpty || page.status == .pending else { return .synced }
+        if waiting.contains(where: { $0.conflicted == true }) { return .notSavedYet }
         guard online else { return .waitingForNetwork }
         let unsent = Set(waiting.compactMap { operation -> String? in
             if case .uploadAsset(let upload) = operation.kind { return upload.fileName }
