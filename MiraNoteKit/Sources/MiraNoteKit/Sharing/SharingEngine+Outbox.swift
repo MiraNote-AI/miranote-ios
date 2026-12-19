@@ -14,8 +14,8 @@ extension SharingEngine {
         Task { await drain() }
     }
 
-    /// Sends every operation that is due, oldest first within each
-    /// collection. Signed out, nothing goes. Once something went, a pull
+    /// Sends every operation that is due, one at a time, oldest first
+    /// (`nextDue`). Signed out, nothing goes. Once something went, a pull
     /// follows (design.md 5.1: right after its own write).
     public func drain() async {
         guard !draining, accountID() != nil else { return }
@@ -34,24 +34,20 @@ extension SharingEngine {
         if wrote, runsOnItsOwn { Task { await pull(.afterWrite) } }
     }
 
-    /// The first operation that may go now. FIFO per collection: one still
-    /// waiting holds back the later ones of its collection. A stopped one
-    /// holds back its page, or its whole collection if it was about the
-    /// collection; the rest go on.
+    /// The first operation that may go now, oldest first (design.md 5.2).
+    /// One about a page (its files, its save, its delete) waits for the
+    /// earlier ones of that page and for the earlier ones about its
+    /// collection, not for other pages': another page's upload backing off
+    /// does not hold it (ios #344). One about the collection (create,
+    /// rename, delete, leave, a member change; the profile on its own)
+    /// waits for everything before it there, and holds everything after
+    /// it. A stopped one holds back its page, or its whole collection if
+    /// it was about the collection; the rest go on.
     func nextDue() -> OutboxOperation? {
         let time = now()
-        var busy = Set<String>()
-        var stoppedCollections = Set<UUID>()
-        var stoppedPages = Set<UUID>()
+        var order = OutboxOrder()
         for operation in library.outbox {
-            if operation.failure != nil {
-                if operation.isCollectionWide, let id = operation.collectionID { stoppedCollections.insert(id) }
-                if let page = operation.pageID { stoppedPages.insert(page) }
-                continue
-            }
-            if let id = operation.collectionID, stoppedCollections.contains(id) { continue }
-            if let page = operation.pageID, stoppedPages.contains(page) { continue }
-            guard busy.insert(operation.collectionID?.uuidString ?? "profile").inserted else { continue }
+            guard order.admits(operation) else { continue }
             if (operation.notBefore ?? .distantPast) <= time { return operation }
         }
         return nil
@@ -233,5 +229,39 @@ extension SharingEngine {
             guard (try? await sleep(delay)) != nil else { return }
             await self?.drain()
         }
+    }
+}
+
+/// `nextDue`'s bookkeeping, read oldest first: what the operations so far
+/// hold back from the ones after them.
+private struct OutboxOrder {
+    /// Collections with an operation still waiting ("profile" for the
+    /// account's own).
+    private var waiting = Set<String>()
+    /// Collections where one about the collection waits: nothing after it
+    /// goes there.
+    private var held = Set<String>()
+    private var busyPages = Set<UUID>()
+    private var stoppedCollections = Set<UUID>()
+    private var stoppedPages = Set<UUID>()
+
+    /// Whether `operation` goes once it is due, after the ones read before
+    /// it; it then holds back what it should from the ones after it.
+    mutating func admits(_ operation: OutboxOperation) -> Bool {
+        if operation.failure != nil {
+            if operation.isCollectionWide, let id = operation.collectionID { stoppedCollections.insert(id) }
+            if let page = operation.pageID { stoppedPages.insert(page) }
+            return false
+        }
+        if let id = operation.collectionID, stoppedCollections.contains(id) { return false }
+        if let page = operation.pageID, stoppedPages.contains(page) { return false }
+        let lane = operation.collectionID?.uuidString ?? "profile"
+        guard !held.contains(lane) else { return false }
+        guard let page = operation.pageID else {
+            held.insert(lane)
+            return waiting.insert(lane).inserted
+        }
+        waiting.insert(lane)
+        return busyPages.insert(page).inserted
     }
 }
