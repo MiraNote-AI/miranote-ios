@@ -1,9 +1,11 @@
 import XCTest
 @testable import MiraNoteKit
 
-/// ios #316 part 4: every write goes through a persisted outbox, FIFO per
-/// collection with a page's files before the page; network errors and 5xx
-/// back off from 2 s to 5 min, other 4xx stop with their reason.
+/// ios #316 part 4: every write goes through a persisted outbox, in order
+/// per collection with a page's files before the page (since ios #344,
+/// one page's waiting upload holds back only that page:
+/// `SharingOutboxPerPageTests`); network errors and 5xx back off from 2 s
+/// to 5 min, other 4xx stop with their reason.
 @MainActor
 final class SharingOutboxTests: XCTestCase {
     var folder: URL!

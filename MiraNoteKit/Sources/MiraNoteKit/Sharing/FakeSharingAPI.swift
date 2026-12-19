@@ -42,6 +42,9 @@ public final class FakeSharingAPI: SharingAPI {
     public private(set) var calls: [String] = []
     /// Errors for the next calls of a route ("PUT page", "POST sync", ...).
     public var failures: [String: [SharingError]] = [:]
+    /// Files whose registration (route 17) fails with this error every
+    /// time: one file stuck while the others go (ios #344).
+    public var failingAssets: [UUID: SharingError] = [:]
     /// At most this many pages per collection in one sync answer.
     public var pageLimit = 200
     /// The cursors the last sync sent.
@@ -255,6 +258,7 @@ public final class FakeSharingAPI: SharingAPI {
 
     public func registerAsset(_ asset: AssetRegistration, in collection: UUID) async throws -> AssetRegistered {
         try await record("POST asset")
+        if let failure = failingAssets[asset.assetID] { throw failure }
         try writer()
         _ = try member(collection)
         try checkFile(asset)
