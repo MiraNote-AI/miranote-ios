@@ -96,8 +96,11 @@ final class AIConsentUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["aiConsent.detailsList"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'DeepSeek'")).count > 0,
                       "Details names the providers")
-        // #336: the beta's voice engine, YanYi, with no second provider.
-        let voice = "Your recording goes from our server to YanYi, a speech-to-text service, which writes it down."
+        // #336: the beta's voice engine, now our own speech-to-text service
+        // (api #190, funasr), with Whisper on our server and DeepSeek when it
+        // does not answer. The recording alone: the context upload is off (#309).
+        let voice = "Your recording goes from our server to our own speech-to-text service, which writes it "
+            + "down. If it does not answer, our server writes it down and DeepSeek fixes mistakes."
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", voice))
             .firstMatch.exists, "Details says where a recording goes")
 
