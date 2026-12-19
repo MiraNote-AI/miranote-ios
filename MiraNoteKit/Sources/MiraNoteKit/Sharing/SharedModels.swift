@@ -112,9 +112,19 @@ public struct SharedPage: Codable, Equatable, Sendable, Identifiable {
     public var lastSeenVersion: Int
     /// The page drawn as an image, for cards and the web preview.
     public var snapshotAssetID: UUID?
+    /// The snapshot is older than `doc`: drawn again at the next save.
+    public var snapshotStale: Bool
+    /// Who saved `version` (ios #340): "Sam saved changes". Nil when the
+    /// server did not say, or before the first save.
+    public var updatedBy: String?
+    /// A page made together saved here and not yet on the server: the
+    /// version and doc that save started from, the merge's base on a 409
+    /// (design.md 2.2). Nil for an own page, and once the save is up.
+    public var pendingBase: SharedPageBase?
 
     public init(id: UUID, mode: SharedPageMode = .own, author: String, version: Int = 0, doc: SharedPageDoc,
-                status: SharedPageStatus = .synced, lastSeenVersion: Int = 0, snapshotAssetID: UUID? = nil) {
+                status: SharedPageStatus = .synced, lastSeenVersion: Int = 0, snapshotAssetID: UUID? = nil,
+                snapshotStale: Bool = false, updatedBy: String? = nil, pendingBase: SharedPageBase? = nil) {
         self.id = id
         self.mode = mode
         self.author = author
@@ -123,6 +133,25 @@ public struct SharedPage: Codable, Equatable, Sendable, Identifiable {
         self.status = status
         self.lastSeenVersion = lastSeenVersion
         self.snapshotAssetID = snapshotAssetID
+        self.snapshotStale = snapshotStale
+        self.updatedBy = updatedBy
+        self.pendingBase = pendingBase
+    }
+
+    /// A page written before ios #340 reads with a fresh snapshot.
+    public init(from decoder: Decoder) throws {
+        let box = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(id: try box.decode(UUID.self, forKey: .id),
+                  mode: try box.decode(SharedPageMode.self, forKey: .mode),
+                  author: try box.decode(String.self, forKey: .author),
+                  version: try box.decode(Int.self, forKey: .version),
+                  doc: try box.decode(SharedPageDoc.self, forKey: .doc),
+                  status: try box.decode(SharedPageStatus.self, forKey: .status),
+                  lastSeenVersion: try box.decode(Int.self, forKey: .lastSeenVersion),
+                  snapshotAssetID: try box.decodeIfPresent(UUID.self, forKey: .snapshotAssetID),
+                  snapshotStale: try box.decodeIfPresent(Bool.self, forKey: .snapshotStale) ?? false,
+                  updatedBy: try box.decodeIfPresent(String.self, forKey: .updatedBy),
+                  pendingBase: try box.decodeIfPresent(SharedPageBase.self, forKey: .pendingBase))
     }
 
     /// The snapshot's file in `Shared/media`. Snapshots are JPEG.
@@ -212,6 +241,12 @@ public struct SharedLibrary: Codable, Equatable, Sendable {
     /// and elements are hidden everywhere. Each sync's `blocked_user_ids`
     /// replaces it.
     public var blockedUserIDs: Set<String>
+    /// Edits of pages made together kept on this phone and not saved
+    /// (ios #340): the editor's autosave, or left without Save.
+    public var drafts: [SharedEditDraft] = []
+    /// Edits whose page went before they were saved (deleted or purged):
+    /// the app files each in the journal once (ios #340).
+    public var rescues: [SharedRescue] = []
 
     public init(accountID: String? = nil, collections: [SharedCollection] = [], outbox: [OutboxOperation] = [],
                 origins: [String: [SharedOrigin]] = [:], removals: [SharedRemoval] = [], displayName: String? = nil,
@@ -236,6 +271,8 @@ public struct SharedLibrary: Codable, Equatable, Sendable {
                   removals: try box.decode([SharedRemoval].self, forKey: .removals),
                   displayName: try box.decodeIfPresent(String.self, forKey: .displayName),
                   blockedUserIDs: try box.decodeIfPresent(Set<String>.self, forKey: .blockedUserIDs) ?? [])
+        drafts = try box.decodeIfPresent([SharedEditDraft].self, forKey: .drafts) ?? []
+        rescues = try box.decodeIfPresent([SharedRescue].self, forKey: .rescues) ?? []
     }
 
     public func collection(_ id: UUID) -> SharedCollection? {
@@ -249,130 +286,5 @@ public struct SharedLibrary: Codable, Equatable, Sendable {
             origins[key]?.removeAll(where: matching)
             if origins[key]?.isEmpty == true { origins[key] = nil }
         }
-    }
-}
-
-// MARK: - The outbox
-
-/// A file to send before the page that names it (design.md 6.2 route 17).
-public struct SharedAssetUpload: Codable, Equatable, Sendable {
-    public enum Kind: String, Codable, Sendable {
-        case photo, sticker, backdrop, audio, snapshot
-    }
-
-    public var assetID: UUID
-    public var pageID: UUID?
-    public var kind: Kind
-    public var contentType: String
-    /// `<asset_id>.<ext>` in `Shared/media`.
-    public var fileName: String
-
-    public init(assetID: UUID, pageID: UUID?, kind: Kind, contentType: String, fileName: String) {
-        self.assetID = assetID
-        self.pageID = pageID
-        self.kind = kind
-        self.contentType = contentType
-        self.fileName = fileName
-    }
-}
-
-/// One write waiting for the server. Every id in it is made on the phone,
-/// so sending it again repeats the same PUT: retries need no idempotency
-/// table (design.md 5.2).
-public struct OutboxOperation: Codable, Equatable, Sendable, Identifiable {
-    public enum Kind: Codable, Equatable, Sendable {
-        case createCollection(title: String)
-        case renameCollection(title: String)
-        case deleteCollection
-        case uploadAsset(SharedAssetUpload)
-        /// The page as the store holds it when the operation is sent.
-        case putPage(pageID: UUID)
-        case deletePage(pageID: UUID)
-        /// `DELETE members/{me}`.
-        case leave
-        case setRole(userID: String, role: SharedRole)
-        case removeMember(userID: String)
-        case transferOwner(userID: String)
-        case setProfile(displayName: String)
-    }
-
-    public let id: UUID
-    /// nil for the account's own profile.
-    public var collectionID: UUID?
-    public var kind: Kind
-    /// Failed tries so far (network errors and 5xx).
-    public var attempts: Int
-    /// Not sent again before this time (backoff).
-    public var notBefore: Date?
-    /// Set when the server refused it for good (a 4xx): the queue skips it
-    /// and the reason shows on the item.
-    public var failure: SharingFailure?
-    /// The collection's title when a leave or delete took it off this
-    /// phone (ios #321): a refusal's alert still names it.
-    public var title: String?
-
-    public init(id: UUID = UUID(), collectionID: UUID?, kind: Kind, attempts: Int = 0,
-                notBefore: Date? = nil, failure: SharingFailure? = nil, title: String? = nil) {
-        self.id = id
-        self.collectionID = collectionID
-        self.kind = kind
-        self.attempts = attempts
-        self.notBefore = notBefore
-        self.failure = failure
-        self.title = title
-    }
-
-    /// The page the operation is about, if any.
-    public var pageID: UUID? {
-        switch kind {
-        case .putPage(let id), .deletePage(let id): return id
-        case .uploadAsset(let upload): return upload.pageID
-        default: return nil
-        }
-    }
-
-    /// Deleting or leaving: a 404 means it is done already.
-    var isRemoval: Bool {
-        switch kind {
-        case .deletePage, .deleteCollection, .leave, .removeMember: return true
-        default: return false
-        }
-    }
-
-    /// About the whole collection: if it stops, nothing after it in that
-    /// collection can go. A stopped handover holds back the owner's leave
-    /// queued after it (ios #321).
-    public var isCollectionWide: Bool {
-        switch kind {
-        case .createCollection, .renameCollection, .deleteCollection, .leave, .transferOwner: return true
-        default: return false
-        }
-    }
-
-    /// The other member a role change, removal or handover is about.
-    public var memberID: String? { kind.memberID }
-}
-
-extension OutboxOperation.Kind {
-    /// The other member a role change, removal or handover is about.
-    public var memberID: String? {
-        switch self {
-        case .setRole(let userID, _), .removeMember(let userID), .transferOwner(let userID): return userID
-        default: return nil
-        }
-    }
-}
-
-/// Why the server refused an operation for good.
-public struct SharingFailure: Codable, Equatable, Sendable {
-    public var status: Int
-    /// The server's `reason`, or a local one (`file_missing`).
-    public var reason: String
-    public var detail: String?
-
-    public init(status: Int, reason: String, detail: String? = nil) {
-        self.status = status
-        self.reason = reason
-        self.detail = detail
     }
 }

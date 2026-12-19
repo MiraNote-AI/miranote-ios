@@ -27,6 +27,12 @@ struct SharedPageBadge: View {
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(Palette.ink)
             }
+        case .notSavedYet:
+            disk {
+                Image(systemName: "arrow.triangle.2.circlepath")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Palette.ink)
+            }
         case .failed:
             // Red with a mark, so it never reads as the coral "New" dot.
             Image(systemName: "exclamationmark")
@@ -56,6 +62,8 @@ struct SharedPageBadge: View {
             return total > 0 ? String(appCopy: "Uploading \(sent) of \(total)") : String(appCopy: "Uploading")
         case .waitingForNetwork:
             return String(appCopy: "Will upload when you're online")
+        case .notSavedYet:
+            return String(appCopy: "Couldn't save yet. Will try again.")
         case .failed:
             return String(appCopy: "Couldn't upload")
         }
@@ -74,9 +82,10 @@ struct SharedPageBadge: View {
 
     /// VoiceOver: who added it, who is adding to it now, then its state.
     static func accessibilityValue(byline: [String], state: SharedPageState, isNew: Bool,
-                                   adding: String? = nil) -> String {
+                                   adding: String? = nil, draft: Bool = false) -> String {
         var parts = [byline.joined(separator: " + ")]
         if let adding { parts.append(adding) }
+        if draft { parts.append(String(appCopy: "Draft")) }
         if let caption = caption(state) { parts.append(caption) }
         if state == .synced, isNew { parts.append(String(appCopy: "New")) }
         return parts.joined(separator: ", ")

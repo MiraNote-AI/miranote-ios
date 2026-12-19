@@ -1010,7 +1010,7 @@ struct CanvasScene: View {
     /// Where Stop puts a take: on a blank page where screen 09 draws its
     /// marker, otherwise just below the lowest element.
     private var soundLanding: CGPoint {
-        CGPoint(x: 209, y: min(max(190, editor.contentBottom + 60), 4000))
+        ElementSpot.sound(below: editor.contentBottom)
     }
 
     /// An AI image on its way or waiting to be picked took seconds and real

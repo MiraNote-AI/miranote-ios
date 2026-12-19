@@ -176,7 +176,7 @@ public enum SharedPageMerge {
 
     /// The authors a doc names, by element id; a key that is not a uuid
     /// names nothing (the server reads them as uuids, in any case).
-    private static func authors(_ doc: SharedPageDoc) -> [UUID: String] {
+    static func authors(_ doc: SharedPageDoc) -> [UUID: String] {
         Dictionary(doc.authors.compactMap { key, value in UUID(uuidString: key).map { ($0, value) } },
                    uniquingKeysWith: { first, _ in first })
     }

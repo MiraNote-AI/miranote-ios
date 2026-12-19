@@ -41,8 +41,7 @@ extension CanvasScene {
         )
         // Below what is there; on a near-empty page, a third of the way
         // down the card, clear of the keyboard and the text chrome.
-        let top = max(editor.contentBottom + 70 - height / 2, 110)
-        let position = CGPoint(x: MiraNoteConfig.pageWidth / 2, y: min(top + height / 2, 4000))
+        let position = ElementSpot.text(size: CGSize(width: width, height: height), below: editor.contentBottom)
         let id = editor.addText(
             "", at: position, pointSize: TextFace.newBlockSize,
             size: CGSize(width: width, height: height),

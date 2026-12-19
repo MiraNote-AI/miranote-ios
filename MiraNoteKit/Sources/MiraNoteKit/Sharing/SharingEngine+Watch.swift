@@ -36,14 +36,22 @@ extension SharingEngine {
     func stopWatching() {
         watchedCollection = nil
         readerPage = nil
+        openEdit = nil
         rewatch()
     }
 
-    /// The interval what is on screen asks for, and why; nil: none.
+    /// The interval what is on screen asks for, and why; nil: none. The
+    /// editor open on a page made together pulls at the reader's pace, so
+    /// it learns of other saves (ios #340).
     var watchPace: (interval: TimeInterval, reason: PullReason)? {
         guard inFront else { return nil }
-        if let readerPage, library.collection(readerPage.collection)?.pages
-            .first(where: { $0.id == readerPage.page })?.mode == .together {
+        let together = { (page: UUID, collection: UUID) in
+            self.library.collection(collection)?.pages.first(where: { $0.id == page })?.mode == .together
+        }
+        if let readerPage, together(readerPage.page, readerPage.collection) {
+            return (Self.readerInterval, .pageOnScreen)
+        }
+        if let openEdit, together(openEdit.pageID, openEdit.collectionID) {
             return (Self.readerInterval, .pageOnScreen)
         }
         return watchedCollection == nil ? nil : (Self.watchInterval, .collectionOnScreen)
@@ -51,7 +59,7 @@ extension SharingEngine {
 
     /// Starts the loop again at the pace what is on screen now asks for;
     /// it waits a whole interval before its first pull.
-    private func rewatch() {
+    func rewatch() {
         watching?.cancel()
         watching = nil
         guard let pace = watchPace else { return }

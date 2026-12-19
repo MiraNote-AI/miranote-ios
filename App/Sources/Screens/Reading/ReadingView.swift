@@ -13,7 +13,7 @@ struct ReadingView: View {
     var onEdit: () -> Void = {}
     var photoSaver: PhotoSaver = .library
     /// A shared page (ios #319): its byline, who is adding to it now (ios
-    /// #340) and "Who added what"; no Edit.
+    /// #340) and "Who added what"; Edit only on a page made together.
     var shared: SharedReading?
 
     @Environment(\.theme) private var theme

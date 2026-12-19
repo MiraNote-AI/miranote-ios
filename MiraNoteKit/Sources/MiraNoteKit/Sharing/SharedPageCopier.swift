@@ -49,7 +49,8 @@ public enum SharedCopyProblem: Error, Equatable, Sendable {
 ///   again without metadata (`SharedImageCleaning`);
 /// - no `savedAt`, `isDraft` or `hasBeenSaved` (the doc leaves them out);
 /// - on an `own` page, no AI descriptions: `ImageRef.summary`,
-///   `backgroundSummary` and a sticker's `prompt` are emptied;
+///   `backgroundSummary` and a sticker's `prompt` are emptied. A page made
+///   together keeps them: Mira helps anyone editing it (Q11, ios #340);
 /// - every element the writer's in `authors` (api #175 refuses less);
 /// - `createdAt` the time of the copy: the reader's "Added by Ann, Dec 9".
 ///
@@ -86,7 +87,7 @@ public struct SharedPageCopier: Sendable {
     public func check(_ memory: Memory) -> SharedCopyProblem? {
         var files = FileCopies(copier: self, pageID: UUID(), reusable: [:], dryRun: true)
         do {
-            _ = try document(memory, pageID: UUID(), createdAt: memory.createdAt, files: &files)
+            _ = try document(memory, pageID: UUID(), createdAt: memory.createdAt, mode: .own, files: &files)
         } catch {
             return error as? SharedCopyProblem
         }
@@ -101,37 +102,66 @@ public struct SharedPageCopier: Sendable {
     /// The copy, its new files written into `media`. Throws before
     /// writing anything when the page is over a limit. The snapshot is
     /// added afterwards (`addSnapshot`), drawn from the files written here.
-    public func copy(_ memory: Memory, replacing previous: SharedPage? = nil, now: Date = .now) throws -> Copy {
+    public func copy(_ memory: Memory, replacing previous: SharedPage? = nil, mode: SharedPageMode = .own,
+                     now: Date = .now) throws -> Copy {
         let pageID = previous?.id ?? UUID()
         var files = FileCopies(copier: self, pageID: pageID, reusable: reusable(previous))
-        let doc = try document(memory, pageID: pageID, createdAt: previous?.doc.memory.createdAt ?? now,
+        let doc = try document(memory, pageID: pageID, createdAt: previous?.doc.memory.createdAt ?? now, mode: mode,
                                files: &files)
         try files.write(to: media)
-        let page = SharedPage(id: pageID, mode: .own, author: me, version: previous?.version ?? 0, doc: doc,
+        let page = SharedPage(id: pageID, mode: mode, author: me, version: previous?.version ?? 0, doc: doc,
                               status: .pending, lastSeenVersion: previous?.lastSeenVersion ?? 0)
         return Copy(page: page, newFiles: files.uploads)
     }
 
-    /// The shared page's document: new ids, the files' new names, nothing
-    /// local and no AI descriptions, every element the writer's.
-    private func document(_ memory: Memory, pageID: UUID, createdAt: Date,
-                          files: inout FileCopies) throws -> SharedPageDoc {
+    /// Save of a page made together edited in the editor (ios #340): the
+    /// page keeps its id, its `createdAt` and every element's id (the
+    /// merge matches them). A file the page already had, as the base or
+    /// this phone holds it, keeps its name; any other is a file the editor
+    /// wrote, copied into `media` as a new asset, an image drawn again
+    /// without metadata. AI descriptions stay. An element the base has
+    /// keeps its author there; any other is the writer's.
+    public func edit(_ memory: Memory, of page: SharedPage, base: SharedPageDoc) throws -> Copy {
+        var files = FileCopies(copier: self, pageID: page.id, reusable: [:])
+        files.kept = Set(base.fileNames + page.doc.fileNames)
+        var doc = try document(memory, pageID: page.id, createdAt: page.doc.memory.createdAt, mode: .together,
+                               keepsIDs: true, files: &files)
+        let before = SharedPageMerge.authors(base)
+        doc.authors = Dictionary(doc.memory.items.map { ($0.id.uuidString, before[$0.id] ?? me) },
+                                 uniquingKeysWith: { first, _ in first })
+        try files.write(to: media)
+        var edited = page
+        edited.doc = doc
+        edited.snapshotAssetID = nil
+        edited.status = .pending
+        return Copy(page: edited, newFiles: files.uploads)
+    }
+
+    /// The shared page's document: new ids (`keepsIDs`: the elements'
+    /// own), the files' new names, nothing local, no AI descriptions on an
+    /// own page, every element the writer's.
+    private func document(_ memory: Memory, pageID: UUID, createdAt: Date, mode: SharedPageMode,
+                          keepsIDs: Bool = false, files: inout FileCopies) throws -> SharedPageDoc {
         guard memory.items.count <= limits.elements else { throw SharedCopyProblem.tooManyElements }
+        // An own page: nobody else edits it, so the AI's words about the
+        // pictures stay home (design.md 10.1). A page made together keeps
+        // them for Mira, disclosed on its sheet (Q11).
+        files.keepsDescriptions = mode == .together
         var items: [CanvasItem] = []
         for item in memory.items {
-            var copied = CanvasItem(content: try files.content(item.content), position: item.position,
-                                    size: item.size, rotation: item.rotation, zIndex: item.zIndex)
+            var copied = CanvasItem(id: keepsIDs ? item.id : UUID(), content: try files.content(item.content),
+                                    position: item.position, size: item.size, rotation: item.rotation,
+                                    zIndex: item.zIndex)
             copied.clearance = item.clearance
             copied.fitOffset = item.fitOffset
             items.append(copied)
         }
-        // v0 pages are `own`: nobody else edits them, so the AI's words
-        // about the pictures stay home (design.md 10.1).
         let shared = Memory(
             id: pageID, title: memory.title, body: memory.body, createdAt: createdAt,
             memoryDate: memory.memoryDate, items: items,
             backgroundFileName: try files.name(memory.backgroundFileName, kind: .backdrop),
-            backgroundSummary: "", paper: memory.paper, pageColorName: memory.pageColorName)
+            backgroundSummary: mode == .together ? memory.backgroundSummary : "", paper: memory.paper,
+            pageColorName: memory.pageColorName)
         let doc = SharedPageDoc(memory: shared,
                                 authors: Dictionary(uniqueKeysWithValues: items.map { ($0.id.uuidString, me) }))
         guard doc.compactSize <= limits.documentBytes else { throw SharedCopyProblem.documentTooLarge }
@@ -213,6 +243,10 @@ private struct FileCopies {
     var uploads: [SharedAssetUpload] = []
     /// The quick check: a name of the right length, nothing read.
     let dryRun: Bool
+    /// A page made together: AI descriptions stay.
+    var keepsDescriptions = false
+    /// Names that stay as they are: the page's own files, on an edit.
+    var kept: Set<String> = []
 
     init(copier: SharedPageCopier, pageID: UUID, reusable: [String: String], dryRun: Bool = false) {
         self.copier = copier
@@ -227,9 +261,11 @@ private struct FileCopies {
             return .text(block)
         case .image(let ref):
             return .image(ImageRef(displayName: ref.displayName, fileName: try name(ref.fileName, kind: .photo),
-                                   filterName: ref.filterName, frameName: ref.frameName, summary: ""))
+                                   filterName: ref.filterName, frameName: ref.frameName,
+                                   summary: keepsDescriptions ? ref.summary : ""))
         case .sticker(let sticker):
-            return .sticker(GeneratedSticker(prompt: "", symbolName: sticker.symbolName,
+            return .sticker(GeneratedSticker(prompt: keepsDescriptions ? sticker.prompt : "",
+                                             symbolName: sticker.symbolName,
                                              fileName: try name(sticker.fileName, kind: .sticker), kind: sticker.kind))
         case .sound(let clip):
             return .sound(SoundClip(duration: clip.duration, note: clip.note,
@@ -241,7 +277,7 @@ private struct FileCopies {
     /// does not read as what it should be (the journal draws that as its
     /// placeholder too).
     mutating func name(_ source: String, kind: SharedAssetUpload.Kind) throws -> String {
-        guard !source.isEmpty else { return "" }
+        guard !source.isEmpty, !kept.contains(source) else { return source }
         guard !dryRun else { return "\(UUID().uuidString).jpg" }
         let key = "\(kind.rawValue)/\(source)"
         if let done = named[key] { return done }
