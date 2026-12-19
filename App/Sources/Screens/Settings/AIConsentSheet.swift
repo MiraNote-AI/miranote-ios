@@ -134,7 +134,8 @@ struct AIDataDetails: View {
                         to the providers below.
                         """)
                     row("Voice typing", """
-                        Your recording goes from our server to YanYi, a speech-to-text service, which writes it down.
+                        Your recording goes from our server to our own speech-to-text service, which writes it \
+                        down. If it does not answer, our server writes it down and DeepSeek fixes mistakes.
                         """)
                     row("Stickers, backgrounds and pictures", """
                         What you ask for, to Alibaba Cloud (Qwen and Z-Image, China).

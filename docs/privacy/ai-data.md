@@ -4,16 +4,26 @@ Source for the in-app "How Mira uses AI" sheet (iOS #151, App Store Review
 Guideline 5.1.2(i)) and the App Store privacy label, kept in line with the
 privacy policy (miranote.app/privacy, miranote-web `site/privacy/index.html`).
 
-Checked 2026-12-16 (iOS #336) against the privacy policy on miranote-web
-`dev` (a169cf1), miranote-ios `dev` (e76cd60) and miranote-api `dev`
-(c486980): the services' code defaults and `.env.example` files. The beta
-host runs api 361b3a8 (on api `dev`, 2026-12-12), whose voice service is the
-same as `dev`'s; its own `.env` files were not read. Which engine and models
-the beta uses comes from its startup log lines, quoted in the miranote-web #13
-review. Where the policy at a169cf1 says more than the code (its voice row
-sends the transcript to DeepSeek; it calls a selection's context "a little of
-the text around them"), this file follows the code. The photo memories rows
-were checked 2026-12-05 against miranote-ios #294 (repeat themes) and
+Checked 2026-12-18 for voice dictation (api #190) against miranote-api `dev`
+(50c374d: `poc/voice-to-text/main.py`, `funasr_client.py`, `user_context.py`
+and `poc/stt-funasr/service.py`), miranote-ios `dev` (17db2e5a: the context
+upload switch in `Config/App.xcconfig`, `TranscriptionContext`) and the
+privacy policy as miranote-web #17, #18 (the recording only) and #19 (United
+States, logs up to 90 days) change it. The beta moved to
+`TRANSCRIBE_ENGINE=funasr` that day, with a 40 s timeout; both come from the
+team, and the beta's `.env` files were not read. Where the speech-to-text
+service runs and what its host keeps were confirmed by the host owner on
+2026-12-19; that host was not inspected.
+
+The other rows were checked 2026-12-16 (iOS #336) against the privacy policy
+on miranote-web `dev` (a169cf1), miranote-ios `dev` (e76cd60) and
+miranote-api `dev` (c486980): the services' code defaults and `.env.example`
+files. The beta host then ran api 361b3a8 (on api `dev`, 2026-12-12); its own
+`.env` files were not read. Which models the beta uses comes from its startup
+log lines, quoted in the miranote-web #13 review. Where the policy at a169cf1
+says more than the code (it calls a selection's context "a little of the text
+around them"), this file follows the code. The photo memories rows were
+checked 2026-12-05 against miranote-ios #294 (repeat themes) and
 miranote-api `dev` (2cfc9e1, with api #146).
 
 Every request goes from the app to our server first (`beta-*.miranote.app`,
@@ -27,7 +37,7 @@ of the rows below except photo memories, which has its own switch (iOS #172).
 | --- | --- | --- | --- | --- | --- |
 | Clean / Expand / Polish / Shorten / Rewrite (the Rewrite row, Mira, Go in the chat box while writing) | The block's words. With words selected (iOS #238; Clean, Expand and Rewrite), the selected words and the block's text before and after them, up to 4,000 characters on each side (`TextSurroundings.sideLimit`, api `SELECTION_SIDE_CAP`). For Rewrite, the instruction the writer typed (up to 500 characters) | text `/clean`, `/expand`, `/polish`, `/shorten`, `/rewrite` | DeepSeek | `deepseek-chat` (code default; env `LLM_MODEL`) | China |
 | Mira chat (chat screen and canvas strip) | The message, up to 8 matching pages (600 characters each), the page being edited (element list, text, colors, and a rendered image of the page) | chat `/chat` | DeepSeek (text). The page image goes to Google Vertex AI `/describe` only when Mira looks at the page; picture tools call the image rows below | `deepseek-chat` (code default) | China |
-| Voice dictation (canvas, chat, text) | The recording (m4a) | voice `/transcribe` | YanYi, a hosted speech-to-text service (`TRANSCRIBE_ENGINE=yanyi` on the beta). Our server re-encodes the audio to 16 kHz mono and sends it to YanYi; YanYi's text is the transcript. No second provider: the correction pass runs only on the Whisper engine (voice `main.py`, `engine == "whisper"`) | YanYi `mode=medium` (env `YANYI_MODE`) | Audio: where YanYi runs, not known yet (the policy's `[operator]` and `[country]` markers) |
+| Voice dictation (canvas, chat, text) | The recording (m4a) alone. The `context` field (iOS #309, `TranscriptionContext`) is off in every configuration (`MIRANOTE_DICTATION_CONTEXT_UPLOAD = NO`, `Config/App.xcconfig`); switched on, it would add up to 500 hotwords (the words earlier dictations were corrected to, then words from the writer's own pages), up to 100 correction pairs, and up to 300 characters of the page before the caret | voice `/transcribe` | Our own speech-to-text service (`TRANSCRIBE_ENGINE=funasr` on the beta, api #155 and #190): `poc/stt-funasr`, an open model we run ourselves, reached at `beta-stt.miranote.app` (a Cloudflare tunnel). Our server sends it the recording as it arrived; its text is final, no correction pass. If it fails or does not answer within `STT_FUNASR_TIMEOUT` (code default 25 s, 40 s on the beta), Whisper `medium` on our server writes the recording down and that text alone goes to DeepSeek for the correction pass (voice `main.py`, `engine == "whisper"`). With the context upload on, our server would also forward up to 500 hotwords (correction targets first; the pairs stay on our server) and the 300 characters (`user_context.py`), and Whisper would take up to 40 of the hotwords as its prompt; the consent row and the policy would then have to say so | `Qwen/Qwen3-ASR-1.7B`. Fallback: Whisper `medium`, then `deepseek-flash` (`LLM_MODEL`, the beta's startup line) | Speech-to-text service: United States (a team member's Mac for now, moving to the cloud before external testing). Fallback: United States (Whisper on our server), then China (DeepSeek) |
 | Stickers, backgrounds, pictures | The prompt | image `/generate` | Alibaba Cloud (DashScope) | `qwen3.8-flash` (prompt expansion), `z-image-turbo` (image) | China (Beijing) |
 | Photo / sticker AI edits (restyle, "make it ...") | The image and the instruction | image `/stylize` | Google Vertex AI | `gemini-3.1-flash-lite-image` | Vertex `global` endpoint |
 | Cutout of a named object | The image and the object's name | image `/cutout?prompt=` | Google Vertex AI (finds the box); GroundingDINO and SAM run on the Mac | `gemini-3.1-flash-lite` | Vertex `global` |
@@ -65,11 +75,12 @@ Possible engine switches on the server, not what the beta runs today:
   the Mac (Whisper `medium`) and only then is the transcript sent for
   correction, to `LLM_BASE_URL` / `LLM_MODEL` (code default Alibaba
   DashScope `qwen3.5-flash`; the beta's startup line names DeepSeek
-  `deepseek-flash`). So DeepSeek corrects the text only when the engine is
-  Whisper.
-- Voice `TRANSCRIBE_ENGINE=funasr` (api #155): our own Qwen3-ASR service on
-  the same Mac, with no correction pass, falling back to Whisper (and its
-  correction) when it cannot answer. iOS #310 owns the app's copy for it.
+  `deepseek-flash`). This is also the funasr engine's fallback.
+- Voice `TRANSCRIBE_ENGINE=yanyi` (the beta until 2026-12-18, iOS #336):
+  our server re-encodes the audio to 16 kHz mono and sends it to YanYi, a
+  hosted speech-to-text service whose text is final; no context, no
+  correction pass. Going back to it means the Voice typing row and the
+  policy name YanYi again, with its operator and country.
 - Image `IMAGE_MODEL` / `STYLE_MODEL` roll back to other Gemini models; text
   and chat `LLM_BASE_URL` can point at Gemini or OpenAI.
 
@@ -83,8 +94,11 @@ rows.
 - Text, voice, image: words, recordings and photos are not stored. Requests
   are handled in memory; the voice and Vision paths use temporary files
   deleted when the request ends (voice `main.py` deletes the upload in a
-  `finally`, `yanyi_client.py` its re-encoded copy). What the service logs
-  keep is below.
+  `finally`). Our speech-to-text service keeps nothing either: each request
+  decodes in a temporary folder removed when it ends, and hotwords and page
+  text, sent only with the context upload, are used for that request only
+  and never logged (`poc/stt-funasr/service.py`); voice `main.py` logs only
+  their counts. What the service logs keep is below.
 - Chat: the conversation is kept in memory for `SESSION_TTL_SECONDS`
   (default 3600 s) after its last message, so follow-ups have context. Not on
   disk; a restart drops it.
@@ -112,11 +126,17 @@ rows.
   out, and every rotated generation is deleted before it is 90 days old. The
   beta checkout (361b3a8) has this script; whether its launchd job is
   installed on the host was not checked here.
+- Speech-to-text service host (a team member's Mac in the United States, as
+  its owner confirmed on 2026-12-19): it keeps no recording or text, and its
+  log holds request lines only (source 127.0.0.1, path, status), cut at 90
+  days.
 
 What the providers keep is summarized in the policy's provider bullets
 (DeepSeek, Alibaba Cloud Model Studio's Beijing region, Google Vertex AI).
-YanYi's operator, country and terms are not known yet; the policy marks them
-for the host owner to fill.
+DeepSeek gets a voice dictation's text only when our speech-to-text service
+does not answer. Our speech-to-text service is ours, not a provider: it runs
+in the United States, on a team member's Mac for now, and moves to the
+cloud before external testing.
 
 ## Shared collections (arrives with sign-in)
 

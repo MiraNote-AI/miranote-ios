@@ -11557,14 +11557,14 @@
         }
       }
     },
-    "Your recording goes from our server to YanYi, a speech-to-text service, which writes it down." : {
-      "comment" : "AI consent Details list (#151): what is sent and to whom.",
+    "Your recording goes from our server to our own speech-to-text service, which writes it down. If it does not answer, our server writes it down and DeepSeek fixes mistakes." : {
+      "comment" : "AI consent Details list (#151): what is sent and to whom. Voice typing on our own speech-to-text service (api #190), with Whisper and DeepSeek when it does not answer; the recording alone (context upload off, #309).",
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你的录音会经我们的服务器发送给语音转文字服务 YanYi，由它转成文字。"
+            "value" : "你的录音会经我们的服务器发送给我们自己的语音转文字服务，由它转成文字。如果它没有响应，就由我们的服务器转写，再交给 DeepSeek 修正错误。"
           }
         }
       }
