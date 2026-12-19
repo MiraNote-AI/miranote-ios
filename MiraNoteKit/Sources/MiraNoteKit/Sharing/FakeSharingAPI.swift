@@ -238,14 +238,17 @@ public final class FakeSharingAPI: SharingAPI {
         return page
     }
 
-    /// As api #175 route 15: its author while an owner or editor, or the
-    /// owner, any page.
+    /// As api #175 route 15: its author (an own page) or creator (a page
+    /// made together, ios #345) while an owner or editor, or the owner,
+    /// any page. Ids compare as uuids, as the server does.
     public func deletePage(_ pageID: UUID, in collection: UUID) async throws {
         try await record("DELETE page")
         let found = try member(collection)
         guard let page = found.pages[pageID] else { throw refuse(404, .notFound) }
         let role = found.members[me]
-        guard role == .owner || (role == .editor && page.authorID == me) else { throw refuse(403, .forbiddenRole) }
+        guard role == .owner || (role == .editor && Self.same(page.authorID, me)) else {
+            throw refuse(403, .forbiddenRole)
+        }
         collections[collection]?.pages[pageID] = nil
         _ = bump(collection, page: pageID)
     }

@@ -147,10 +147,23 @@ enum SharedConfirmText {
         }
     }
 
+    /// "Delete for everyone?", the page's confirm; "Delete Sintra for
+    /// everyone?" for a page made together that others added to (ios #345).
+    static func deleteTitle(_ page: SharedPage?, in collection: SharedCollection?) -> String {
+        guard let page, let collection, !othersAdding(to: page, in: collection).isEmpty,
+              !page.doc.memory.title.isEmpty else { return String(appCopy: "Delete for everyone?") }
+        return String(appCopy: "Delete \(page.doc.memory.title) for everyone?")
+    }
+
     /// Delete for everyone, on a page (design.md 1.7, 1.8): the writer's
     /// copy keeps its original; a page made here ("+") has none; someone
-    /// else's journal is never touched.
+    /// else's journal is never touched. A page made together that others
+    /// added to: "What Ann and Sam added to it goes too." (ios #345).
     static func deleting(_ page: SharedPage, in collection: SharedCollection) -> String {
+        let others = othersAdding(to: page, in: collection)
+        if !others.isEmpty {
+            return String(appCopy: "What \(SharedNames.joined(others)) added to it goes too.")
+        }
         guard page.author == SharedCollections.me else {
             let name = SharedNames.first(page.author, in: collection)
             return String(appCopy: "\(name)'s own collections are not touched.")
@@ -160,6 +173,16 @@ enum SharedConfirmText {
         if isCopy { return String(appCopy: "The original stays in your own collections.") }
         let title = collection.title
         return String(appCopy: "It was made in \(title), so it will be gone everywhere.")
+    }
+
+    /// The first names of the others who added to a page made together,
+    /// in the order of their first element: not the writer, nor anyone
+    /// they blocked (as its "Made by" line).
+    private static func othersAdding(to page: SharedPage, in collection: SharedCollection) -> [String] {
+        guard page.mode == .together else { return [] }
+        let blocked = SharedCollections.blockedUserIDs
+        return page.authorIDs.filter { $0 != SharedCollections.me && !blocked.contains($0) }
+            .map { SharedNames.first($0, in: collection) }
     }
 }
 

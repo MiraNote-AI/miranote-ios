@@ -135,12 +135,12 @@ extension SharingEngine {
 
     // MARK: Pages
 
-    /// Who may delete a page for everyone (design.md 3, api #175 route 15):
-    /// the owner, any page; its author on their own page while they can
-    /// add (owner or editor).
+    /// Who may delete a page for everyone (design.md 1.7, api #175 route
+    /// 15): the owner, any page; its author (an own page) or creator (a
+    /// page made together, ios #345) while they can add (owner or editor).
     public func canDelete(_ page: SharedPage, in collection: SharedCollection) -> Bool {
         if collection.role == .owner { return true }
-        return collection.role.canAdd && page.mode == .own && page.author == accountID()
+        return collection.role.canAdd && page.author == accountID()
     }
 
     /// Delete for everyone (route 15): the page leaves this phone at once
