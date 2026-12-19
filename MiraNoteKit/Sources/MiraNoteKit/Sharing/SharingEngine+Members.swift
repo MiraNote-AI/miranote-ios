@@ -144,7 +144,8 @@ extension SharingEngine {
     }
 
     /// Delete for everyone (route 15): the page leaves this phone at once
-    /// with its waiting writes and the origin that names it.
+    /// with its waiting writes, the origin that names it, and the writer's
+    /// draft of it (ios #350).
     public func deletePage(_ pageID: UUID, in collectionID: UUID) throws {
         guard let collection = library.collection(collectionID),
               let page = collection.pages.first(where: { $0.id == pageID }) else { throw refusal(404, .notFound) }

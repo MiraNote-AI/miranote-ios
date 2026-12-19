@@ -89,18 +89,30 @@ extension SharingEngine {
     /// Takes a page out of a collection: the writer's own, or for the
     /// owner anyone's (ios #321; another's page has no writes waiting
     /// here). Its waiting writes go, so do the origins that name it, and a
-    /// delete is queued if the server has it or is getting it. Callers
-    /// check the right first (`deletePage`).
+    /// delete is queued if the server has it or is getting it. The
+    /// writer's draft of it goes too, with the files only that draft named
+    /// (ios #350): they chose to remove the page. (A page that goes any
+    /// other way keeps the draft for the journal, `rescueEdits`.) The
+    /// draft's own new files are in the journal's folders: the app forgets
+    /// them (`takeDroppedDrafts`). Callers check the right first
+    /// (`deletePage`).
     public func removePage(_ pageID: UUID, in collectionID: UUID) {
         guard let index = library.collections.firstIndex(where: { $0.id == collectionID }),
               let page = library.collections[index].pages.first(where: { $0.id == pageID }) else { return }
         let sending = library.outbox.contains { $0.id == inFlight && $0.pageID == pageID }
+        let draft = draft(of: pageID)
         update {
             $0.collections[index].pages.removeAll { $0.id == pageID }
             $0.outbox.removeAll { $0.collectionID == collectionID && $0.pageID == pageID && $0.id != inFlight }
             $0.forgetOrigins { $0.collectionID == collectionID && $0.pageID == pageID }
+            $0.drafts.removeAll { $0.pageID == pageID }
         }
         if page.version > 0 || sending { enqueue(.deletePage(pageID: pageID), in: collectionID) }
-        forgetUnused(Set(Self.files(page)))
+        var files = Set(Self.files(page))
+        if let draft {
+            files.formUnion(draft.memory.imageFileNames + draft.memory.soundFileNames)
+            droppedDrafts.append(draft.memory)
+        }
+        forgetUnused(files)
     }
 }

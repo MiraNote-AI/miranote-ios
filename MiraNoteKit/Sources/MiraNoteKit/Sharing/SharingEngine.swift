@@ -58,6 +58,10 @@ public final class SharingEngine {
     /// Saves of pages made together that merged someone else's, for the
     /// toast (design.md 5.3). In memory only.
     public internal(set) var mergeNotices: [SharedMergeNotice] = []
+    /// Drafts a delete made here took with their page (ios #350), for the
+    /// app to forget the files the editor added to them, which are in the
+    /// journal's folders (`takeDroppedDrafts`). In memory only.
+    public internal(set) var droppedDrafts: [Memory] = []
     /// Who else saved, per page, over the merges of a save not yet up
     /// ("" when the server did not say).
     @ObservationIgnored var mergedSavers: [UUID: [String]] = [:]

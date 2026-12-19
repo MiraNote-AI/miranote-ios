@@ -135,6 +135,14 @@ extension SharingEngine {
         forgetUnused(Set(rescue.memory.imageFileNames + rescue.memory.soundFileNames))
     }
 
+    /// The drafts a delete made here took (`removePage`), given once: the
+    /// app forgets the files the editor added to them that no journal
+    /// page, favorite or shared file (`namedFiles`) names.
+    public func takeDroppedDrafts() -> [Memory] {
+        defer { droppedDrafts = [] }
+        return droppedDrafts
+    }
+
     /// The toast for a merged save of this page, given once.
     public func takeMergeNotice(for pageID: UUID) -> SharedMergeNotice? {
         guard let index = mergeNotices.firstIndex(where: { $0.pageID == pageID }) else { return nil }
