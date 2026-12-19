@@ -78,13 +78,17 @@ extension SharedReportBlockUITests {
         shot("report-thanks-\(suffix)")
     }
 
-    /// Settings with Blocked people and About, then the list.
+    /// Settings scrolled to About, then the Blocked people list. Once About
+    /// is on screen, Blocked people sits under the sticky Settings header and
+    /// a tap on it misses (ios #342), so the list opens again from Home, the
+    /// way the list tests open it.
     private func settingsShots(_ suffix: String) {
         app.buttons["home.settings"].tap()
         let safety = any("settings.safety")
         for _ in 0..<4 where !safety.isHittable { app.swipeUp() }
         shot("settings-about-\(suffix)")
-        app.buttons["settings.blocked"].tap()
+        app.buttons["settings.back"].tap()
+        openBlockedPeople()
         XCTAssertTrue(any("settings.blocked.Sam").waitForExistence(timeout: 8))
         shot("blocked-people-\(suffix)")
     }
