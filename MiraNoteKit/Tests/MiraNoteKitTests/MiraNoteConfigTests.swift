@@ -72,4 +72,11 @@ extension MiraNoteConfigTests {
     func testBetaHostsAreDistinct() {
         XCTAssertEqual(Set(MiraNoteConfig.Backend.Beta.all).count, 6)
     }
+
+    /// The first share's "community rules" opens MiraNote's own page, not
+    /// Apple's license agreement (ios #317, App Review 1.2).
+    func testTheCommunityRulesAreMiraNotesOwnPage() {
+        XCTAssertEqual(MiraNoteConfig.Legal.communityRules.absoluteString, "https://miranote.app/community")
+        XCTAssertNotEqual(MiraNoteConfig.Legal.communityRules, MiraNoteConfig.Legal.terms)
+    }
 }
