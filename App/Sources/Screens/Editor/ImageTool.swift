@@ -61,7 +61,6 @@ struct PhotoPlacer {
         let photoCount = editor.items.filter {
             if case .image = $0.content { return true } else { return false }
         }.count
-        let sway: CGFloat = [-28, 0, 28][photoCount % 3]
         // The box adopts the photo's aspect (within taste) so portrait
         // shots arrive tall instead of center-cropped into a landscape.
         var box = CGSize(width: 170, height: 150)
@@ -72,10 +71,7 @@ struct PhotoPlacer {
         let position = spot.map {
             CGPoint(x: min(max($0.x, box.width / 2), MiraNoteConfig.pageWidth - box.width / 2),
                     y: max($0.y, box.height / 2))
-        } ?? CGPoint(
-            x: MiraNoteConfig.pageWidth / 2 + sway,
-            y: min(editor.contentBottom + 60 + box.height / 2, 4000)
-        )
+        } ?? ElementSpot.photo(size: box, photosBefore: photoCount, below: editor.contentBottom)
         let id = editor.addImages(
             [ImageRef(displayName: name, fileName: fileName)], around: position, size: box
         ).first

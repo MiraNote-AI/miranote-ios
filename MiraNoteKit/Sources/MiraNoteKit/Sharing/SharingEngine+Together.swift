@@ -6,8 +6,10 @@ import Foundation
 ///
 /// 1. the page as the server has it now (route 14) is `theirs`;
 /// 2. its files that are not here come down;
-/// 3. `SharedPageMerge` merges base, mine and theirs, and the title and
-///    body are composed again from the merged elements;
+/// 3. `SharedPageMerge` merges base, mine and theirs; an element mine
+///    added on the spot of one theirs added moves to the editor's next free
+///    spot (`SharedPagePlacement`); the title and body are composed again
+///    from the merged elements;
 /// 4. the merged page is drawn again; with a file missing, the old
 ///    snapshot stays and goes as `snapshot_stale`;
 /// 5. it is saved on theirs's version, which is the new base.
@@ -62,6 +64,7 @@ extension SharingEngine {
               let page = library.collection(collectionID)?.pages.first(where: { $0.id == pageID }) else { return }
         let base = page.pendingBase?.doc ?? SharedPageDoc(memory: Memory(id: pageID))
         var result = SharedPageMerge.merge(base: base, mine: page.doc, theirs: theirsDoc, saver: me)
+        result.doc = SharedPagePlacement.separate(result.doc, base: base, mine: page.doc, theirs: theirsDoc).doc
         result.doc.memory.recomposeText()
         if result.theirsChanged, !Self.sameUser(theirs.updatedBy, me) {
             mergedSavers[pageID, default: []].append(theirs.updatedBy ?? "")

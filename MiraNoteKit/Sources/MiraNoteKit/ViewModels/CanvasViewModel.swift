@@ -911,7 +911,7 @@ private extension CanvasItem {
 
 extension CanvasViewModel {
     public var contentBottom: CGFloat {
-        memory.items.map { $0.position.y + $0.size.height / 2 }.max() ?? 0
+        ElementSpot.contentBottom(of: memory.items)
     }
 }
 
