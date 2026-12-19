@@ -215,13 +215,20 @@ extension SharingEngine {
         page.doc.fileNames + [page.snapshotFileName].compactMap { $0 }
     }
 
-    /// Deletes the files no page and no waiting upload names any more.
-    func forgetUnused(_ fileNames: Set<String>) {
-        guard !fileNames.isEmpty else { return }
+    /// Every file the shared store still names: a page (its snapshot too),
+    /// a waiting upload, the open editor, a draft, or an edit kept for the
+    /// journal.
+    public var namedFiles: Set<String> {
         var used = Set(library.collections.flatMap { $0.pages.flatMap(Self.files) }).union(editFiles)
         for operation in library.outbox {
             if case .uploadAsset(let upload) = operation.kind { used.insert(upload.fileName) }
         }
-        for name in fileNames.subtracting(used) { store.deleteMedia(name) }
+        return used
+    }
+
+    /// Deletes the files nothing here names any more (`namedFiles`).
+    func forgetUnused(_ fileNames: Set<String>) {
+        guard !fileNames.isEmpty else { return }
+        for name in fileNames.subtracting(namedFiles) { store.deleteMedia(name) }
     }
 }

@@ -59,18 +59,21 @@ public final class HomeViewModel {
     /// copied into `Shared/media`, leave the journal's folders unless a
     /// page on the shelf or in the bin, or a favorite, names them. If the
     /// favorites cannot be read, any file may be one: nothing is deleted.
+    /// Also a shared page's draft its delete took (ios #350), `keeping`
+    /// the names the shared store still uses.
     public func forgetFiles(of memory: Memory, images: ImageFileStore, sounds: SoundFileStore,
-                            favorites: StickerFavoritesStore) {
+                            favorites: StickerFavoritesStore, keeping: Set<String> = []) {
         guard let favoriteStickers = try? favorites.load() else { return }
-        forget([memory], images: images, sounds: sounds, favorites: favoriteStickers)
+        forget([memory], images: images, sounds: sounds, favorites: favoriteStickers, keeping: keeping)
     }
 
-    /// Deletes the pages' files that no kept page or favorite names.
+    /// Deletes the pages' files that no kept page or favorite names, nor
+    /// `keeping`.
     private func forget(_ pages: [Memory], images: ImageFileStore, sounds: SoundFileStore,
-                        favorites: [GeneratedSticker]) {
+                        favorites: [GeneratedSticker], keeping: Set<String> = []) {
         let kept = library.collections.flatMap(\.memories) + library.trash.map(\.memory)
-        let keptImages = Set(kept.flatMap(\.imageFileNames) + favorites.map(\.fileName))
-        let keptSounds = Set(kept.flatMap(\.soundFileNames))
+        let keptImages = Set(kept.flatMap(\.imageFileNames) + favorites.map(\.fileName)).union(keeping)
+        let keptSounds = Set(kept.flatMap(\.soundFileNames)).union(keeping)
         for name in Set(pages.flatMap(\.imageFileNames)).subtracting(keptImages) {
             images.delete(fileName: name)
         }

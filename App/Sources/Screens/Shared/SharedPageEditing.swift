@@ -51,6 +51,7 @@ private struct SharedPageEditing: ViewModifier {
             .onChange(of: engine?.mergeNotices.first?.id) { showMergeNotice() }
             .onChange(of: request.toast) { if request.opening == nil { showWaitingToast() } }
             .task(id: engine?.library.rescues.map(\.id)) { fileRescues() }
+            .onChange(of: engine?.droppedDrafts.count) { forgetDroppedDrafts() }
     }
 
     private func showWaitingToast() {
@@ -76,6 +77,17 @@ private struct SharedPageEditing: ViewModifier {
             engine.rescued(rescue.id)
             let page = rescue.pageTitle, place = rescue.collectionTitle, inbox = HomeFlow.inbox
             show(String(appCopy: "\(page) is no longer in \(place). Your changes are in \(inbox)."))
+        }
+    }
+
+    /// Drafts whose page the writer deleted here (ios #350): the files the
+    /// editor added to them leave the journal's folders, unless a journal
+    /// page, a favorite or something shared still names them.
+    private func forgetDroppedDrafts() {
+        guard let engine else { return }
+        for draft in engine.takeDroppedDrafts() {
+            journal.forgetFiles(of: draft, images: ImageFileStore(), sounds: SoundFileStore(),
+                                favorites: .forCurrentProcess(), keeping: engine.namedFiles)
         }
     }
 
