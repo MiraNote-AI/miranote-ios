@@ -99,9 +99,15 @@ final class SharedTogetherUITests: XCTestCase {
         let toast = any("shared.toast")
         XCTAssertTrue(toast.waitForExistence(timeout: 10))
         XCTAssertEqual(toast.label, "Sam also changed this page. Both changes are kept.")
-        XCTAssertTrue(app.staticTexts["Tiles everywhere"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["The sun came out"].exists, "Sam's addition")
+        let mine = app.staticTexts["Tiles everywhere"], sams = app.staticTexts["The sun came out"]
+        XCTAssertTrue(mine.waitForExistence(timeout: 10))
+        XCTAssertTrue(sams.exists, "Sam's addition")
         XCTAssertTrue(app.staticTexts["Sintra in the fog"].exists)
+        // Both were added on the same free spot of each one's own copy: the
+        // merged page moves the writer's below what is there (ios #340).
+        for _ in 0..<10 where mine.frame.intersects(sams.frame) { Thread.sleep(forTimeInterval: 0.5) }
+        XCTAssertFalse(mine.frame.intersects(sams.frame), "\(mine.frame) over \(sams.frame)")
+        XCTAssertGreaterThan(mine.frame.minY, sams.frame.maxY, "the writer's line goes below Sam's")
         app.buttons["reading.whoAddedWhat"].tap()
         let tags = app.descendants(matching: .any).matching(identifier: "reading.authorTag")
         XCTAssertTrue(tags.firstMatch.waitForExistence(timeout: 5))
