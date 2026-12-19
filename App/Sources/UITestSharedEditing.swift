@@ -10,7 +10,9 @@ import SwiftUI
 /// - `-SHARED-EDIT-OWNER-DELETES`: once the editor opens on "Sintra", Ann,
 ///   the owner, deletes it;
 /// - `-SHARED-EDIT-SAM-AFTER`: once the writer's save of "Sintra" is on
-///   the server, Sam adds a line on top of it.
+///   the server, Sam adds a line on top of it;
+/// - `-SHARED-EDIT-OTHERS-ADD`: once a page the writer made together is on
+///   the server, Ann and Sam each add a line to it (ios #345).
 ///
 /// `SharedEditingProbe` shows whether the server holds the writer's
 /// presence row on "Sintra".
@@ -40,6 +42,32 @@ enum UITestSharedEditing {
                         position: CGPoint(x: 180, y: 560), size: CGSize(width: 300, height: 60)))
                 }
             }
+        }
+        if arguments.contains("-SHARED-EDIT-OTHERS-ADD") {
+            Task { await othersAdd(api, in: lisbon) }
+        }
+    }
+
+    /// Waits for a page the writer made together to be on the server; then
+    /// Ann and Sam each add a line to it on their phones (route 13).
+    private static func othersAdd(_ api: FakeSharingAPI, in lisbon: UUID) async {
+        while true {
+            let made = SharedCollections.engine?.library.collection(lisbon)?.pages.first {
+                $0.mode == .together && $0.author == api.me && api.serverPage($0.id, in: lisbon) != nil
+            }
+            if let page = made?.id {
+                let lines = [(UITestSharedStory.ann, "Ann found the tram", CGFloat(420)),
+                             (UITestSharedStory.sam, "Sam swam at dusk", CGFloat(500))]
+                for (member, words, top) in lines {
+                    _ = try? api.serverEdit(page: page, in: lisbon, by: member) { memory in
+                        memory.items.append(CanvasItem(content: .text(TextBlock(text: words, pointSize: 24)),
+                                                       position: CGPoint(x: 180, y: top),
+                                                       size: CGSize(width: 300, height: 60)))
+                    }
+                }
+                return
+            }
+            try? await Task.sleep(nanoseconds: 200_000_000)
         }
     }
 
