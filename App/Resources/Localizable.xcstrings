@@ -2838,7 +2838,7 @@
       }
     },
     "Delete %@ for everyone?" : {
-      "comment" : "Shared collection (ios #321): the owner's delete-collection confirm title (collection title).",
+      "comment" : "Shared collection (ios #321): the owner's delete-collection confirm title (collection title); also the delete confirm title of a page made together that others added to (page title, ios #345).",
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
@@ -10591,6 +10591,18 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "What %@ added to it goes too." : {
+      "comment" : "Shared collection (ios #345): delete confirm of a page made together: the others who added to it (first names, \"Ann and Sam\", joined in the app's language) lose what they added.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 添加的内容也会一并删除。"
           }
         }
       }

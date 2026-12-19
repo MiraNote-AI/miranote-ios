@@ -203,9 +203,10 @@ struct SharedReadingView: View {
 
 extension View {
     /// "Delete for everyone?" (design.md 1.7), on the card and in the
-    /// reader: the author's own page, or any page for the owner.
+    /// reader: the author's own page, the creator's page made together
+    /// (ios #345), or any page for the owner.
     func sharedDeletePageAlert(_ page: Binding<SharedPage?>, in collection: SharedCollection?) -> some View {
-        alert("Delete for everyone?",
+        alert(SharedConfirmText.deleteTitle(page.wrappedValue, in: collection),
               isPresented: Binding(get: { page.wrappedValue != nil }, set: { if !$0 { page.wrappedValue = nil } })) {
             Button("Cancel", role: .cancel) {}
             Button("Delete", role: .destructive) {
