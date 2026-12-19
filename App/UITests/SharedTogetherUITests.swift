@@ -86,6 +86,25 @@ final class SharedTogetherUITests: XCTestCase {
         XCTAssertFalse(any("shared.toast").exists, "nothing was merged")
     }
 
+    /// ios #344: the same, with "Alfama"'s second photo failing with 503
+    /// all along in Lisbon. Only Alfama waits.
+    func testASaveIsNotHeldBehindAnotherPagesFailingUpload() {
+        launch(["-SHARED-STORY", "-SHARED-EDIT-SAM-AFTER"])
+        openSintra()
+        app.buttons["reading.edit"].tap()
+        addTextBlock("Tiles everywhere")
+        app.buttons["Save"].tap()
+
+        XCTAssertTrue(app.staticTexts["Tiles everywhere"].waitForExistence(timeout: 10), "the writer's save")
+        XCTAssertTrue(app.staticTexts["Sam went back for more"].waitForExistence(timeout: refresh),
+                      "the save reached the server, and Sam saved on top of it")
+        app.buttons["reading.back"].tap()
+        expectValue(any("shared.page.Sintra"), lacks: "Uploading", timeout: 5)
+        let alfama = any("shared.page.Alfama")
+        XCTAssertTrue(alfama.waitForExistence(timeout: 5))
+        XCTAssertTrue((alfama.value as? String ?? "").contains("Uploading 1 of 2"), "\(alfama.value ?? "")")
+    }
+
     func testAConflictIsMergedAndBothAdditionsAreKeptAndCredited() {
         launch(["-SHARED-STORY", "-SHARED-STORY-SAVES", "-SHARED-EDIT-SAM-SAVES"])
         openSintra()

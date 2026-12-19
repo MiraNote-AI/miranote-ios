@@ -11,8 +11,8 @@ import UIKit
 /// `UITestSharedPresence` (ios #340) has Sam edit and save "Sintra".
 /// `-SHARED-STORY-VIEWER`: the writer is a viewer of "Lisbon" instead,
 /// with no page of their own (ios #340). `-SHARED-STORY-SAVES`: no
-/// "Alfama", so the writer's saves in Lisbon are not held behind its
-/// failing upload (the outbox is first in, first out per collection).
+/// "Alfama" (its failing upload once held back every save in Lisbon;
+/// since ios #344 it holds back only its own page).
 @MainActor
 enum UITestSharedStory {
     static let ann = "00000000-0000-4000-8000-0000000000a1"
@@ -88,7 +88,8 @@ enum UITestSharedStory {
     }
 
     /// The writer's own page: its first photo is up, the second keeps
-    /// failing with 503 (retried, so the page keeps uploading).
+    /// failing with 503 (retried, so the page keeps uploading). Only that
+    /// file fails: the writer's other saves in Lisbon go (ios #344).
     private static func saveAlfama(engine: SharingEngine, store: SharedStore, api: FakeSharingAPI) {
         let first = UUID(), second = UUID()
         let firstData = picture(UIColor(red: 0.35, green: 0.47, blue: 0.40, alpha: 1))
@@ -96,7 +97,7 @@ enum UITestSharedStory {
         try? store.saveMedia(firstData, fileName: "\(first).png")
         try? store.saveMedia(secondData, fileName: "\(second).png")
         api.serverStore(asset: first, data: firstData)
-        api.failures["POST asset"] = Array(repeating: .unavailable(status: 503), count: 200)
+        api.failingAssets[second] = .unavailable(status: 503)
         guard let doc = page("Alfama", author: api.me, day: 12, items: [
             text("Alfama", top: 60), photo(first, top: 220), photo(second, top: 420)
         ]).doc else { return }
