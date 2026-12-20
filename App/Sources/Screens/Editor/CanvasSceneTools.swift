@@ -35,7 +35,7 @@ extension CanvasScene {
     /// The handoff's new block (screens 11-20): Josefin Medium 21, ink
     /// #293322, 230 wide (206 of words inside the 12 pt insets).
     private func addTextBlock() {
-        let width: CGFloat = 230
+        let width = NewTextBlock.width
         let height = TextMeasure.blockHeight(
             text: "", pointSize: TextFace.newBlockSize, fontName: TextFace.newBlockFont, width: width
         )

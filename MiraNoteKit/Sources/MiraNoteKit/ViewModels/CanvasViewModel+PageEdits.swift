@@ -20,20 +20,53 @@ public extension CanvasViewModel {
     /// clarify card instead of a receipt for a change that never was.
     @discardableResult
     func applyPageEdits(_ changes: [ResolvedChange]) -> Bool {
+        let before = memory.items
+        // Every field dropped, or already as asked: no step, no receipt.
+        guard applyPageEditsInPlace(changes) else { return false }
+        commitAsOneStep(since: before)
+        return true
+    }
+}
+
+extension CanvasViewModel {
+    /// Mira's new words (ios #166), with the edits of the same turn, as ONE
+    /// undo step. The edits go first: she placed them against the page she
+    /// saw, which had no new words yet, so landing the words first would
+    /// see her coordinates put things on top of them. The words then land
+    /// against the page as edited, sliding what is below to make room.
+    func landWords(
+        _ additions: [TextAddition], edits: [ResolvedChange],
+        handles: [String: CanvasItem.ID], measure: @escaping MiraWordsLanding.Measure
+    ) -> (edited: Bool, slid: Bool) {
+        let before = memory.items
+        let edited = applyPageEditsInPlace(edits)
+        let landing = MiraWordsLanding.land(
+            additions, on: memory.items, handles: handles,
+            pageWidth: MiraNoteConfig.pageWidth, measure: measure
+        )
+        memory.items = landing.items
+        commitAsOneStep(since: before)
+        return (edited, landing.slid)
+    }
+
+    /// `applyPageEdits` without its undo step; true when anything changed.
+    func applyPageEditsInPlace(_ changes: [ResolvedChange]) -> Bool {
         let live = changes.filter { index(of: $0.id) != nil }
         guard !live.isEmpty else { return false }
-
         let before = memory.items
         for change in live { applyStyle(change) }
         for change in live { applyGeometry(change) }
-        // Every field dropped, or already as asked: no step, no receipt.
-        guard memory.items != before else { return false }
-        // One undo step holding the page as it was before the whole set.
+        return memory.items != before
+    }
+
+    /// The items as they are now, recorded as one undo step holding the
+    /// page as it was (`before`) -- whatever the change took to make.
+    func commitAsOneStep(since before: [CanvasItem]) {
         let after = memory.items
+        guard after != before else { return }
         memory.items = before
         beginChange()
         memory.items = after
-        return true
     }
 }
 

@@ -38,6 +38,9 @@ enum MiraOutcome: Sendable {
     /// settle time, against the page as it stands then, because `perform`
     /// runs off it and the page can move underneath.
     case pageEdited([ElementChange], handles: [String: CanvasItem.ID])
+    /// Mira's new words (add_text), with the turn's edits: both land as one
+    /// step. Handles resolve at settle time, as for `pageEdited`.
+    case textPlaced([TextAddition], edits: [ElementChange], handles: [String: CanvasItem.ID])
     /// Slow image work Mira asked for; the coordinator runs it as its own
     /// turn under the image budget.
     case backgroundRequested(BackgroundRequest, reply: String)
@@ -63,8 +66,10 @@ enum MiraOutcome: Sendable {
 enum MiraIntent {
     case transformText(CanvasItem.ID, original: String, TextTransformMode)
     /// AI-driven: the page rides along; the model reads it and titles it.
+    /// The app's own chips only: typed word asks are a `canvasTurn`.
     case addTitle(pageNotes: [ChatNote])
     /// AI-driven: a few warm sentences about the page (its photo included).
+    /// The app's own chips only, as `addTitle`.
     case addCaption(pageNotes: [ChatNote])
     /// Anything the keyword ladder does not catch. The page rides along
     /// as a map of numbered elements plus a rendering, and whatever Mira
@@ -95,9 +100,9 @@ enum MiraIntent {
     @MainActor static var classifyImageStore = ImageFileStore()
 
     /// Asks that want WORDS on the page. ONE list, two consumers: the
-    /// caption branch of classify, and the photo family's free-edit guard
-    /// (a photo mention must never steal a caption wish). Escaped cues:
-    /// peiwen, jia-yi-duan, xie-yi-duan, jia-duan-wenzi, xie-duan,
+    /// chips' caption branch of classify, and the photo family's free-edit
+    /// guard (a photo mention must never steal a caption wish). Escaped
+    /// cues: peiwen, jia-yi-duan, xie-yi-duan, jia-duan-wenzi, xie-duan,
     /// miaoshu, xie-ji-ju.
     static let captionCues = [
         "caption", "add a few words", "add words", "add text", "add a text",
@@ -105,6 +110,15 @@ enum MiraIntent {
         "\u{914D}\u{6587}", "\u{52A0}\u{4E00}\u{6BB5}", "\u{5199}\u{4E00}\u{6BB5}",
         "\u{52A0}\u{6BB5}\u{6587}\u{5B57}", "\u{5199}\u{6BB5}",
         "\u{63CF}\u{8FF0}", "\u{5199}\u{51E0}\u{53E5}"
+    ]
+
+    /// Nouns for words on the page, matched as whole words, for the photo
+    /// guard: "add some text under the photo" and "gei zhaopian pei ge
+    /// wenzi" ask for words, never a photo restyle (ios #166). Escaped
+    /// cues: wenzi, yi-ju, peiwen.
+    static let wordNouns = [
+        "text", "word", "words", "sentence", "sentences", "line", "lines", "caption", "captions",
+        "\u{6587}\u{5B57}", "\u{4E00}\u{53E5}", "\u{914D}\u{6587}"
     ]
 
     /// Selected text block first; else the longest non-empty block (the
@@ -124,9 +138,8 @@ enum MiraIntent {
     }
 
     /// Asks that want a title WRITTEN, as opposed to asks about the title
-    /// that is already there. English only, because the branch it gates
-    /// is: the title cue has always been the literal word "title", so a
-    /// Chinese ask has never reached it and goes to the canvas turn.
+    /// that is already there. English only: it gates the chips' title,
+    /// whose words are the app's own.
     static func wantsANewTitle(_ lowered: String) -> Bool {
         let cues = ["add", "give", "write", "name", "come up with", "suggest", "need a"]
         return cues.contains { lowered.contains($0) }
@@ -176,9 +189,14 @@ enum MiraIntent {
         return (PageContext(map: map, image: render?()), handles)
     }
 
+    /// `chip`: the words are one of the app's own chips ("Add a soft
+    /// title"), which keep the fast local title and caption paths. Typed
+    /// asks for new words go to Mira (ios #166): she sees "poem", the
+    /// title's own words, "under the photo" and the language they were
+    /// asked in, and writes them with add_text.
     @MainActor
     static func classify(
-        _ prompt: String, editor: CanvasViewModel, render: (() -> Data?)? = nil
+        _ prompt: String, editor: CanvasViewModel, render: (() -> Data?)? = nil, chip: Bool = false
     ) -> MiraIntent {
         let lowered = prompt.lowercased()
 
@@ -218,16 +236,8 @@ enum MiraIntent {
             }
             return .clarifyNoText
         }
-        // "title" is a noun, not a request. Left bare it swallowed every
-        // sentence ABOUT the title -- "move the title above the photo",
-        // "the title is too small" -- and answered by writing a new one.
-        // Only an add-shaped ask writes a title; the rest is Mira's job,
-        // because she can see where the title actually is.
-        if lowered.contains("title"), Self.wantsANewTitle(lowered) {
-            return .addTitle(pageNotes: [ChatNote(page: editor.composedMemory())])
-        }
-        if Self.captionCues.contains(where: lowered.contains) {
-            return .addCaption(pageNotes: [ChatNote(page: editor.composedMemory())])
+        if chip, let words = Self.chipWords(lowered, editor: editor) {
+            return words
         }
         // A page with nothing to arrange should say so rather than take a
         // receipt for a change that did nothing.
@@ -326,6 +336,12 @@ enum MiraIntent {
     private static func outcome(
         of reply: ChatReply, handles: [String: CanvasItem.ID]
     ) -> MiraOutcome {
+        // New words first, the turn's edits with them. A create_note in the
+        // same turn would land the same words twice (older servers send it
+        // instead, for `landedDraft`).
+        if !reply.textAdditions.isEmpty {
+            return .textPlaced(reply.textAdditions, edits: reply.pageEdits, handles: handles)
+        }
         if let landed = MiraIntent.landedDraft(from: reply) {
             return landed
         }
@@ -340,43 +356,6 @@ enum MiraIntent {
         }
         return .reply(reply.text, sessionID: reply.sessionID)
     }
-
-    private static func performAddTitle(chat: ChatService, pageNotes: [ChatNote]) async throws -> MiraOutcome {
-        let reply = try await chat.reply(
-            to: "Give this page a short, soft title: five words or fewer, "
-                + "warm and concrete. Answer with the title only.",
-            sessionID: nil,
-            notes: pageNotes
-        )
-        let title = MiraIntent.cleanTitle(reply.text)
-        return .titleAdded(title.isEmpty ? String(appCopy: "A quiet moment") : title, MiraReceipt(
-            changed: String(appCopy: "Added a soft title."),
-            kept: String(appCopy: "Your words and photos are unchanged.")
-        ))
-    }
-
-    private static func performAddCaption(chat: ChatService, pageNotes: [ChatNote]) async throws -> MiraOutcome {
-        let reply = try await chat.reply(
-            to: "Write one or two warm sentences for this page -- about "
-                + "its photo if it has one. Answer with the sentences only, "
-                + "in the language the page is written in. No commentary, "
-                + "no markdown, no emoji.",
-            sessionID: nil,
-            notes: pageNotes
-        )
-        let words = MiraIntent.cleanPlacedText(reply.text)
-        guard !words.isEmpty else {
-            throw MiraClarifyError(
-                question: String(appCopy: "I could not find words for this page -- try again?"),
-                chips: ["Try again"]
-            )
-        }
-        return .textAdded(words, MiraReceipt(
-            changed: String(appCopy: "Added a few words."),
-            kept: String(appCopy: "Everything else stayed put.")
-        ))
-    }
-
 }
 
 extension MiraIntent {

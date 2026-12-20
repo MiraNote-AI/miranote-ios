@@ -76,6 +76,10 @@ public final class MiraCanvasCoordinator {
     /// Nil in tests and previews -- Mira then answers from the map
     /// alone, which is not a failure.
     public var renderPage: (() -> Data?)?
+    /// A text block's height as the canvas sets it (text, point size, face,
+    /// width), for Mira's new words; wired by the view like `renderPage`.
+    /// Nil in tests and previews: a rough estimate stands in.
+    public var measureText: ((String, CGFloat, String, CGFloat) -> CGFloat)?
 
     private let text: TextTransformService
     private let chat: ChatService
@@ -227,7 +231,8 @@ public final class MiraCanvasCoordinator {
                 indicator.cancel()
                 guard self.turnGeneration == generation else { return }
             }
-            let resolved = intent ?? MiraIntent.classify(trimmed, editor: editor, render: self.renderPage)
+            let resolved = intent
+                ?? MiraIntent.classify(trimmed, editor: editor, render: self.renderPage, chip: appCopy)
             await run(resolved, prompt: trimmed, editor: editor, generation: generation)
         }
     }
@@ -413,17 +418,8 @@ public final class MiraCanvasCoordinator {
             editor.beginChange()
             editor.setText(itemID: itemID, to: newText)
             showReceipt(receipt, editor: editor)
-        case .titleAdded(let title, let receipt):
-            landTitle(title, receipt: receipt, editor: editor)
-        case .textAdded(let words, let receipt):
-            // A caption reads under the page's content, not on top of it.
-            editor.addText(
-                words,
-                at: CGPoint(x: MiraNoteConfig.pageWidth / 2, y: editor.contentBottom + 60),
-                pointSize: 15,
-                size: CGSize(width: 320, height: 60)
-            )
-            showReceipt(receipt, editor: editor)
+        case .titleAdded, .textAdded, .textPlaced:
+            settleWords(outcome, editor: editor)
         case .pageEdited(let changes, let handles):
             settlePageEdits(changes, handles: handles, editor: editor)
         case .backgroundRequested(let request, _):
