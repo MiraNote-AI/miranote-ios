@@ -76,6 +76,32 @@ public struct PhotoRestyleRequest: Equatable, Sendable {
     }
 }
 
+/// New words Mira wrote for the page being edited (her canvas `add_text`
+/// tool, ios #166). The server records the call; the app lands the words.
+public struct TextAddition: Equatable, Sendable {
+    /// What the words are, which sets their size and style on the page.
+    public enum Role: String, Equatable, Sendable {
+        /// On top of the page, 30 pt.
+        case title
+        /// A line or two about something, 15 pt ink.
+        case caption
+        /// A passage, in the Text tool's new-block style. The default.
+        case text
+    }
+
+    public let text: String
+    public let role: Role
+    /// The handle of the element the user named ("under the photo"), from
+    /// the page map the turn was sent with; nil when they named none.
+    public let below: String?
+
+    public init(text: String, role: Role = .text, below: String? = nil) {
+        self.text = text
+        self.role = role
+        self.below = below
+    }
+}
+
 /// An assistant reply plus the server-issued session id to carry into the next
 /// turn (the backend keeps the transcript keyed on this id, so the client only
 /// tracks the id, not the history).
@@ -87,11 +113,13 @@ public struct ChatReply: Sendable {
     public let pageEdits: [ElementChange]
     public let backgroundRequest: BackgroundRequest?
     public let photoRestyle: PhotoRestyleRequest?
+    /// New words for the page, in the order Mira wrote them.
+    public let textAdditions: [TextAddition]
 
     public init(
         text: String, sessionID: String?, pageDraft: ChatPageDraft? = nil,
         pageEdits: [ElementChange] = [], backgroundRequest: BackgroundRequest? = nil,
-        photoRestyle: PhotoRestyleRequest? = nil
+        photoRestyle: PhotoRestyleRequest? = nil, textAdditions: [TextAddition] = []
     ) {
         self.text = text
         self.sessionID = sessionID
@@ -99,6 +127,7 @@ public struct ChatReply: Sendable {
         self.pageEdits = pageEdits
         self.backgroundRequest = backgroundRequest
         self.photoRestyle = photoRestyle
+        self.textAdditions = textAdditions
     }
 }
 

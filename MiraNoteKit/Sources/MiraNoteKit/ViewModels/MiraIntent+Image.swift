@@ -278,12 +278,13 @@ extension MiraIntent {
         let filterName = filterCue(lowered)
         let frameName = frameCue(lowered)
         // Words-wanting asks ("Add a text to describe the picture") are
-        // caption wishes: the free edit must decline so classify falls
-        // through to addCaption instead of painting words INTO the photo.
-        // The SHARED caption list plus guard-only extras -- two lists
-        // drifting apart is how this bug class survived one fix already.
+        // word wishes: the free edit must decline so classify falls
+        // through to Mira, who writes them, instead of painting words INTO
+        // the photo. The SHARED caption list plus guard-only extras -- two
+        // lists drifting apart is how this bug class survived one fix
+        // already -- and the nouns for words (ios #166).
         let wantsWords = (Self.captionCues + ["in words", "write about"])
-            .contains(where: lowered.contains)
+            .contains(where: lowered.contains) || Self.usesAny(Self.wordNouns, in: lowered)
         let freeEdit = mentionsPhoto && !wantsWords && Self.hasEditVerb(lowered)
         guard stickerCut || filterName != nil || frameName != nil || freeEdit else {
             return nil
@@ -385,16 +386,14 @@ extension MiraIntent {
         return .recolorText(id, colorName: color)
     }
 
+    /// Whole words (ios #166): "think" holds "ink" and "important" holds
+    /// "tan", and both recoloured the text. CJK cues stay substrings.
     private static func colorCue(_ lowered: String) -> String? {
-        if lowered.contains("green") || lowered.contains("forest")
-            || lowered.contains("\u{7EFF}") { return "forest" }
-        if lowered.contains("grey") || lowered.contains("gray")
-            || lowered.contains("\u{7070}") { return "textSecondary" }
-        if lowered.contains("black text") || lowered.contains("ink")
-            || lowered.contains("\u{9ED1}\u{8272}") { return "ink" }
-        if lowered.contains("brown") || lowered.contains("taupe")
-            || lowered.contains("\u{68D5}") { return "taupe" }
-        if lowered.contains("tan") || lowered.contains("beige") { return "tan" }
+        if usesAny(["green", "forest", "\u{7EFF}"], in: lowered) { return "forest" }
+        if usesAny(["grey", "gray", "\u{7070}"], in: lowered) { return "textSecondary" }
+        if usesAny(["black text", "ink", "\u{9ED1}\u{8272}"], in: lowered) { return "ink" }
+        if usesAny(["brown", "taupe", "\u{68D5}"], in: lowered) { return "taupe" }
+        if usesAny(["tan", "beige"], in: lowered) { return "tan" }
         return nil
     }
 }

@@ -35,6 +35,7 @@ struct ScriptedChat: ChatService {
     var pageEdits: [ElementChange] = []
     var backgroundRequest: BackgroundRequest?
     var photoRestyle: PhotoRestyleRequest?
+    var textAdditions: [TextAddition] = []
     let recorder = SessionRecorder()
 
     func reply(
@@ -47,7 +48,7 @@ struct ScriptedChat: ChatService {
         return ChatReply(
             text: reply, sessionID: sessionID, pageDraft: pageDraft,
             pageEdits: pageEdits, backgroundRequest: backgroundRequest,
-            photoRestyle: photoRestyle
+            photoRestyle: photoRestyle, textAdditions: textAdditions
         )
     }
 }

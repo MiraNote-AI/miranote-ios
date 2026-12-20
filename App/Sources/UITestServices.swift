@@ -192,6 +192,9 @@ struct UITestScriptedChat: ChatService {
                 pageDraft: ChatPageDraft(title: "Drafted by Mira", body: "warm broth, golden light")
             )
         }
+        if let page, let words = Self.scriptedWords(lowered, page: page) {
+            return ChatReply(text: "There, a few words for it.", sessionID: "ui-test", textAdditions: [words])
+        }
         // Carries markdown on purpose (the bubble must render the bold,
         // never print the asterisks) and a quoted suggestion (the reply
         // card's place chip appears only for quoted payloads).
@@ -199,6 +202,23 @@ struct UITestScriptedChat: ChatService {
             text: "A **scripted** reply for UI tests. How about: \"a quiet line for the page\"?",
             sessionID: "ui-test"
         )
+    }
+
+    /// Mira's add_text on a canvas turn (ios #166), for the asks the UI
+    /// tests type: a title, words about or under the photo (below its
+    /// handle), or a short poem where the Text tool puts a new block.
+    private static func scriptedWords(_ lowered: String, page: PageContext) -> TextAddition? {
+        let photo = page.map.elements.first { $0.kind == "photo" }?.handle
+        if lowered.contains("title"), lowered.contains("add ") || lowered.contains("give ") {
+            return TextAddition(text: "Morning on the lake", role: .title)
+        }
+        if lowered.contains("under the photo") || lowered.contains("describe") {
+            return TextAddition(text: "Mist over the water, oars at rest.", role: .caption, below: photo)
+        }
+        if lowered.contains("poem") {
+            return TextAddition(text: "Still water, slow light,\nthe oars wait for us.", role: .text)
+        }
+        return nil
     }
 }
 

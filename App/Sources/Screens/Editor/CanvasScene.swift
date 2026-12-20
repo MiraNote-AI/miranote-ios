@@ -253,6 +253,10 @@ struct CanvasScene: View {
                     canvasWidth: MiraNoteConfig.pageWidth
                 )
             }
+            // Mira's new words (ios #166) are sized as the canvas sets them.
+            mira.measureText = { text, pointSize, fontName, width in
+                TextMeasure.blockHeight(text: text, pointSize: pointSize, fontName: fontName, width: width)
+            }
             Task { await lookAtUnseenPhotos() }
             consumePendingTool()
             placeArrivingSticker()

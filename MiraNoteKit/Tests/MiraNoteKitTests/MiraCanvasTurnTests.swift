@@ -224,17 +224,17 @@ final class MiraCanvasTurnTests: XCTestCase {
         }
     }
 
-    func testAskingForATitleStillWritesOne() {
+    func testATypedTitleAskGoesToMira() {
+        // ios #166: Mira writes it (add_text), with the words the user
+        // asked for; the local title path is the chips' (MiraWordAskRouteTests).
         let intent = MiraIntent.classify("add a soft title", editor: editor())
-        guard case .addTitle = intent else {
-            return XCTFail("expected addTitle, got \(intent)")
+        guard case .canvasTurn = intent else {
+            return XCTFail("expected a canvas turn, got \(intent)")
         }
     }
 
     func testAChineseTitleAskGoesToTheCanvasTurn() {
-        // jia-ge-biaoti. The title branch has always keyed on the literal
-        // English word, so this has never reached it -- pinning today's
-        // behaviour, not endorsing it (see the spec's follow-ups).
+        // jia-ge-biaoti: Mira writes it in Chinese (ios #166).
         let intent = MiraIntent.classify("\u{52A0}\u{4E2A}\u{6807}\u{9898}", editor: editor())
         guard case .canvasTurn = intent else {
             return XCTFail("expected a canvas turn, got \(intent)")

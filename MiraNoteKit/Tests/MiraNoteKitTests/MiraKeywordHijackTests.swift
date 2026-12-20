@@ -44,8 +44,6 @@ final class MiraKeywordHijackTests: XCTestCase {
         else { return XCTFail("polish is a verb the ladder should keep") }
     }
 
-    func testAddATitleStillWritesOne() {
-        guard case .addTitle = MiraIntent.classify("add a soft title", editor: board())
-        else { return XCTFail("an add-shaped title ask should still write one") }
-    }
+    // Typed word asks are Mira's too (ios #166): she writes the title.
+    func testAddATitle() { assertReachesTheModel("add a soft title") }
 }

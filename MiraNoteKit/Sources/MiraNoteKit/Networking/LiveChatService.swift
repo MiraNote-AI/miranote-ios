@@ -39,6 +39,11 @@ public struct LiveChatService: ChatService {
         }
     }
 
+    /// What a canvas turn says this app lands (`page.can`, ios #166): with
+    /// `add_text` the server offers Mira her write tool instead of the
+    /// `create_note` fallback older builds land through `landedDraft`.
+    static let canvasCapabilities = ["add_text"]
+
     /// The map plus the base64 JPEG, in the shape the backend's PageIn
     /// expects.
     private struct PageBody: Encodable {
@@ -49,6 +54,7 @@ public struct LiveChatService: ChatService {
         let elements: [PageMap.Element]
         let omitted: Int
         let image: String?
+        let can: [String]
 
         init(_ context: PageContext) {
             width = context.map.width
@@ -58,6 +64,7 @@ public struct LiveChatService: ChatService {
             elements = context.map.elements
             omitted = context.map.omitted
             image = context.image?.base64EncodedString()
+            can = LiveChatService.canvasCapabilities
         }
     }
 
@@ -74,8 +81,8 @@ public struct LiveChatService: ChatService {
     }
 
     /// One tool call the backend made during the turn. Every tool has its
-    /// own args shape, so decoding is lenient -- only create_note's
-    /// title/body matter to the app.
+    /// own args shape, so decoding is lenient: only the fields of the calls
+    /// the app acts on matter.
     private struct TraceEntry: Decodable {
         let name: String
         let args: Args?
@@ -87,6 +94,10 @@ public struct LiveChatService: ChatService {
             let changes: [ElementChange]?
             let id: String?
             let instruction: String?
+            // add_text
+            let text: String?
+            let role: String?
+            let below: String?
         }
 
         enum CodingKeys: String, CodingKey {
@@ -151,8 +162,24 @@ public struct LiveChatService: ChatService {
             }
         return ChatReply(
             text: response.reply, sessionID: response.sessionID, pageDraft: draft,
-            pageEdits: edits, backgroundRequest: background, photoRestyle: restyle
+            pageEdits: edits, backgroundRequest: background, photoRestyle: restyle,
+            textAdditions: Self.textAdditions(in: trace)
         )
+    }
+
+    /// Every add_text call, in order. Blank words are no words; an unknown
+    /// role is plain text, and a blank `below` names no element.
+    private static func textAdditions(in trace: [TraceEntry]) -> [TextAddition] {
+        trace.filter { $0.name == "add_text" }.compactMap { entry in
+            guard let words = entry.args?.text?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !words.isEmpty else { return nil }
+            let below = entry.args?.below?.trimmingCharacters(in: .whitespaces)
+            return TextAddition(
+                text: words,
+                role: entry.args?.role.flatMap(TextAddition.Role.init(rawValue:)) ?? .text,
+                below: below?.isEmpty == false ? below : nil
+            )
+        }
     }
 }
 

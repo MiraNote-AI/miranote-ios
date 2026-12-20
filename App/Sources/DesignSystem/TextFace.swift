@@ -21,9 +21,10 @@ enum TextFace {
     ]
 
     /// A new block (handoff screens 11-20): Josefin Medium 21, ink #293322.
-    static let newBlockFont = "Josefin Sans"
-    static let newBlockSize: CGFloat = 21
-    static let newBlockColor = "#293322"
+    /// Mira's new words are set the same (`NewTextBlock`, in the Kit).
+    static let newBlockFont = NewTextBlock.fontName
+    static let newBlockSize = NewTextBlock.pointSize
+    static let newBlockColor = NewTextBlock.colorName
 
     /// The words sit 12 in from the block's sides and 14 from its top and
     /// bottom, with or without a text background (screen 18: the

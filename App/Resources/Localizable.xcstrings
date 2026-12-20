@@ -37,6 +37,18 @@
         }
       }
     },
+    "%@ %@" : {
+      "comment" : "Result sheet: two changes of one turn, e.g. 'Added a few words.' then 'Moved the text.'",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@%@"
+          }
+        }
+      }
+    },
     "%@ (you)" : {
       "comment" : "Members sheet: the reader's own name.",
       "extractionState" : "manual",
@@ -1235,6 +1247,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "加了一张贴纸。"
+          }
+        }
+      }
+    },
+    "Added a title." : {
+      "comment" : "Result sheet: what changed (Mira wrote a title).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加了一个标题。"
           }
         }
       }
@@ -5464,6 +5488,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "移动了%@。"
+          }
+        }
+      }
+    },
+    "Moved things below down to make room." : {
+      "comment" : "Result sheet: what was kept (new words pushed what is below down).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下方内容已下移，腾出位置。"
           }
         }
       }

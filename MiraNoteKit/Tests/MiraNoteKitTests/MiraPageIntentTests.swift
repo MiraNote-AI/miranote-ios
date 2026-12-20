@@ -50,7 +50,8 @@ final class MiraPageIntentTests: XCTestCase {
 
         coordinator.dismiss()
         let countBefore = editor.items.count
-        coordinator.ask("add a soft title", editor: editor)
+        // The chip's title (typed, the ask is Mira's: MiraWordAskRouteTests).
+        coordinator.askSuggestion("Add a soft title", editor: editor)
         await waitUntil { if case .receipt = coordinator.phase { return true } else { return false } }
         XCTAssertEqual(editor.items.count, countBefore + 1, "a title block landed")
         let texts = editor.items.compactMap { item -> String? in
@@ -68,7 +69,9 @@ final class MiraPageIntentTests: XCTestCase {
         let coordinator = makeCoordinator()
         let bottomBefore = editor.contentBottom
 
-        coordinator.ask("write something about this photo, a caption", editor: editor)
+        // The app's own words keep the fast caption path; typed, the ask is
+        // Mira's (ios #166, MiraWordAskRouteTests).
+        coordinator.ask("write something about this photo, a caption", editor: editor, as: nil, appCopy: true)
         await waitUntil { if case .receipt = coordinator.phase { return true } else { return false } }
 
         guard case .receipt(let receipt) = coordinator.phase else { return XCTFail("expected receipt") }
@@ -105,7 +108,7 @@ final class MiraPageIntentTests: XCTestCase {
             timeout: .seconds(5)
         )
 
-        coordinator.ask("add a soft title", editor: editor)
+        coordinator.askQuickAction("Add soft title", editor: editor)
         await waitUntil { if case .receipt = coordinator.phase { return true } else { return false } }
 
         guard let title = editor.items.first(where: { item in
