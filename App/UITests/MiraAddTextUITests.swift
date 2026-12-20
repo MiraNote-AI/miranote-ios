@@ -144,6 +144,7 @@ final class MiraAddTextUITests: XCTestCase {
                 waitForReceipt("Added a few words.")
                 let caption = words("Mist over the water")
                 XCTAssertTrue(caption.waitForExistence(timeout: 5))
+                scrollPageUp()
                 shot("below-photo-\(suffix)")
                 revert(caption)
 
@@ -151,11 +152,22 @@ final class MiraAddTextUITests: XCTestCase {
                 waitForReceipt("Added a few words.")
                 let poem = words("Still water")
                 XCTAssertTrue(poem.waitForExistence(timeout: 5))
+                scrollPageUp()
                 shot("default-\(suffix)")
                 revert(poem)
                 app.terminate()
             }
         }
+    }
+
+    /// The canvas does not scroll to Mira's words, and the receipt card
+    /// covers the page's foot: scrolled up (from the empty right margin),
+    /// words landed low on the page show above the card.
+    private func scrollPageUp() {
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -300)),
+                    withVelocity: .slow, thenHoldForDuration: 0.3)
+        settle()
     }
 
     private func shot(_ name: String) {
