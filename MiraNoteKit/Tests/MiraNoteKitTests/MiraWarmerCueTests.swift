@@ -2,10 +2,12 @@ import XCTest
 @testable import MiraNoteKit
 
 /// ios #358: "warmer" is the photo filter's cue, and it runs before any
-/// text cue. An ask that names words now keeps it off the photo: the
-/// "Make text warmer" chip warmed the only photo on the page instead of
-/// polishing the text, and "add a warmer line under the photo" never
-/// reached Mira. The filter's own phrasings are unchanged.
+/// text cue. The filter now yields to a word ask ("add a warmer line under
+/// the photo", "write a warmer title"), and to words named without naming
+/// the photo ("Make the text warmer": the chip warmed the only photo on the
+/// page instead of polishing the text). An ask that names the photo keeps
+/// the instant filter, as before ("make the photo caption warmer", "make
+/// the photo under the title warmer").
 @MainActor
 final class MiraWarmerCueTests: XCTestCase {
     private enum Route: Equatable {
@@ -77,11 +79,13 @@ final class MiraWarmerCueTests: XCTestCase {
     }
 
     private let table: [Row] = [
-        // Asks that name words: the words win. The first is the chip's.
+        // Words named without the photo: the words win. The first is the chip's.
         Row(ask: "Make the text warmer", chip: true, onePhoto: .polishParagraph, noPhoto: .polishParagraph),
         Row(ask: "make the text warmer", onePhoto: .polishParagraph, noPhoto: .polishParagraph),
+        // A word ask, even one that names the photo: Mira writes the words.
         Row(ask: "add a warmer line under the photo", onePhoto: .mira, noPhoto: .mira),
-        Row(ask: "make the photo caption warmer", onePhoto: .polishParagraph, noPhoto: .polishParagraph),
+        // Words named WITH the photo: the filter keeps it, as before.
+        Row(ask: "make the photo caption warmer", onePhoto: .photoFilter("warm"), noPhoto: .clarifyPhoto),
         // The filter's own phrasings: unchanged.
         Row(ask: "make the photo warmer", onePhoto: .photoFilter("warm"), noPhoto: .clarifyPhoto),
         Row(ask: "make it warmer", onePhoto: .photoFilter("warm"), noPhoto: .polishParagraph),
@@ -104,27 +108,30 @@ final class MiraWarmerCueTests: XCTestCase {
         }
     }
 
-    /// The kinds of words a word ask names (title, quote, poem, ...) keep the
-    /// filter off too; the free photo edit's guard keeps its own list, so a
-    /// photo ask that also names a title is a restyle rather than the filter.
+    /// The kinds of words a word ask names (title, quote, note, ...) count
+    /// too. An ordinary positional photo ask that names them keeps the
+    /// instant filter: never the free photo edit (`.photoRestyle`).
     private let wordAskNounRows: [Row] = [
         Row(ask: "write a warmer title", onePhoto: .mira, noPhoto: .mira),
         Row(ask: "put a warmer quote at the top", onePhoto: .mira, noPhoto: .mira),
         Row(ask: "make the title warmer", onePhoto: .polishParagraph, noPhoto: .polishParagraph),
-        Row(ask: "make the photo warmer next to the title", onePhoto: .photoRestyle, noPhoto: .clarifyPhoto)
+        Row(ask: "make the photo warmer next to the title", onePhoto: .photoFilter("warm"), noPhoto: .clarifyPhoto),
+        Row(ask: "make the photo under the title warmer", onePhoto: .photoFilter("warm"), noPhoto: .clarifyPhoto),
+        Row(ask: "make the photo next to the note warmer", onePhoto: .photoFilter("warm"), noPhoto: .clarifyPhoto)
     ]
 
-    func testTheWordAsksNounsKeepTheFilterOff() {
+    func testTheWordAsksNounsAndThePhotoNoun() {
         for row in wordAskNounRows {
             XCTAssertEqual(route(row.ask, on: page(photo: true)), row.onePhoto, "\"\(row.ask)\", one photo")
             XCTAssertEqual(route(row.ask, on: page(photo: false)), row.noPhoto, "\"\(row.ask)\", no photo")
         }
     }
 
-    /// "polish the caption": with the caption selected, it is the one polished.
-    func testWithTheCaptionSelectedItsWordsArePolished() {
+    /// It names the photo, so the filter keeps it even with the caption
+    /// selected, as on origin/dev.
+    func testWithTheCaptionSelectedThePhotoCaptionAskIsStillTheFilter() {
         XCTAssertEqual(route("make the photo caption warmer", on: page(photo: true, selectingTheNote: true)),
-                       .polishNote)
+                       .photoFilter("warm"))
     }
 
     /// The chip end to end, as the canvas chat's "Make text warmer" sends it.

@@ -65,11 +65,20 @@ extension MiraIntent {
     }
 
     /// Does the ask name a kind of words a word ask writes (title, quote,
-    /// poem, ...)? The photo filter's "warmer" yields to these as well as
-    /// to the guard's `wantsWords` (ios #358); the free photo edit keeps
-    /// the guard's narrower list.
+    /// poem, ...)? Read from the word-ask nouns, so the two cannot drift.
     static func namesWordsToWrite(_ lowered: String) -> Bool {
         lowered.split(whereSeparator: { !$0.isLetter && !$0.isNumber })
             .contains { newWordNouns.contains(String($0)) }
+    }
+
+    /// Does the photo filter's cue yield to the words (ios #358)? For a word
+    /// ask ("write a warmer title"), or for words named without naming the
+    /// photo ("Make the text warmer"). An ask that names the photo keeps the
+    /// instant filter, as before: "make the photo under the title warmer",
+    /// "make the photo caption warmer". `wantsWords` is the photo guard's.
+    static func filterYieldsToWords(_ lowered: String, wantsWords: Bool) -> Bool {
+        if asksForNewWords(lowered) { return true }
+        let namesThePhoto = nonTextNouns.contains(where: lowered.contains)
+        return (wantsWords || namesWordsToWrite(lowered)) && !namesThePhoto
     }
 }

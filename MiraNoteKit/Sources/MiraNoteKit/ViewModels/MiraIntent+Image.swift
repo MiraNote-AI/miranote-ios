@@ -284,8 +284,8 @@ extension MiraIntent {
         // already -- and the nouns for words (ios #166).
         let wantsWords = (Self.captionCues + ["in words", "write about"])
             .contains(where: lowered.contains) || Self.usesAny(Self.wordNouns, in: lowered)
-        // Named words keep "warmer" for their tone, not a filter (ios #358).
-        let filterName = (wantsWords || namesWordsToWrite(lowered)) ? nil : filterCue(lowered)
+        // A word ask, or words named without the photo, keep "warmer" off the filter (ios #358).
+        let filterName = filterYieldsToWords(lowered, wantsWords: wantsWords) ? nil : filterCue(lowered)
         let freeEdit = mentionsPhoto && !wantsWords && Self.hasEditVerb(lowered)
         guard stickerCut || filterName != nil || frameName != nil || freeEdit else {
             return nil
@@ -366,8 +366,8 @@ extension MiraIntent {
 
     /// Text elements only. "bigger" applied to a sentence about a photo
     /// used to silently resize the TEXT instead -- the noun has to win
-    /// over the adjective here.
-    private static let nonTextNouns = [
+    /// over the adjective here, and in the filter's yield (ios #358).
+    static let nonTextNouns = [
         "photo", "picture", "image", "sticker",
         "\u{7167}\u{7247}", "\u{56FE}", "\u{8D34}\u{7EB8}"
     ]
