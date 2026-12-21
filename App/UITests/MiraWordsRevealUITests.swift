@@ -54,6 +54,15 @@ final class MiraWordsRevealUITests: XCTestCase {
         assertClear(title)
     }
 
+    /// With Reduce Motion the page still brings the words in, at once.
+    func testWithReduceMotionTheWordsStillComeIntoView() {
+        launch(reduceMotion: true)
+        buildPage()
+        scrollPage(by: 600)
+        app.askMira("add some text under the photo")
+        assertClear(landed("Mist over the water", receipt: "Added a few words."))
+    }
+
     /// Scrolled to its end, the page shows the photo high in the card: the
     /// words under it land in the clear. Only what is below them slides,
     /// so the photo stays put unless the page scrolls.
@@ -151,8 +160,8 @@ final class MiraWordsRevealUITests: XCTestCase {
         _ = XCTWaiter().wait(for: [XCTestExpectation()], timeout: seconds)
     }
 
-    private func launch(forest: Bool = false) {
-        app.launchArguments = ["-UITEST"]
+    private func launch(forest: Bool = false, reduceMotion: Bool = false) {
+        app.launchArguments = ["-UITEST"] + (reduceMotion ? ["-REDUCE_MOTION"] : [])
         app.launch()
         XCTAssertTrue(app.buttons["Start a memory"].waitForExistence(timeout: 8))
         if forest {
