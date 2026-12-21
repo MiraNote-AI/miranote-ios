@@ -45,6 +45,12 @@ struct CanvasBoardView: View {
     /// Set when an edit panel closes: the edited element scrolls into view
     /// once the panel has given its room back, then this clears.
     var revealItem: Binding<CanvasItem.ID?> = .constant(nil)
+    /// Mira's words that just landed, in the order she wrote them (ios
+    /// #358): once the reveal's wait is over, the page brings them clear of
+    /// `revealCover`, unless they already show there.
+    var revealWords: [CanvasItem.ID] = []
+    /// How much of the card's foot Mira's result sheet covers, screen points.
+    var revealCover: CGFloat = 0
     /// Set to a page offset (page points from the top): the page scrolls
     /// back there, then this clears.
     var scrollBack: Binding<CGFloat?> = .constant(nil)
@@ -103,6 +109,9 @@ struct CanvasBoardView: View {
     /// (the tools rising another step) replaces it, so one rise makes one
     /// scroll, not one per step (#162).
     @State private var clearScroll: Task<Void, Never>?
+    /// The scroll to Mira's new words still waiting to run: newer words
+    /// replace it.
+    @State private var wordsScroll: Task<Void, Never>?
     /// Screen points per page point: the card fills the screen less its
     /// insets (the visible frame is the card's row, insets included).
     private var pageScale: CGFloat { CanvasCard.pageScale(rowWidth: visibleFrame.width) }
@@ -207,6 +216,7 @@ struct CanvasBoardView: View {
                     revealItem.wrappedValue = nil
                 }
             }
+            .onChange(of: revealWords) { _, ids in revealWordsInView(ids, proxy) }
             .onChange(of: scrollBack.wrappedValue) { _, offset in
                 guard let offset else { return }
                 restoreAnchor = CGPoint(x: MiraNoteConfig.pageWidth / 2, y: offset)
@@ -426,6 +436,45 @@ struct CanvasBoardView: View {
             withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) {
                 proxy.scrollTo(Self.editAnchorID, anchor: UnitPoint(x: 0.5, y: anchorY))
             }
+        }
+    }
+
+    /// Mira's new words come into the card's clear part, above her result
+    /// sheet (ios #358), as an edited element comes back into view: after
+    /// the reveal's wait, when the sheet has risen and the keyboard fallen,
+    /// so the card is the size it stays. Words already there leave the page
+    /// be (`MiraWordsReveal`). A scroll the user made meanwhile wins; the
+    /// one move allowed is the scroll view's own, holding the page's end in
+    /// the card as the card grew.
+    private func revealWordsInView(_ ids: [CanvasItem.ID], _ proxy: ScrollViewProxy) {
+        guard !ids.isEmpty else { return }
+        let asked = scrollMemo.offset
+        let cover = revealCover
+        wordsScroll?.cancel()
+        wordsScroll = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(350))
+            let scale = pageScale
+            let atEnd = scrollMemo.offset >= boardHeight * scale - visibleFrame.height - 1
+            guard !Task.isCancelled, visibleFrame.height > 0,
+                  abs(scrollMemo.offset - asked) < 1 || atEnd else { return }
+            let blocks = ids.compactMap { editor.item($0) }.map {
+                CGRect(x: $0.position.x - $0.size.width / 2, y: $0.position.y - $0.size.height / 2,
+                       width: $0.size.width, height: $0.size.height)
+            }
+            let shown = CGRect(x: 0, y: scrollMemo.offset / scale, width: MiraNoteConfig.pageWidth,
+                               height: visibleFrame.height / scale)
+            guard let offset = MiraWordsReveal.offset(
+                showing: blocks, visible: shown, coveredBelow: cover / scale, pageHeight: boardHeight
+            ) else { return }
+            // The twin that `scrollBack` scrolls to: it holds the scroll
+            // open while it runs (a selected element disables it).
+            restoreAnchor = CGPoint(x: MiraNoteConfig.pageWidth / 2, y: offset)
+            try? await Task.sleep(for: .milliseconds(20))
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) {
+                proxy.scrollTo(Self.restoreAnchorID, anchor: UnitPoint(x: 0.5, y: 0))
+            }
+            try? await Task.sleep(for: .milliseconds(300))
+            restoreAnchor = nil
         }
     }
 

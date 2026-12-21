@@ -65,6 +65,10 @@ public final class MiraCanvasCoordinator {
     public nonisolated static let placeReplyChip = "Put this on the page"
     /// Elements currently being changed -- the board breathes and locks these.
     public private(set) var workingItemIDs: Set<CanvasItem.ID> = []
+    /// The blocks Mira's last words landed as, in the order she wrote them
+    /// (ios #358): the canvas brings them into view. Every landing makes
+    /// new blocks, so each one is a change the view sees.
+    public internal(set) var landedWords: [CanvasItem.ID] = []
     /// Set when a turn stops or fails so the input bar can restore the words.
     public var refillPrompt: String?
     /// Runs before a turn classifies -- the view wires page preparation
@@ -258,12 +262,14 @@ public final class MiraCanvasCoordinator {
     public func placeReply(editor: CanvasViewModel) {
         guard case .reply(let message, _) = phase,
               let payload = MiraIntent.placeablePayload(message) else { return }
+        let before = editor.items
         editor.addText(
             payload,
             at: CGPoint(x: MiraNoteConfig.pageWidth / 2, y: editor.contentBottom + 60),
             pointSize: 15,
             size: CGSize(width: 320, height: 60)
         )
+        noteLandedWords(on: editor, since: before)
         showReceipt(MiraReceipt(
             changed: String(appCopy: "Added a few words."),
             kept: String(appCopy: "Everything else stayed put.")

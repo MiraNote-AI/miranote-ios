@@ -15,6 +15,8 @@ extension MiraCanvasCoordinator {
     /// New words on the page: the chips' title and caption, a create_note
     /// landed as words (older servers), and Mira's add_text.
     func settleWords(_ outcome: MiraOutcome, editor: CanvasViewModel) {
+        let before = editor.items
+        defer { noteLandedWords(on: editor, since: before) }
         switch outcome {
         case .titleAdded(let title, let receipt):
             landTitle(title, receipt: receipt, editor: editor)
@@ -32,6 +34,15 @@ extension MiraCanvasCoordinator {
         default:
             return
         }
+    }
+
+    /// The blocks that joined the page since `before`, in the order they
+    /// joined it, for the canvas to bring into view (ios #358). The page
+    /// was edited in the same step, so only new ids count.
+    func noteLandedWords(on editor: CanvasViewModel, since before: [CanvasItem]) {
+        let old = Set(before.map(\.id))
+        let new = editor.items.map(\.id).filter { !old.contains($0) }
+        if !new.isEmpty { landedWords = new }
     }
 
     /// Land the chips' title above the current topmost element, never on
