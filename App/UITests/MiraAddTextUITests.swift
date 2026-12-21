@@ -4,7 +4,7 @@ import XCTest
 /// land on the page behind a receipt whose Revert takes them away. The
 /// screenshots (SHOTS_DIR) show a title, words under the photo and words
 /// where the Text tool puts a new block, in System and Forest, light and
-/// dark.
+/// dark, where the page brings them into view (ios #358).
 final class MiraAddTextUITests: XCTestCase {
     private var app: XCUIApplication!
 
@@ -106,21 +106,25 @@ final class MiraAddTextUITests: XCTestCase {
         buildPage()
         let note = words("Saturday, 7am")
         XCTAssertTrue(note.exists)
-        let noteBefore = note.frame
-        let photoFrame = photo.frame
+        // Measured from the photo, which neither the words nor Revert move:
+        // the page scrolls to bring the words into view (ios #358), and
+        // Revert leaves it where that scroll put it.
+        let noteGap = note.frame.minY - photo.frame.maxY
 
         app.askMira("add some text under the photo")
         waitForReceipt("Added a few words.")
         XCTAssertTrue(app.staticTexts["Moved things below down to make room."].exists, "the note made room")
         let landed = words("Mist over the water")
         XCTAssertTrue(landed.waitForExistence(timeout: 5), "the words are on the page")
+        settle(1.2)
+        let photoFrame = photo.frame
         XCTAssertGreaterThanOrEqual(landed.frame.minY, photoFrame.maxY, "under the photo")
         XCTAssertEqual(landed.frame.midX, photoFrame.midX, accuracy: 30, "centred on it")
-        XCTAssertGreaterThan(note.frame.minY, noteBefore.minY, "the note slid down")
+        XCTAssertGreaterThan(note.frame.minY - photoFrame.maxY, noteGap, "the note slid down")
         XCTAssertGreaterThanOrEqual(note.frame.minY, landed.frame.maxY, "clear of the words")
 
         revert(landed)
-        XCTAssertEqual(note.frame.minY, noteBefore.minY, accuracy: 1, "and the note back where it was")
+        XCTAssertEqual(note.frame.minY - photo.frame.maxY, noteGap, accuracy: 1, "and the note back where it was")
     }
 
     // MARK: Screenshots for review (SHOTS_DIR)
@@ -144,7 +148,6 @@ final class MiraAddTextUITests: XCTestCase {
                 waitForReceipt("Added a few words.")
                 let caption = words("Mist over the water")
                 XCTAssertTrue(caption.waitForExistence(timeout: 5))
-                scrollPageUp()
                 shot("below-photo-\(suffix)")
                 revert(caption)
 
@@ -152,22 +155,11 @@ final class MiraAddTextUITests: XCTestCase {
                 waitForReceipt("Added a few words.")
                 let poem = words("Still water")
                 XCTAssertTrue(poem.waitForExistence(timeout: 5))
-                scrollPageUp()
                 shot("default-\(suffix)")
                 revert(poem)
                 app.terminate()
             }
         }
-    }
-
-    /// The canvas does not scroll to Mira's words, and the receipt card
-    /// covers the page's foot: scrolled up (from the empty right margin),
-    /// words landed low on the page show above the card.
-    private func scrollPageUp() {
-        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5))
-        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -300)),
-                    withVelocity: .slow, thenHoldForDuration: 0.3)
-        settle()
     }
 
     private func shot(_ name: String) {

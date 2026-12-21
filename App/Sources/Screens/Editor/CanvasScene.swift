@@ -843,6 +843,8 @@ struct CanvasScene: View {
             } : nil,
             onWrittenFrame: { writtenBlockFrame = $0 },
             revealItem: $revealItem,
+            revealWords: mira.landedWords,
+            revealCover: receipt == nil ? 0 : ResultSheet.height + Metrics.sheetInCard,
             scrollBack: $scrollBack,
             dropToDelete: $dropToDelete,
             lift: lift,
