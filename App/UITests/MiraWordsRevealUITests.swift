@@ -46,23 +46,27 @@ final class MiraWordsRevealUITests: XCTestCase {
         launch()
         buildPage()
         scrollPage(by: -600)
-        XCTAssertLessThan(words("A morning by the lake").frame.maxY, top, "scrolled down past the page's top")
+        // The title lands above these words' top, so it lands out of view.
+        XCTAssertLessThan(words("A morning by the lake").frame.minY, top, "scrolled down past the page's top")
         app.askMira("add a title")
         let title = landed("Morning on the lake", receipt: "Added a title.")
         shot("reveal-title-system-light")
         assertClear(title)
     }
 
+    /// Scrolled to its end, the page shows the photo high in the card: the
+    /// words under it land in the clear. Only what is below them slides,
+    /// so the photo stays put unless the page scrolls.
     func testWordsAlreadyInViewLeaveThePageWhereItIs() {
         launch()
         buildPage()
-        scrollPage(by: 600)
-        let first = words("A morning by the lake")
-        let before = first.frame.minY
-        app.askMira("add a title")
-        let title = landed("Morning on the lake", receipt: "Added a title.")
-        assertClear(title)
-        XCTAssertEqual(first.frame.minY, before, accuracy: 1, "the page held still")
+        scrollPage(by: -600)
+        let photo = any("element.image")
+        let before = photo.frame.minY
+        app.askMira("add some text under the photo")
+        let caption = landed("Mist over the water", receipt: "Added a few words.")
+        assertClear(caption)
+        XCTAssertEqual(photo.frame.minY, before, accuracy: 1, "the page held still")
     }
 
     // MARK: Screenshots for review (SHOTS_DIR)
