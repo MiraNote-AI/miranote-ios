@@ -275,7 +275,6 @@ extension MiraIntent {
     ) -> MiraIntent? {
         let stickerCut = lowered.contains("into a sticker")
             || lowered.contains("\u{62A0}\u{6210}")
-        let filterName = filterCue(lowered)
         let frameName = frameCue(lowered)
         // Words-wanting asks ("Add a text to describe the picture") are
         // word wishes: the free edit must decline so classify falls
@@ -285,6 +284,8 @@ extension MiraIntent {
         // already -- and the nouns for words (ios #166).
         let wantsWords = (Self.captionCues + ["in words", "write about"])
             .contains(where: lowered.contains) || Self.usesAny(Self.wordNouns, in: lowered)
+        // Named words keep "warmer" for their tone, not a filter (ios #358).
+        let filterName = wantsWords ? nil : filterCue(lowered)
         let freeEdit = mentionsPhoto && !wantsWords && Self.hasEditVerb(lowered)
         guard stickerCut || filterName != nil || frameName != nil || freeEdit else {
             return nil
