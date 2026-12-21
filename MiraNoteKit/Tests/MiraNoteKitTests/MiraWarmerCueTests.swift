@@ -14,6 +14,8 @@ final class MiraWarmerCueTests: XCTestCase {
         case polishNote
         case photoFilter(String)
         case photoFrame(String)
+        /// The free photo edit: an AI restyle with the user's words.
+        case photoRestyle
         case clarifyPhoto
         case other(String)
     }
@@ -58,6 +60,8 @@ final class MiraWarmerCueTests: XCTestCase {
             return .photoFilter(name)
         case .applyFrame(let id, let name) where id == board.photo:
             return .photoFrame(name)
+        case .editPhoto(let id, _, _) where id == board.photo:
+            return .photoRestyle
         case .clarifyPhoto:
             return .clarifyPhoto
         case let other:
@@ -97,6 +101,23 @@ final class MiraWarmerCueTests: XCTestCase {
         for row in table {
             XCTAssertEqual(route(row.ask, on: page(photo: false), chip: row.chip), row.noPhoto,
                            "\"\(row.ask)\" chip: \(row.chip)")
+        }
+    }
+
+    /// The kinds of words a word ask names (title, quote, poem, ...) keep the
+    /// filter off too; the free photo edit's guard keeps its own list, so a
+    /// photo ask that also names a title is a restyle rather than the filter.
+    private let wordAskNounRows: [Row] = [
+        Row(ask: "write a warmer title", onePhoto: .mira, noPhoto: .mira),
+        Row(ask: "put a warmer quote at the top", onePhoto: .mira, noPhoto: .mira),
+        Row(ask: "make the title warmer", onePhoto: .polishParagraph, noPhoto: .polishParagraph),
+        Row(ask: "make the photo warmer next to the title", onePhoto: .photoRestyle, noPhoto: .clarifyPhoto)
+    ]
+
+    func testTheWordAsksNounsKeepTheFilterOff() {
+        for row in wordAskNounRows {
+            XCTAssertEqual(route(row.ask, on: page(photo: true)), row.onePhoto, "\"\(row.ask)\", one photo")
+            XCTAssertEqual(route(row.ask, on: page(photo: false)), row.noPhoto, "\"\(row.ask)\", no photo")
         }
     }
 

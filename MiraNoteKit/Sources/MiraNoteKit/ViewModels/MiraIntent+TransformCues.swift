@@ -60,4 +60,13 @@ extension MiraIntent {
             return determiner.map { !pointingWords.contains($0) } ?? true
         }
     }
+
+    /// Does the ask name a kind of words a word ask writes (title, quote,
+    /// poem, ...)? The photo filter's "warmer" yields to these as well as
+    /// to the guard's `wantsWords` (ios #358); the free photo edit keeps
+    /// the guard's narrower list.
+    static func namesWordsToWrite(_ lowered: String) -> Bool {
+        lowered.split(whereSeparator: { !$0.isLetter && !$0.isNumber })
+            .contains { newWordNouns.contains(String($0)) }
+    }
 }

@@ -285,7 +285,7 @@ extension MiraIntent {
         let wantsWords = (Self.captionCues + ["in words", "write about"])
             .contains(where: lowered.contains) || Self.usesAny(Self.wordNouns, in: lowered)
         // Named words keep "warmer" for their tone, not a filter (ios #358).
-        let filterName = wantsWords ? nil : filterCue(lowered)
+        let filterName = (wantsWords || namesWordsToWrite(lowered)) ? nil : filterCue(lowered)
         let freeEdit = mentionsPhoto && !wantsWords && Self.hasEditVerb(lowered)
         guard stickerCut || filterName != nil || frameName != nil || freeEdit else {
             return nil
