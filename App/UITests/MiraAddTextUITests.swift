@@ -106,21 +106,25 @@ final class MiraAddTextUITests: XCTestCase {
         buildPage()
         let note = words("Saturday, 7am")
         XCTAssertTrue(note.exists)
-        let noteBefore = note.frame
-        let photoFrame = photo.frame
+        // Measured from the photo, which neither the words nor Revert move:
+        // the page scrolls to bring the words into view (ios #358), and
+        // Revert leaves it where that scroll put it.
+        let noteGap = note.frame.minY - photo.frame.maxY
 
         app.askMira("add some text under the photo")
         waitForReceipt("Added a few words.")
         XCTAssertTrue(app.staticTexts["Moved things below down to make room."].exists, "the note made room")
         let landed = words("Mist over the water")
         XCTAssertTrue(landed.waitForExistence(timeout: 5), "the words are on the page")
+        settle(1.2)
+        let photoFrame = photo.frame
         XCTAssertGreaterThanOrEqual(landed.frame.minY, photoFrame.maxY, "under the photo")
         XCTAssertEqual(landed.frame.midX, photoFrame.midX, accuracy: 30, "centred on it")
-        XCTAssertGreaterThan(note.frame.minY, noteBefore.minY, "the note slid down")
+        XCTAssertGreaterThan(note.frame.minY - photoFrame.maxY, noteGap, "the note slid down")
         XCTAssertGreaterThanOrEqual(note.frame.minY, landed.frame.maxY, "clear of the words")
 
         revert(landed)
-        XCTAssertEqual(note.frame.minY, noteBefore.minY, accuracy: 1, "and the note back where it was")
+        XCTAssertEqual(note.frame.minY - photo.frame.maxY, noteGap, accuracy: 1, "and the note back where it was")
     }
 
     // MARK: Screenshots for review (SHOTS_DIR)
