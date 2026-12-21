@@ -125,16 +125,26 @@ enum MiraIntent {
     /// prose body -- titles and date captions are short).
     @MainActor
     static func targetTextBlock(editor: CanvasViewModel) -> (CanvasItem.ID, String)? {
+        if let selected = selectedTextBlock(editor: editor) {
+            return selected
+        }
         let candidates = editor.orderedItems.compactMap { item -> (CanvasItem.ID, String)? in
             guard case .text(let block) = item.content,
                   !block.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
             return (item.id, block.text)
         }
-        if let selected = editor.selectedItemID,
-           let match = candidates.first(where: { $0.0 == selected }) {
-            return match
-        }
         return candidates.max { $0.1.count < $1.1.count }
+    }
+
+    /// The selected item, when it is a text block with words in it. Only
+    /// this names the words an ask means; the longest-block fallback above
+    /// is a guess.
+    @MainActor
+    static func selectedTextBlock(editor: CanvasViewModel) -> (CanvasItem.ID, String)? {
+        guard let selected = editor.selectedItemID, let item = editor.item(selected),
+              case .text(let block) = item.content,
+              !block.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return (item.id, block.text)
     }
 
     /// Asks that want a title WRITTEN, as opposed to asks about the title
@@ -200,10 +210,6 @@ enum MiraIntent {
     ) -> MiraIntent {
         let lowered = prompt.lowercased()
 
-        func targetText() -> (CanvasItem.ID, String)? {
-            Self.targetTextBlock(editor: editor)
-        }
-
         // Image and style cues run first: photo-flavored wording ("make
         // the photo warmer") must win the filter, never fall into polish.
         if let imageIntent = Self.classifyImageOrStyle(
@@ -212,29 +218,9 @@ enum MiraIntent {
             return imageIntent
         }
 
-        if lowered.contains("polish") || lowered.contains("warmer") || lowered.contains("softer") {
-            if let (id, original) = targetText() {
-                return .transformText(id, original: original, .polish)
-            }
-            return .clarifyNoText
-        }
-        if lowered.contains("expand") || lowered.contains("longer") {
-            if let (id, original) = targetText() {
-                return .transformText(id, original: original, .expand)
-            }
-            return .clarifyNoText
-        }
-        if lowered.contains("shorten") || lowered.contains("shorter") {
-            if let (id, original) = targetText() {
-                return .transformText(id, original: original, .shorten)
-            }
-            return .clarifyNoText
-        }
-        if lowered.contains("clean") || lowered.contains("tighten") {
-            if let (id, original) = targetText() {
-                return .transformText(id, original: original, .clean)
-            }
-            return .clarifyNoText
+        if let mode = Self.transformAsk(lowered, editor: editor) {
+            guard let (id, original) = Self.targetTextBlock(editor: editor) else { return .clarifyNoText }
+            return .transformText(id, original: original, mode)
         }
         if chip, let words = Self.chipWords(lowered, editor: editor) {
             return words
