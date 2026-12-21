@@ -439,45 +439,6 @@ struct CanvasBoardView: View {
         }
     }
 
-    /// Mira's new words come into the card's clear part, above her result
-    /// sheet (ios #358), as an edited element comes back into view: after
-    /// the reveal's wait, when the sheet has risen and the keyboard fallen,
-    /// so the card is the size it stays. Words already there leave the page
-    /// be (`MiraWordsReveal`). A scroll the user made meanwhile wins; the
-    /// one move allowed is the scroll view's own, holding the page's end in
-    /// the card as the card grew.
-    private func revealWordsInView(_ ids: [CanvasItem.ID], _ proxy: ScrollViewProxy) {
-        guard !ids.isEmpty else { return }
-        let asked = scrollMemo.offset
-        let cover = revealCover
-        wordsScroll?.cancel()
-        wordsScroll = Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(350))
-            let scale = pageScale
-            let atEnd = scrollMemo.offset >= boardHeight * scale - visibleFrame.height - 1
-            guard !Task.isCancelled, visibleFrame.height > 0,
-                  abs(scrollMemo.offset - asked) < 1 || atEnd else { return }
-            let blocks = ids.compactMap { editor.item($0) }.map {
-                CGRect(x: $0.position.x - $0.size.width / 2, y: $0.position.y - $0.size.height / 2,
-                       width: $0.size.width, height: $0.size.height)
-            }
-            let shown = CGRect(x: 0, y: scrollMemo.offset / scale, width: MiraNoteConfig.pageWidth,
-                               height: visibleFrame.height / scale)
-            guard let offset = MiraWordsReveal.offset(
-                showing: blocks, visible: shown, coveredBelow: cover / scale, pageHeight: boardHeight
-            ) else { return }
-            // The twin that `scrollBack` scrolls to: it holds the scroll
-            // open while it runs (a selected element disables it).
-            restoreAnchor = CGPoint(x: MiraNoteConfig.pageWidth / 2, y: offset)
-            try? await Task.sleep(for: .milliseconds(20))
-            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) {
-                proxy.scrollTo(Self.restoreAnchorID, anchor: UnitPoint(x: 0.5, y: 0))
-            }
-            try? await Task.sleep(for: .milliseconds(300))
-            restoreAnchor = nil
-        }
-    }
-
     /// Owner's lead: once the writing ends, a page it scrolled up goes back
     /// to where it stood before the writing began (the block may stay
     /// selected).
@@ -669,7 +630,7 @@ struct CanvasBoardView: View {
 // MARK: - Gestures, menu, toast, sound
 
 extension CanvasBoardView {
-    // MARK: Kept scroll
+    // MARK: Kept scroll, Mira's words
 
     /// Back from the Sticker panel the page returns to where it stood, so
     /// what was added while looking further down lands in view.
@@ -689,6 +650,45 @@ extension CanvasBoardView {
             try? await Task.sleep(for: .milliseconds(300))
             restoreAnchor = nil
             resumed = true
+        }
+    }
+
+    /// Mira's new words come into the card's clear part, above her result
+    /// sheet (ios #358), as an edited element comes back into view: after
+    /// the reveal's wait, when the sheet has risen and the keyboard fallen,
+    /// so the card is the size it stays. Words already there leave the page
+    /// be (`MiraWordsReveal`). A scroll the user made meanwhile wins; the
+    /// one move allowed is the scroll view's own, holding the page's end in
+    /// the card as the card grew.
+    private func revealWordsInView(_ ids: [CanvasItem.ID], _ proxy: ScrollViewProxy) {
+        guard !ids.isEmpty else { return }
+        let asked = scrollMemo.offset
+        let cover = revealCover
+        wordsScroll?.cancel()
+        wordsScroll = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(350))
+            let scale = pageScale
+            let atEnd = scrollMemo.offset >= boardHeight * scale - visibleFrame.height - 1
+            guard !Task.isCancelled, visibleFrame.height > 0,
+                  abs(scrollMemo.offset - asked) < 1 || atEnd else { return }
+            let blocks = ids.compactMap { editor.item($0) }.map {
+                CGRect(x: $0.position.x - $0.size.width / 2, y: $0.position.y - $0.size.height / 2,
+                       width: $0.size.width, height: $0.size.height)
+            }
+            let shown = CGRect(x: 0, y: scrollMemo.offset / scale, width: MiraNoteConfig.pageWidth,
+                               height: visibleFrame.height / scale)
+            guard let offset = MiraWordsReveal.offset(
+                showing: blocks, visible: shown, coveredBelow: cover / scale, pageHeight: boardHeight
+            ) else { return }
+            // The twin that `scrollBack` scrolls to: it holds the scroll
+            // open while it runs (a selected element disables it).
+            restoreAnchor = CGPoint(x: MiraNoteConfig.pageWidth / 2, y: offset)
+            try? await Task.sleep(for: .milliseconds(20))
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) {
+                proxy.scrollTo(Self.restoreAnchorID, anchor: UnitPoint(x: 0.5, y: 0))
+            }
+            try? await Task.sleep(for: .milliseconds(300))
+            restoreAnchor = nil
         }
     }
 
