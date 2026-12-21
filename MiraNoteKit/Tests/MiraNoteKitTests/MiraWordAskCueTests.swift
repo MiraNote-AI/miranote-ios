@@ -118,11 +118,17 @@ final class MiraWordAskCueTests: XCTestCase {
         ("give me a shorter title", .shorten),
         ("compose a softer poem for this page", .polish),
         ("add a longer note about the cabin", .expand),
-        ("Write some softer words about the morning", .polish)
+        ("Write some softer words about the morning", .polish),
+        ("make me a softer caption", .polish),
+        ("draft a shorter title", .shorten),
+        ("suggest a shorter title", .shorten),
+        ("I need a shorter title", .shorten),
+        ("create a softer caption", .polish)
     ]
 
-    /// Asks that change the words already there. The last three have a
-    /// verb for writing, but name words the page has.
+    /// Asks that change the words already there. From "write the title
+    /// shorter" on, they have a verb for writing (or "make"), but name
+    /// words the page has.
     private let changeAsks: [(String, TextTransformMode)] = [
         ("make the caption softer", .polish),
         ("make it shorter", .shorten),
@@ -133,7 +139,9 @@ final class MiraWordAskCueTests: XCTestCase {
         ("can you expand this paragraph", .expand),
         ("write the title shorter", .shorten),
         ("put the caption in a softer tone", .polish),
-        ("add more to the text to make it longer", .expand)
+        ("add more to the text to make it longer", .expand),
+        ("I need the title shorter", .shorten),
+        ("make the title shorter", .shorten)
     ]
 
     /// xie yi-ge duan-yi-dian de biaoti; pei yi-ju wenrou-dian de wenzi;

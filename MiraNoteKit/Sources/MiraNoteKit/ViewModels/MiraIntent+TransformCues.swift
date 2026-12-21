@@ -27,8 +27,11 @@ extension MiraIntent {
     }
 
     /// Verbs that put words on the page, matched as whole words:
-    /// "rewrite this to be shorter" changes the words that are there.
-    private static let writingVerbs = ["write", "add", "compose", "put", "give me"]
+    /// "rewrite this to be shorter" changes the words that are there. "make"
+    /// alone is a rewrite ("make the title shorter"); "make me" asks for words.
+    private static let writingVerbs = [
+        "write", "add", "compose", "put", "give me", "make me", "draft", "create", "suggest", "need"
+    ]
 
     /// Nouns for words: the photo guard's, plus the kinds of words Mira
     /// writes. Chinese has no transform cues, so only the Latin ones count.
