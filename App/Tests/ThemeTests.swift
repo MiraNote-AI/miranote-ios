@@ -97,7 +97,7 @@ final class ThemeTests: XCTestCase {
             XCTAssertEqual(hex(theme.card), hex(original.card))
             XCTAssertEqual(hex(theme.title), hex(original.title))
         }
-        XCTAssertNil(Theme(appearance: .system).cardTitleFace, "System keeps Josefin")
+        XCTAssertNil(Theme(appearance: .system).cardTitleFace, "System keeps the UI face")
     }
 
     /// The bundled theme faces are registered (UIAppFonts).
@@ -106,6 +106,16 @@ final class ThemeTests: XCTestCase {
         XCTAssertEqual(ThemeFont.poppinsUIFont(size: 33, weight: 600).fontName, "Poppins-SemiBold")
         XCTAssertEqual(ThemeFont.poppinsUIFont(size: 16, weight: 500).fontName, "Poppins-Medium")
         XCTAssertEqual(ThemeFont.dmSansUIFont(size: 16, weight: 500).familyName, "DM Sans")
+    }
+
+    /// The Warm Light faces (#354): Mulish carries the UI at Josefin's
+    /// 1.0 em line box, Cormorant Garamond the hero; pages keep Josefin.
+    func testWarmLightFacesAreBundled() {
+        let sans = Sans.uiFont(size: 20, weight: 600, scaled: false)
+        XCTAssertEqual(sans.familyName, "Mulish")
+        XCTAssertEqual(sans.lineHeight, 20, accuracy: 0.5)
+        XCTAssertEqual(Display.uiFont(size: 46, weight: 500).familyName, "Cormorant Garamond")
+        XCTAssertEqual(PageSans.uiFont(size: 21, weight: 500).familyName, "Josefin Sans")
     }
 
     /// DM Sans is one variable font: the weight asked for is the instance

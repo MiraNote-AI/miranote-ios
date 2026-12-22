@@ -87,7 +87,7 @@ struct StaticPageView: View {
     /// A small ink tag at the element's top left, over everything.
     private func authorTag(_ name: String, on item: CanvasItem) -> some View {
         Text(verbatim: name)
-            .font(Sans.font(size: 11, weight: 700, scaled: false))
+            .font(PageSans.font(size: 11, weight: 700))
             .foregroundStyle(Palette.onInk)
             .lineLimit(1)
             .padding(.horizontal, 7)
@@ -175,7 +175,7 @@ struct StaticElementView: View {
             .accessibilityIdentifier("reading.sound.play")
 
             Text(clip.note.isEmpty ? CanvasElementView.timestamp(clip.duration) : clip.note)
-                .font(Sans.font(size: 13, weight: 500, scaled: false))
+                .font(PageSans.font(size: 13, weight: 500))
                 .foregroundStyle(Palette.ink)
                 .lineLimit(1)
                 .padding(.horizontal, 10)

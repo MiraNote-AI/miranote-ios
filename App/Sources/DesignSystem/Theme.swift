@@ -7,7 +7,7 @@ import UIKit
 /// the original Home; Forest (screen 01) and Sunlit Pop (02) redraw Home in
 /// their own colors and type. The screens the handoff draws no theme for take
 /// only the background, ink, muted text and primary button colors, in
-/// Josefin (Reading: around the page, never on it); the editor, its tool
+/// the UI face, Mulish (Reading: around the page, never on it); the editor, its tool
 /// bar, the composer and Mira chat stay on System. Values are the handoff's
 /// `layout.json`.
 struct Theme: Equatable {
@@ -169,8 +169,9 @@ struct Theme: Equatable {
     var hero: HomeText {
         switch appearance {
         case .system:
-            // Fraunces' own line box is ~7 pt taller than 1769_W05's.
-            return HomeText(font: .miraHero, color: Color(hex: 0x24221E), lineSpacing: -7)
+            // Cormorant Garamond 46 on a 1.0 em line (#354): its "y" and
+            // "b" need the full em; `heroGaps` keeps the block's footprint.
+            return HomeText(Display.uiFont(size: 46, weight: 500), Palette.ink, lineHeight: 1.0)
         case .forest:
             return HomeText(ThemeFont.playfairUIFont(size: 38), Color(hex: 0xF8ECD8), lineHeight: 1.02)
         case .sunlitPop:
@@ -183,7 +184,9 @@ struct Theme: Equatable {
     /// screen.png).
     var heroGaps: (above: CGFloat, below: CGFloat) {
         switch appearance {
-        case .system: return (0, 0)
+        // Cormorant's block is 12.5 pt taller than Fraunces' was: its caps
+        // start where Fraunces' did, and the Start button stays put.
+        case .system: return (-3, -9.5)
         case .forest: return (-1, 0)
         case .sunlitPop: return (-2, 8)
         }
@@ -231,7 +234,7 @@ struct Theme: Equatable {
         }
     }
 
-    /// The theme's card title face; System keeps Josefin Bold 22.
+    /// The theme's card title face; System keeps the UI face, Bold 22.
     var cardTitleFace: UIFont? {
         switch appearance {
         case .system: return nil
