@@ -1,10 +1,11 @@
 import XCTest
 
 /// #236: with limited photo access, photos picked through the system
-/// picker while an Editing pick imports queue behind it, as they do behind
-/// Add: the tool stays open until the last one lands, then the photo
-/// editor opens on the Editing pick. `-SYSTEM_PICKER_STUB` stands in for
-/// the out-of-process picker with one canned photo.
+/// picker while an Add imports queue behind it: the tool stays open until
+/// the last one lands, then the photo editor opens on the Add's first
+/// pick and walks every photo that landed, the queued one last (#314).
+/// `-SYSTEM_PICKER_STUB` stands in for the out-of-process picker with one
+/// canned photo.
 final class ImageEditingQueueUITests: XCTestCase {
     private var app: XCUIApplication!
 
@@ -47,23 +48,32 @@ final class ImageEditingQueueUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter().wait(for: [landed], timeout: timeout), .completed, message)
     }
 
-    func testASystemPickWhileEditingImportsLandsBeforeTheEditorOpens() {
+    func testASystemPickWhileAnAddImportsLandsBeforeTheEditorOpens() {
         any("image.library.photo.0").tap()
-        app.buttons["image.library.editing"].tap()
+        app.buttons["image.composer.add"].tap()
         let system = app.buttons["image.library.system"]
         XCTAssertTrue(system.isHittable, "the system picker stays offered while the pick imports")
         system.tap()
 
-        waitForPhotos(1, timeout: 6, "the Editing pick landed")
+        waitForPhotos(1, timeout: 6, "the Add's pick landed")
         XCTAssertTrue(any("image.library.grid").exists, "the tool stays open for the queued pick")
         XCTAssertFalse(app.buttons["photo.filter.bw"].exists, "the editor waits for the queued pick")
 
         waitForPhotos(2, timeout: 8, "the queued system pick landed too")
         XCTAssertTrue(app.buttons["photo.filter.bw"].waitForExistence(timeout: 5), "then the editor opens")
         XCTAssertFalse(any("image.library.grid").exists, "and the tool is closed")
-        let state = canvasState()
-        let first = (state["elements"] as? [[String: Any]] ?? []).first?["id"] as? String
-        XCTAssertNotNil(first)
-        XCTAssertEqual(state["photoEditing"] as? String, first, "on the Editing pick, not the queued one")
+        var state = canvasState()
+        let ids = (state["elements"] as? [[String: Any]] ?? []).compactMap { $0["id"] as? String }
+        XCTAssertEqual(ids.count, 2)
+        XCTAssertEqual(state["photoEditing"] as? String, ids.first, "on the Add's pick, not the queued one")
+        XCTAssertEqual(state["photoStep"] as? String, "1/2", "both landed photos are walked")
+        XCTAssertEqual(state["undoDepth"] as? Int, 2, "each import is still its own undo step")
+
+        app.buttons["nav.trailing"].tap()
+        XCTAssertTrue(app.staticTexts["Photo 2 of 2"].waitForExistence(timeout: 5))
+        state = canvasState()
+        XCTAssertEqual(state["photoEditing"] as? String, ids.last, "then the queued one")
+        app.buttons["nav.trailing"].tap()
+        XCTAssertTrue(app.miraComposer.waitForExistence(timeout: 5), "Done on the last one returns to the page")
     }
 }

@@ -105,7 +105,7 @@ final class RecentsScrollUITests: XCTestCase {
         scroll(to: 100)
         cell(100).tap()
         XCTAssertTrue(cell(100).isSelected, "the far photo is picked")
-        XCTAssertEqual(app.buttons["image.library.editing"].exists, true, "one pick offers Editing")
+        XCTAssertEqual(app.staticTexts["image.library.count"].label, "1 selected", "the one pick is counted")
     }
 
     func testAFarPhotoDragsOntoThePage() {
