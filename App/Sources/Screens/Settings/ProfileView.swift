@@ -99,7 +99,7 @@ struct ProfileView: View {
             .padding(.horizontal, 28)
 
             Text("Tap your avatar or name to edit")
-                .font(Sans.font(size: 13, weight: 500))
+                .font(Sans.font(size: 13, weight: 600))
                 .foregroundStyle(SettingsStyle.note)
                 .multilineTextAlignment(.center)
                 .frame(minHeight: 20)

@@ -458,7 +458,7 @@ private struct MiraBubbleRow: View {
             // 15 between the lines lands the secondary line at the design's
             // y61 (Josefin's iOS line box is shorter than the mock's).
             VStack(alignment: .leading, spacing: 15) {
-                Text(markdown ? ChatMarkdown.attributed(text) : AttributedString(text))
+                Text(markdown ? ChatMarkdown.body(text) : AttributedString(text))
                     .font(Sans.font(size: 16, weight: 400))
                     .foregroundStyle(Palette.ink)
                 if let secondary {
@@ -607,5 +607,22 @@ struct MiraMark: View {
             .frame(width: 36, height: 36)
             .background(Circle().fill(Palette.forest))
             .accessibilityHidden(true)
+    }
+}
+
+extension ChatMarkdown {
+    /// A reply in the 16 pt body, its bold runs set in Mulish Bold through
+    /// `Sans`: the bold SwiftUI derives from the registered face brings a
+    /// taller line box (#354).
+    static func body(_ text: String) -> AttributedString {
+        var styled = attributed(text)
+        let bold = styled.runs
+            .filter { $0.inlinePresentationIntent?.contains(.stronglyEmphasized) == true }
+            .map(\.range)
+        for range in bold {
+            styled[range].inlinePresentationIntent?.remove(.stronglyEmphasized)
+            styled[range].swiftUI.font = Sans.font(size: 16, weight: 700)
+        }
+        return styled
     }
 }

@@ -169,6 +169,12 @@ struct Theme: Equatable {
     var hero: HomeText {
         switch appearance {
         case .system:
+            // Cormorant has no CJK glyphs: Chinese keeps Fraunces, whose own
+            // line box is ~7 pt taller than 1769_W05's.
+            if Self.heroIsCJK {
+                return HomeText(font: Serif.font(size: 39, weight: 410, optical: 144),
+                                color: Palette.ink, lineSpacing: -7)
+            }
             // Cormorant Garamond 46 on a 1.0 em line (#354): its "y" and
             // "b" need the full em; `heroGaps` keeps the block's footprint.
             return HomeText(Display.uiFont(size: 46, weight: 500), Palette.ink, lineHeight: 1.0)
@@ -179,6 +185,9 @@ struct Theme: Equatable {
         }
     }
 
+    /// Whether the hero's copy is Chinese, which Cormorant can't set.
+    private static var heroIsCJK: Bool { AppSettings.shared.language == .simplifiedChinese }
+
     /// Added to System's gaps above and below the hero, so its glyphs and
     /// the Start button land where the design draws them (measured against
     /// screen.png).
@@ -186,7 +195,7 @@ struct Theme: Equatable {
         switch appearance {
         // Cormorant's block is 12.5 pt taller than Fraunces' was: its caps
         // start where Fraunces' did, and the Start button stays put.
-        case .system: return (-3, -9.5)
+        case .system: return Self.heroIsCJK ? (0, 0) : (-3, -9.5)
         case .forest: return (-1, 0)
         case .sunlitPop: return (-2, 8)
         }
