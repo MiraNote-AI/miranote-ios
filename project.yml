@@ -39,6 +39,9 @@ targets:
         UIAppFonts:
           - Fraunces.ttf
           - JosefinSans.ttf
+          # Warm Light (#354): the display face. Mulish.ttf, the UI face, is
+          # not listed: `Sans` registers it itself with Josefin's line box.
+          - CormorantGaramond.ttf
           - Raleway.ttf
           # The Background tool's curated sets (screen 05). Didot, Bodoni 72
           # and Optima ship with iOS; Raleway is above (also in the font row).
