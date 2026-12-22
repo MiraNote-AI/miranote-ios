@@ -45,7 +45,7 @@ final class ThemeTests: XCTestCase {
     /// Ink, button and button label of each theme.
     func testEachThemeTakesTheDesignColors() {
         let expected: [AppearanceChoice: [Int]] = [
-            .system: [0x2B2925, 0x2B2925, 0xFFF9F1],
+            .system: [0x2B2925, 0xA9483F, 0xFFFFFF],
             .forest: [0xF6EEDC, 0xD1B186, 0x17241D],
             .sunlitPop: [0x3E2934, 0xE56E64, 0xFFF9F3]
         ]

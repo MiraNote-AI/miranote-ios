@@ -598,14 +598,14 @@ private struct TypingBubble: View {
 }
 
 /// Mira's mark beside everything she says (handoff screens 02 and 06):
-/// a 36 pt ink circle, "M" in Josefin Bold 15.
+/// a 36 pt circle in the accent, "M" in Bold 15.
 struct MiraMark: View {
     var body: some View {
         Text("M")
             .font(Sans.font(size: 15, weight: 700))
             .foregroundStyle(Palette.onInk)
             .frame(width: 36, height: 36)
-            .background(Circle().fill(Palette.ink))
+            .background(Circle().fill(Palette.forest))
             .accessibilityHidden(true)
     }
 }

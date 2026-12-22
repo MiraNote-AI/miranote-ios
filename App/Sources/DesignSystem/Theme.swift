@@ -44,7 +44,7 @@ struct Theme: Equatable {
     /// Fill of a primary button (the Start button's color).
     var button: Color {
         switch appearance {
-        case .system: return Palette.ink
+        case .system: return Palette.forest
         case .forest: return Color(hex: 0xD1B186)
         case .sunlitPop: return Color(hex: 0xE56E64)
         }
@@ -200,7 +200,7 @@ struct Theme: Equatable {
         }
     }
 
-    var startLabel: Color { onButton(Palette.onInk) }
+    var startLabel: Color { onButton(.white) }
 
     var promptFont: Font {
         switch appearance {

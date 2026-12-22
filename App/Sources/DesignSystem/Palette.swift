@@ -9,11 +9,11 @@ enum Palette {
     static let ink = Color(hex: 0x2B2925)
     /// Labels on ink and on the action fill.
     static let onInk = Color(hex: 0xFFF9F1)
-    /// The accent: the selected tool, selected chips and toggles, links and
-    /// the way-forward labels.
-    static let forest = Color(hex: 0x414A32)
+    /// The accent (Warm Light's brick red): the selected tool, selected
+    /// chips and toggles, links, Mira's mark and the way-forward labels.
+    static let forest = Color(hex: 0xA9483F)
     /// Fill of the active tool in the bottom tool bar.
-    static let selectedTool = Color(hex: 0x414A32)
+    static let selectedTool = forest
     /// Fill of the action buttons (Save, Go, Generate, Save to Photos).
     static let action = ink
     /// Fill of an inactive tool in the bottom tool bar.

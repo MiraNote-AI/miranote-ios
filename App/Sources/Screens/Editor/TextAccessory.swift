@@ -34,8 +34,8 @@ enum TextSizeChoice: CaseIterable {
 }
 
 private enum Tokens {
-    /// Glyphs and labels: the accent (Warm Light, #354).
-    static let forest = Palette.forest
+    /// Glyphs and labels: ink (Warm Light, #354).
+    static let forest = Palette.ink
     /// Selection fills and rings: the accent.
     static let deepForest = Palette.selectedTool
     static let warmWhite = Color.white
