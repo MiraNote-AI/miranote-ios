@@ -34,9 +34,11 @@ enum TextSizeChoice: CaseIterable {
 }
 
 private enum Tokens {
-    static let forest = Color(hex: 0x293322)
-    static let deepForest = Color(hex: 0x24382D)
-    static let warmWhite = Color(hex: 0xFFFDF8)
+    /// Glyphs and labels: the accent (Warm Light, #354).
+    static let forest = Palette.forest
+    /// Selection fills and rings: the accent.
+    static let deepForest = Palette.selectedTool
+    static let warmWhite = Color.white
     static let linen = Color(hex: 0xF1EBDD)
     static let barRim = Color(hex: 0xDBCEBD)
     static let chipRim = Color(hex: 0xD6C8B5)
@@ -497,7 +499,7 @@ private struct FontChipBackground: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 10.715)
         if selected {
-            shape.fill(Tokens.forest)
+            shape.fill(Palette.selectedTool)
                 .shadow(color: Tokens.forest.opacity(0.12), radius: 5.7, y: 5)
         } else {
             shape.fill(Tokens.warmWhite.opacity(0.94))
@@ -624,7 +626,7 @@ struct RewriteRow: View {
                         } else {
                             Text(title(choice))
                                 .font(Sans.font(size: 14, weight: 500))
-                                .foregroundStyle(on ? Tokens.linen : Tokens.deepForest)
+                                .foregroundStyle(on ? Tokens.linen : Tokens.forest)
                         }
                     }
                     .frame(maxWidth: .infinity)

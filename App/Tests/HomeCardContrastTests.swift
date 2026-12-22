@@ -43,7 +43,7 @@ final class HomeCardContrastTests: XCTestCase {
     /// keep the design's colors; the tan card keeps its ink title.
     func testTheGreyAndOliveCardsKeepTheDesignColors() {
         XCTAssertEqual(hex(HomeCollectionCard.Style.cycle(0).card), 0x8F7E76, "grey")
-        XCTAssertEqual(hex(HomeCollectionCard.Style.cycle(2).card), 0x878476, "olive")
+        XCTAssertEqual(hex(HomeCollectionCard.Style.cycle(2).card), 0x877E76, "olive")
         XCTAssertEqual(hex(HomeCollectionCard.Style.cycle(3).title), hex(Palette.ink), "tan keeps its ink title")
     }
 }

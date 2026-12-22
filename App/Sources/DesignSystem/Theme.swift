@@ -66,7 +66,7 @@ struct Theme: Equatable {
     /// large Start label, as designed. A button on a light card keeps
     /// System's ink in every theme: a theme fill has almost no edge there.
     var smallButton: Color {
-        appearance == .forest ? button : Palette.ink
+        appearance == .forest ? button : Palette.action
     }
 
     /// Label of `smallButton`: System keeps each button's own.
@@ -83,7 +83,7 @@ struct Theme: Equatable {
 
     var circleFill: Color {
         switch appearance {
-        case .system: return Color.white.opacity(0.58)
+        case .system: return Color.white.opacity(0.95)
         case .forest: return Color(hex: 0x40584B).opacity(0.82)
         case .sunlitPop: return Color.white.opacity(0.86)
         }
@@ -144,7 +144,7 @@ struct Theme: Equatable {
 
     var wordmark: HomeText {
         switch appearance {
-        case .system: return HomeText(font: .miraLogo, color: Color(hex: 0x25231F))
+        case .system: return HomeText(font: .miraLogo, color: Palette.ink)
         case .forest: return HomeText(font: ThemeFont.dmSans(size: 17, weight: 700), color: ink)
         case .sunlitPop: return HomeText(font: ThemeFont.poppins(size: 17, weight: 600), color: ink)
         }
@@ -200,7 +200,7 @@ struct Theme: Equatable {
         }
     }
 
-    var startLabel: Color { onButton(Color(hex: 0xFFFAF3)) }
+    var startLabel: Color { onButton(Palette.onInk) }
 
     var promptFont: Font {
         switch appearance {
@@ -212,7 +212,7 @@ struct Theme: Equatable {
 
     var promptFill: Color {
         switch appearance {
-        case .system: return Color(hex: 0xF6F5F1)
+        case .system: return .white
         case .forest: return Color(hex: 0x2E4539)
         case .sunlitPop: return Color(hex: 0xFFF9F4)
         }

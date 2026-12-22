@@ -52,7 +52,7 @@ struct AppearanceView: View {
                     .resizable()
                     .frame(width: 82, height: 122)
                     .clipShape(RoundedRectangle(cornerRadius: 11))
-                    .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(Color(hex: 0xD8D5C9), lineWidth: 0.5))
+                    .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(Color(hex: 0xD9CBBE), lineWidth: 0.5))
                 VStack(alignment: .leading, spacing: 0) {
                     Text(choice.title)
                         .font(Sans.font(size: 18, weight: 600))

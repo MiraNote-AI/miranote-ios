@@ -96,12 +96,12 @@ extension View {
             clipShape(RoundedRectangle(cornerRadius: 6))
                 .padding(6)
                 .background(RoundedRectangle(cornerRadius: 10).fill(.white))
-                .shadow(color: Palette.ink.opacity(0.10), radius: 5, y: 2)
+                .shadow(color: PageColor.ink.opacity(0.10), radius: 5, y: 2)
         case .polaroid:
             clipShape(Rectangle())
                 .padding(EdgeInsets(top: 8, leading: 8, bottom: 26, trailing: 8))
                 .background(Rectangle().fill(.white))
-                .shadow(color: Palette.ink.opacity(0.14), radius: 7, y: 3)
+                .shadow(color: PageColor.ink.opacity(0.14), radius: 7, y: 3)
         }
     }
 }

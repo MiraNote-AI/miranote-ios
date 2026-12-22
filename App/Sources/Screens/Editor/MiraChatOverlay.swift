@@ -186,9 +186,9 @@ struct MiraChatOverlay: View {
                 .frame(height: 30)
                 .background(
                     Capsule()
-                        .fill(primary ? Palette.ink : (solid ? Color(hex: 0xF7F6F3) : Color.white.opacity(0.58)))
+                        .fill(primary ? Palette.action : (solid ? Color.white : Color.white.opacity(0.58)))
                         .overlay(Capsule().strokeBorder(
-                            primary ? Color(hex: 0x6C6C6C).opacity(0.42) : Color(hex: 0x929292).opacity(0.72),
+                            primary ? Color(hex: 0x776B61).opacity(0.42) : Color(hex: 0x9D9187).opacity(0.72),
                             lineWidth: 1
                         ))
                 )

@@ -115,8 +115,8 @@ struct SharedReportSheet: View {
             }
         }
         .padding(.horizontal, 14)
-        .background(RoundedRectangle(cornerRadius: 16).fill(Color(hex: 0xF6F4EF)))
-        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Color(hex: 0xD8D5C9), lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: 16).fill(Palette.paper))
+        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Color(hex: 0xD9CBBE), lineWidth: 1))
         noteField
         if let problem {
             Text(Self.text(problem))
@@ -188,8 +188,8 @@ struct SharedReportSheet: View {
                 .disabled(sending)
                 .accessibilityIdentifier("shared.report.note")
                 .padding(14)
-                .background(RoundedRectangle(cornerRadius: 14).fill(Color(hex: 0xF6F4EF)))
-                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color(hex: 0xD8D5C9), lineWidth: 1))
+                .background(RoundedRectangle(cornerRadius: 14).fill(Palette.paper))
+                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color(hex: 0xD9CBBE), lineWidth: 1))
                 .contentShape(RoundedRectangle(cornerRadius: 14))
                 .onTapGesture { noteFocused = true }
             // The server's count: Unicode scalars, after trimming.

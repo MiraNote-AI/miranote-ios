@@ -623,7 +623,7 @@ private struct PhotoEditSheet: View {
     @Bindable var controller: PhotoEditController
 
     var body: some View {
-        GlassSheet(title: "Photo Editing", border: Color(hex: 0xEEEEE9)) {
+        GlassSheet(title: "Photo Editing", border: Color(hex: 0xEEEBE9)) {
             VStack(alignment: .leading, spacing: 8) {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 14) {

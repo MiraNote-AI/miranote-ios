@@ -34,7 +34,7 @@ final class ThemeTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
 
-        XCTAssertEqual(hex(Theme(appearance: AppSettings(defaults: defaults).appearance).background), 0xF6F4E8,
+        XCTAssertEqual(hex(Theme(appearance: AppSettings(defaults: defaults).appearance).background), 0xFFF9F1,
                        "nothing stored: System")
         AppSettings(defaults: defaults).appearance = .forest
         XCTAssertEqual(hex(Theme(appearance: AppSettings(defaults: defaults).appearance).background), 0x182A24)
@@ -45,7 +45,7 @@ final class ThemeTests: XCTestCase {
     /// Ink, button and button label of each theme.
     func testEachThemeTakesTheDesignColors() {
         let expected: [AppearanceChoice: [Int]] = [
-            .system: [0x201E1C, 0x201E1C, 0xFFFAF3],
+            .system: [0x2B2925, 0x2B2925, 0xFFF9F1],
             .forest: [0xF6EEDC, 0xD1B186, 0x17241D],
             .sunlitPop: [0x3E2934, 0xE56E64, 0xFFF9F3]
         ]

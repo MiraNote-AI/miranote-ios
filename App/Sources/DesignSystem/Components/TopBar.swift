@@ -24,8 +24,8 @@ struct TopBar: View {
     /// The leading pill over the Mira chat's frosted scrim (screen 06):
     /// white@0.54 with a white rim and an ink label.
     var leadingOnGlass = false
-    /// Ink; forest (#293322) while a Mira result waits (screen 07).
-    var trailingFill = Palette.ink
+    /// The action fill; the accent while a Mira result waits (screen 07).
+    var trailingFill = Palette.action
 
     var body: some View {
         ZStack {
@@ -115,7 +115,7 @@ struct NavPill: ButtonStyle {
     var muted = false
     var surface = Surface.paper
     /// The prominent pill's fill.
-    var fill = Palette.ink
+    var fill = Palette.action
     /// The design's fixed pill width; nil sizes the pill to its label.
     var width: CGFloat?
 
@@ -138,10 +138,12 @@ struct NavPill: ButtonStyle {
             .minimumHitTarget()
     }
 
+    /// White over paper and chat: Warm Light's paper (#354) is too light for
+    /// the 72% and 62% frosts of before to show.
     private var frost: Double {
         switch surface {
-        case .paper: return 0.72
-        case .chat: return 0.62
+        case .paper: return 1
+        case .chat: return 1
         case .scrim: return 0.54
         }
     }

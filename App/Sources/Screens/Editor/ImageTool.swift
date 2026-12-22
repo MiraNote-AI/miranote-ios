@@ -206,7 +206,7 @@ struct ChoosePhotosSheet: View {
                 .font(Sans.font(size: 12, weight: 700))
                 .foregroundStyle(filled ? Palette.onInk : Palette.ink)
                 .frame(width: 94.55, height: 30)
-                .background(Capsule().fill(filled ? Palette.ink : Palette.paper))
+                .background(Capsule().fill(filled ? Palette.action : Palette.paper))
                 .minimumHitTarget()
         }
         .buttonStyle(.plain)

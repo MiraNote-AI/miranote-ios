@@ -91,7 +91,7 @@ enum PageExporter {
         format.scale = image.scale
         format.opaque = true
         return UIGraphicsImageRenderer(size: image.size, format: format).image { context in
-            UIColor(Palette.paper).setFill()
+            UIColor(PageColor.paper).setFill()
             context.fill(CGRect(origin: .zero, size: image.size))
             image.draw(at: .zero)
         }

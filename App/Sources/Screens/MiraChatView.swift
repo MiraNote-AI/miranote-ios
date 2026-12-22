@@ -393,7 +393,7 @@ extension MiraChatView {
                 .background(
                     Capsule()
                         .fill(Color.white.opacity(0.78))
-                        .overlay(Capsule().strokeBorder(Color(hex: 0x929292).opacity(0.72), lineWidth: 1))
+                        .overlay(Capsule().strokeBorder(Color(hex: 0x9D9187).opacity(0.72), lineWidth: 1))
                 )
                 .padding(.top, above)
                 .padding(.bottom, below)
@@ -422,7 +422,7 @@ extension MiraChatView {
                 .background(
                     Capsule()
                         .fill(Color.white.opacity(0.78))
-                        .overlay(Capsule().strokeBorder(Color(hex: 0x929292).opacity(0.72), lineWidth: 1))
+                        .overlay(Capsule().strokeBorder(Color(hex: 0x9D9187).opacity(0.72), lineWidth: 1))
                 )
                 .padding(.vertical, reach)
                 .contentShape(Rectangle())
@@ -555,11 +555,12 @@ private struct ChatPhoto: View {
     }
 }
 
-/// Mira's bubble surface: white at 48% with a white rim.
+/// Mira's bubble surface: white at 79% (48% before Warm Light's lighter
+/// paper, #354; as far from the paper as it was) with a white rim.
 private enum ChatBubbleShape {
     static var mira: some View {
         RoundedRectangle(cornerRadius: 28)
-            .fill(Color.white.opacity(0.48))
+            .fill(Color.white.opacity(0.79))
             .overlay(RoundedRectangle(cornerRadius: 28).strokeBorder(Color.white.opacity(0.72), lineWidth: 1))
     }
 }

@@ -21,8 +21,8 @@ struct ToolsOnboarding: View {
         (.sticker, "Decorate your memory"),
     ]
 
-    private static let secondary = Color(hex: 0x777267)
-    private static let rowBorder = Color(hex: 0xE8E4D9)
+    private static let secondary = Color(hex: 0x776E67)
+    private static let rowBorder = Color(hex: 0xE8E0D9)
 
     var body: some View {
         // Card-relative frames from the handoff: content inset 23, eyebrow
@@ -87,7 +87,7 @@ struct ToolsOnboarding: View {
         }
         .frame(maxWidth: .infinity)
         .frame(height: 62)
-        .background(RoundedRectangle(cornerRadius: 16).fill(Color(hex: 0xF1F0E7)))
+        .background(RoundedRectangle(cornerRadius: 16).fill(Palette.paper))
     }
 
     private func row(_ mode: EditorMode, _ detail: String) -> some View {
@@ -99,7 +99,7 @@ struct ToolsOnboarding: View {
                     .frame(width: 35, height: 35)
                     .background(
                         RoundedRectangle(cornerRadius: 10)
-                            .fill(mode == .background ? Palette.selectedTool : Color(hex: 0xF2F1E9))
+                            .fill(mode == .background ? Palette.selectedTool : Palette.paper)
                     )
                     .padding(.top, 7)
                 VStack(alignment: .leading, spacing: 8) {
@@ -153,7 +153,7 @@ struct ToolsOnboardingBar: View {
                     .font(.miraComposerAction)
                     .foregroundStyle(Palette.onInk)
                     .frame(width: 52, height: 34)
-                    .background(Capsule().fill(Palette.ink))
+                    .background(Capsule().fill(Palette.action))
             }
             .padding(.leading, 17)
             .padding(.trailing, 19)
