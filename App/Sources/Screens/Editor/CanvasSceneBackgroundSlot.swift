@@ -175,9 +175,10 @@ private struct BackgroundRowView: View {
     let onKeep: () -> Void
     let onCustomColor: (PageColorRequest) -> Void
 
-    /// The handoff's page colors (screen 05), stored as "#RRGGBB".
+    /// The handoff's page colors (screen 05), stored as "#RRGGBB"; Sand,
+    /// first, is what a new page wears (`Memory.newPageColor`).
     static let pageSwatches: [(hex: String, name: String)] = [
-        ("#F6F4E8", "Paper"), ("#F4E0D1", "Blush"), ("#D6E3D4", "Sage"),
+        ("#F5EBE1", "Sand"), ("#F6F4E8", "Paper"), ("#F4E0D1", "Blush"), ("#D6E3D4", "Sage"),
         ("#D1E0F0", "Sky"), ("#E6D9F0", "Lilac")
     ]
 

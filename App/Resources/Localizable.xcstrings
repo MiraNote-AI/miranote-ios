@@ -7929,6 +7929,18 @@
         }
       }
     },
+    "Sand" : {
+      "comment" : "Page color swatch.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沙色"
+          }
+        }
+      }
+    },
     "Saturday" : {
       "comment" : "Photo trigger CONTENT (always Chinese): weekday, in the push body.",
       "extractionState" : "manual",
