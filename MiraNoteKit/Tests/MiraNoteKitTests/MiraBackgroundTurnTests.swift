@@ -135,7 +135,9 @@ final class MiraBackgroundTurnTests: XCTestCase {
         }
         XCTAssertEqual(receipt.changed, "Cleared the background.")
         XCTAssertEqual(editor.memory.backgroundFileName, "")
+        XCTAssertEqual(editor.memory.pageColorName, Memory.newPageColor, "it lands on sand (#354)")
         editor.undo()
         XCTAssertEqual(editor.memory.backgroundFileName, "bg.png")
+        XCTAssertEqual(editor.memory.pageColorName, "")
     }
 }

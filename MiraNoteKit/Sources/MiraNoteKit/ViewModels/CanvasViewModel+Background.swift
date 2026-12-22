@@ -80,11 +80,22 @@ extension CanvasViewModel {
         memory.backgroundSummary = look.backgroundSummary
     }
 
-    /// Back to the default gradient: no page color, no painting. One undo.
+    /// Back to the gradient: no page color, no painting. One undo. The
+    /// Background tool's Default (slash) dot.
     public func resetPageBackground() {
         guard !memory.pageColorName.isEmpty || !memory.backgroundFileName.isEmpty else { return }
         beginChange()
         memory.pageColorName = ""
+        memory.backgroundFileName = ""
+        memory.backgroundSummary = ""
+    }
+
+    /// Mira's "remove the background": back to the sand a new page starts
+    /// on (#354), painting gone. One undo; nothing on a page already there.
+    public func clearPageBackground() {
+        guard memory.pageColorName != Memory.newPageColor || !memory.backgroundFileName.isEmpty else { return }
+        beginChange()
+        memory.pageColorName = Memory.newPageColor
         memory.backgroundFileName = ""
         memory.backgroundSummary = ""
     }

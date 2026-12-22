@@ -41,14 +41,9 @@ final class BackgroundUITests: XCTestCase {
 
     func testClearBackgroundReceipts() {
         startMemory()
-        // A new page starts on sand (#354); Default puts it on the gradient.
-        app.openBackgroundRow("color")
-        let byDefault = app.buttons["background.color.default"]
-        XCTAssertTrue(byDefault.waitForExistence(timeout: 5))
-        byDefault.tap()
-        app.closeBackground()
-        // On a default page there is nothing to clear, and the receipt says
-        // so rather than claiming a change it cannot revert (#87).
+        // On a default page (a new page's sand, #354) there is nothing to
+        // clear, and the receipt says so rather than claiming a change it
+        // cannot revert (#87).
         ask("remove the background")
         XCTAssertTrue(
             app.staticTexts["Already on the default background."].waitForExistence(timeout: 8))

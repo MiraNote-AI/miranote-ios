@@ -283,6 +283,7 @@ final class MiraCanvasTurnTests: XCTestCase {
         chat.reply = "Cleared."
         chat.backgroundRequest = .clear
         let board = editor()
+        board.setPageColor(Memory.newPageColor)
         board.setPaper(.grid)
         let mira = coordinator(chat)
 
@@ -328,8 +329,8 @@ final class MiraCanvasTurnTests: XCTestCase {
         guard case .idle = mira.phase else { return XCTFail("the receipt should dismiss on an edit") }
     }
 
-    // "Remove the background" means the default page, like the Default chip:
-    // a solid page color goes too, and Revert brings back exactly that.
+    // "Remove the background" means the default page, sand (#354): a solid
+    // page color goes too, and Revert brings back exactly that.
     func testClearingTheBackgroundAlsoClearsAPageColor() async {
         var chat = ScriptedChat()
         chat.reply = "Cleared."
@@ -342,7 +343,7 @@ final class MiraCanvasTurnTests: XCTestCase {
         mira.ask("remove the background", editor: board)
         await waitUntil { if case .receipt = mira.phase { return true }; return false }
 
-        XCTAssertEqual(board.memory.pageColorName, "")
+        XCTAssertEqual(board.memory.pageColorName, Memory.newPageColor)
         board.undo()
         XCTAssertEqual(board.memory.pageColorName, "#E5D9F0", "Revert restores the color")
         XCTAssertEqual(board.memory.paper, .grid, "and never the user's earlier paper step")
@@ -363,7 +364,7 @@ final class MiraCanvasTurnTests: XCTestCase {
         mira.ask("get rid of the backdrop", editor: board)
         await waitUntil { if case .receipt = mira.phase { return true }; return false }
 
-        XCTAssertEqual(board.memory.pageColorName, "")
+        XCTAssertEqual(board.memory.pageColorName, Memory.newPageColor)
         XCTAssertTrue(mira.receiptCanRevert)
         board.undo()
         XCTAssertEqual(board.memory.pageColorName, "#E5D9F0")
@@ -375,6 +376,7 @@ final class MiraCanvasTurnTests: XCTestCase {
         chat.reply = "Done."
         chat.backgroundRequest = .clear
         let board = editor()
+        board.setPageColor(Memory.newPageColor)
         board.setPaper(.dot)
         let count = board.changeCount
         let mira = coordinator(chat)

@@ -44,4 +44,41 @@ final class NewPageColorTests: XCTestCase {
         _ = sand.addText("small words", at: CGPoint(x: 100, y: 100))
         XCTAssertTrue(coordinator.suggestions(for: sand).contains(MiraCanvasCoordinator.changeBackgroundChip))
     }
+
+    // Mira's clear lands on sand, from the gradient or a painted, colored
+    // page, in one undo step.
+    func testMiraClearLandsOnSand() {
+        let gradient = CanvasViewModel(memory: Memory())
+        gradient.clearPageBackground()
+        XCTAssertEqual(gradient.memory.pageColorName, Memory.newPageColor, "a saved gradient page turns sand")
+        gradient.undo()
+        XCTAssertEqual(gradient.memory.pageColorName, "")
+
+        var memory = Memory(backgroundFileName: "dusk.png", backgroundSummary: "a dusk sky")
+        memory.pageColorName = "#E5D9F0"
+        let painted = CanvasViewModel(memory: memory)
+        painted.clearPageBackground()
+        XCTAssertEqual(painted.memory.pageColorName, Memory.newPageColor)
+        XCTAssertEqual(painted.memory.backgroundFileName, "")
+        XCTAssertEqual(painted.memory.backgroundSummary, "")
+        painted.undo()
+        XCTAssertEqual(painted.memory.pageColorName, "#E5D9F0")
+        XCTAssertEqual(painted.memory.backgroundFileName, "dusk.png")
+    }
+
+    func testMiraClearOnPlainSandChangesNothing() {
+        let editor = CanvasViewModel(memory: HomeViewModel().startMemory())
+        editor.clearPageBackground()
+        XCTAssertEqual(editor.memory.pageColorName, Memory.newPageColor)
+        XCTAssertFalse(editor.canUndo, "no empty undo step")
+    }
+
+    // The Background tool's slash dot still means the gradient.
+    func testToolResetStillGoesToTheGradient() {
+        let editor = CanvasViewModel(memory: HomeViewModel().startMemory())
+        editor.resetPageBackground()
+        XCTAssertEqual(editor.memory.pageColorName, "")
+        editor.undo()
+        XCTAssertEqual(editor.memory.pageColorName, Memory.newPageColor)
+    }
 }
