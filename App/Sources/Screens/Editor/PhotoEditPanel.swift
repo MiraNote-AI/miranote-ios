@@ -363,6 +363,9 @@ extension PhotoEditController {
         guard previewFile == file else { return }
         cutoutPreview = lifted.map { UIImage(cgImage: $0) }
     }
+
+    /// The Cutout step shows its preview row.
+    var showsCutoutPreview: Bool { wordsFor == .cutout && cutoutPreview != nil }
 }
 
 /// The photo editors in use, one per photo. Done during an AI edit keeps
@@ -439,14 +442,25 @@ struct PhotoEditOverlay: View {
     var steps: PhotoEditSteps?
     var onSkip: () -> Void = {}
 
+    /// The sheet's laid-out height: the stage's room is what is left.
+    @State private var sheetHeight: CGFloat = 0
+    private static let stageToSheet: CGFloat = 30
+
     var body: some View {
         GeometryReader { geo in
-            VStack(spacing: 30) {
+            VStack(spacing: Self.stageToSheet) {
                 Spacer(minLength: 0)
+                // The Cutout preview row grows the sheet: the stage gives up
+                // what the sheet then lacks, so the sheet stays clear of the
+                // tool bar (follow-up 1) -- by no more than the row's height,
+                // so without the row, or under a keyboard, nothing changes.
                 PhotoEditStage(
-                    controller: controller, original: original, edited: edited, width: geo.size.width
+                    controller: controller, original: original, edited: edited, width: geo.size.width,
+                    room: geo.size.height - sheetHeight - Self.stageToSheet,
+                    givesUpAtMost: controller.showsCutoutPreview ? PhotoEditSheet.previewRowRoom : 0
                 )
                 PhotoEditSheet(controller: controller, steps: steps, onSkip: onSkip)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { sheetHeight = $0 }
             }
         }
         // The preview is lifted as the editor opens, not when Cutout is
@@ -461,6 +475,10 @@ private struct PhotoEditStage: View {
     let edited: Bool
     /// The sheet's width: the lifted photo is at most this wide.
     let width: CGFloat
+    /// The height above the sheet. With `givesUpAtMost` above zero the
+    /// photo shrinks to fit it, by at most that much.
+    var room: CGFloat = .infinity
+    var givesUpAtMost: CGFloat = 0
 
     @GestureState private var holding = false
     @State private var pressBegan: Date?
@@ -506,8 +524,17 @@ private struct PhotoEditStage: View {
 
     // MARK: Photo
 
-    /// Aspect-true inside the design's box, full sheet width at most.
+    /// The design's size, shorter only when the sheet needs the room.
     private var photoSize: CGSize {
+        let design = designSize
+        // 23: the cluster's rise above the photo.
+        let limit = max(design.height - givesUpAtMost, room - 23, 0)
+        guard design.height > limit else { return design }
+        return CGSize(width: (design.width * limit / design.height).rounded(), height: limit.rounded(.down))
+    }
+
+    /// Aspect-true inside the design's box, full sheet width at most.
+    private var designSize: CGSize {
         let boxWidth = width
         let boxHeight = (boxWidth * Self.boxAspect).rounded()
         guard let image = uiImage(controller.currentRef), image.size.height > 0 else {
@@ -668,6 +695,11 @@ private struct PhotoEditSheet: View {
     let steps: PhotoEditSteps?
     var onSkip: () -> Void
 
+    /// The Cutout preview's tile, and what its row adds to the sheet (the
+    /// tile and the stack's 8 pt spacing).
+    static let previewTile: CGFloat = 64
+    static let previewRowRoom: CGFloat = previewTile + 8
+
     private var position: String? {
         guard let steps, steps.showsPosition else { return nil }
         return String(appCopy: "Photo \(steps.position) of \(steps.count)")
@@ -690,7 +722,7 @@ private struct PhotoEditSheet: View {
                 }
                 .padding(.horizontal, -21)
 
-                if controller.wordsFor == .cutout, let preview = controller.cutoutPreview {
+                if controller.showsCutoutPreview, let preview = controller.cutoutPreview {
                     cutoutPreview(preview)
                 }
 
@@ -702,6 +734,10 @@ private struct PhotoEditSheet: View {
                 }
             }
         }
+        // One element for the sheet's frame (tests check it clears the tool
+        // bar); the tiles inside keep their own.
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("photo.sheet")
         .overlay(alignment: .topTrailing) {
             if steps != nil {
                 // On the title's row, where Recents offered Editing.
@@ -723,12 +759,13 @@ private struct PhotoEditSheet: View {
                 .resizable()
                 .scaledToFit()
                 .padding(6)
-                .frame(width: 64, height: 64)
+                .frame(width: Self.previewTile, height: Self.previewTile)
                 .background(RoundedRectangle(cornerRadius: Metrics.imageCorner).fill(Palette.cardFill))
             Text("Cutout preview")
                 .font(.miraLabel)
                 .foregroundStyle(Palette.textSecondary)
         }
+        .frame(height: Self.previewTile)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("photo.cutout.preview")
         .transition(.opacity)
