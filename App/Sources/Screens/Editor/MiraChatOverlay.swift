@@ -110,7 +110,10 @@ struct MiraChatOverlay: View {
                 Text(caption)
                     .font(.miraCaption)
                     .foregroundStyle(Palette.textSecondary)
-                    .lineLimit(2)
+                    // A kept take's caption (#311) takes three lines at
+                    // the largest text size, or for the rate limit's
+                    // reason at any; four leaves one to spare.
+                    .lineLimit(4)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, Metrics.chromeInset)
                     .padding(.bottom, 6)
