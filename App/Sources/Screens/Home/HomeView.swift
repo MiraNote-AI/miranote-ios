@@ -3,9 +3,9 @@ import SwiftUI
 
 /// Home K (#354): the jar, wordmark and settings/profile chips; the
 /// left-aligned hero; the latest-memory card with today's date in its
-/// notch; the ask bar; "COLLECTIONS" with its New collection pill over a
-/// grid of picture tiles; then the shared notices, "Recently deleted" and
-/// the trigger entry. "Start a memory" floats above the bottom edge, the
+/// notch; the ask bar; the shared notices; "COLLECTIONS" with its New
+/// collection pill over a grid of picture tiles; then "Recently deleted"
+/// and the trigger entry. "Start a memory" floats above the bottom edge, the
 /// page scrolling behind it through a fade. Forest and Sunlit Pop draw the
 /// same layout in their colors and type (see `Theme`).
 struct HomeView: View {
@@ -51,6 +51,19 @@ struct HomeView: View {
     /// The jar's pile as a cover opened over Home: its header jar shows it
     /// until the cover closes (`headerJar`).
     @State var coveredPile: JarPile?
+    /// The latest page and the collections as a cover opened over Home:
+    /// Home shows them until it closes, so the editor's autosaves draw
+    /// nothing on Home underneath.
+    @State private var coveredShelf: Shelf?
+
+    struct Shelf: Equatable {
+        let latest: LatestPage?
+        let collections: [MemoryCollection]
+    }
+
+    private var liveShelf: Shelf {
+        Shelf(latest: viewModel.library.latestPage, collections: viewModel.collections)
+    }
 
     /// A warm grey (#8F8477), the old dateline's; Settings' chrome uses it.
     static let dateColor = Color(hex: 0x8F8477)
@@ -59,7 +72,10 @@ struct HomeView: View {
     static let top = "home.top"
 
     var body: some View {
-        ScrollViewReader { scroller in
+        let shelf = coveredShelf ?? liveShelf
+        // Read here, as the old dateline did: new each time Home is drawn.
+        let today = HomeToday(.now)
+        return ScrollViewReader { scroller in
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 0) {
                     header
@@ -67,22 +83,23 @@ struct HomeView: View {
                         .padding(.bottom, 14)
                     hero
                         .padding(.bottom, 14)
-                    if let latest = viewModel.library.latestPage {
-                        HomeLatestCard(latest: latest) { onOpenPage(latest) }
+                    if let latest = shelf.latest {
+                        HomeLatestCard(latest: latest, today: today, paused: covered) { onOpenPage(latest) }
+                            .equatable()
                             .padding(.bottom, 16)
                     } else {
-                        HomeDateTab(notched: false)
+                        HomeDateTab(today: today, notched: false)
                             .padding(.leading, 1)
                             .padding(.bottom, 10)
                     }
                     promptBar
                         .anchorPreference(key: JarAnchorKey.self, value: .bounds) { .init(askBar: $0) }
                         .padding(.bottom, 16)
+                    SharedRemovalNotices()
                     collectionsRow
                         .padding(.bottom, 12)
-                    grid
+                    grid(shelf.collections)
                         .padding(.bottom, 22)
-                    SharedRemovalNotices()
 
                     if !viewModel.trash.isEmpty {
                         Button {
@@ -132,6 +149,7 @@ struct HomeView: View {
             .task(id: arrivingStar?.id) { await landArrivingStar(scroller) }
         }
         .task(id: dressRound) { await dressTheJar() }
+        .onChange(of: covered, initial: true) { coveredShelf = covered ? liveShelf : nil }
         // A tap during the fold skips to the landing, and still does what
         // it tapped (the jar opens, a page starts).
         .simultaneousGesture(TapGesture().onEnded { finishFold() })
@@ -154,6 +172,10 @@ struct HomeView: View {
         .sharedCollectionDestinations()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("home.root")
+        // Under a full-screen cover Home is out of reach, VoiceOver's
+        // included: its words (the latest page's title) are not read
+        // there or found by a query meant for the cover.
+        .accessibilityHidden(covered)
         #if DEBUG
         // UI tests read the theme Home is drawn in (VoiceOver users of a
         // release build are not read it).
@@ -352,18 +374,19 @@ struct HomeView: View {
         .contentShape(Capsule())
     }
 
-    private var grid: some View {
+    private func grid(_ collections: [MemoryCollection]) -> some View {
         let columns = [
             GridItem(.flexible(), spacing: 12),
             GridItem(.flexible(), spacing: 12)
         ]
         return LazyVGrid(columns: columns, alignment: .leading, spacing: 15) {
-            ForEach(Array(viewModel.collections.enumerated()), id: \.element.id) { index, collection in
+            ForEach(Array(collections.enumerated()), id: \.element.id) { index, collection in
                 Button {
                     onOpenCollection(collection)
                 } label: {
                     HomeTile(title: collection.title, pageCount: collection.memories.count,
-                             newest: collection.newestPage, style: theme.card(index))
+                             newest: collection.newestPage, style: theme.card(index), paused: covered)
+                        .equatable()
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(collection.title)
@@ -371,7 +394,7 @@ struct HomeView: View {
                 .accessibilityIdentifier("collection.\(collection.title)")
             }
             // Shared collections, after the journal's (ios #319).
-            SharedHomeCards(after: viewModel.collections.count)
+            SharedHomeCards(after: collections.count, paused: covered)
         }
     }
 }

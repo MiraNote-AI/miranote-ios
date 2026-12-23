@@ -136,10 +136,15 @@ struct Theme: Equatable {
     /// Home's titles (the latest page, the collection names): Cormorant
     /// Garamond, or the theme's hero face.
     func homeSerif(size: CGFloat, weight: CGFloat) -> Font {
+        Font(homeSerifUIFont(size: size, weight: weight))
+    }
+
+    /// `homeSerif`'s face, for measuring.
+    func homeSerifUIFont(size: CGFloat, weight: CGFloat) -> UIFont {
         switch appearance {
-        case .system: return Display.font(size: size, weight: weight)
-        case .forest: return Font(ThemeFont.playfairUIFont(size: size))
-        case .sunlitPop: return ThemeFont.poppins(size: size * 0.8, weight: weight)
+        case .system: return Display.uiFont(size: size, weight: weight)
+        case .forest: return ThemeFont.playfairUIFont(size: size)
+        case .sunlitPop: return ThemeFont.poppinsUIFont(size: size * 0.8, weight: weight)
         }
     }
 
@@ -262,10 +267,10 @@ struct Theme: Equatable {
         case .system: return HomeTile.Style.cycle(index)
         case .forest:
             let cards: [UInt32] = [0x4C6556, 0x50685E, 0x365A4C, 0x6D594B]
-            return HomeTile.Style(card: Color(hex: cards[index % 4]), title: Color(hex: 0xF8ECD8))
+            return HomeTile.Style(card: Color(hex: cards[index % 4]))
         case .sunlitPop:
             let cards: [UInt32] = [0xF1C6D1, 0xD8C5EA, 0xBBDCC8, 0xF7DFAF]
-            return HomeTile.Style(card: Color(hex: cards[index % 4]), title: Color(hex: 0x422C39))
+            return HomeTile.Style(card: Color(hex: cards[index % 4]))
         }
     }
 }

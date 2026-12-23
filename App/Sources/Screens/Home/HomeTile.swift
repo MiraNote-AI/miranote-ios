@@ -3,26 +3,23 @@ import SwiftUI
 
 /// One collection in Home's grid (Home K, #354): a rounded picture of its
 /// newest page -- that page's photo, or the page itself cropped to the
-/// tile -- with the name and "2 pages · 20 Dec" under it. An empty
-/// collection is a plain tile in its card color.
-struct HomeTile: View {
+/// tile -- with the name and "2 pages · Dec 20" under it. An empty
+/// collection is a plain tile in its card color, "No pages here yet."
+/// under its name. Drawn again only when what it shows changes.
+struct HomeTile: View, Equatable {
     static let height: CGFloat = 132
     static let corner: CGFloat = 20
 
-    /// An empty collection's tile, cycled by grid position.
-    struct Style {
+    /// An empty collection's tile color, cycled by grid position: the drawn
+    /// card colors (grey, olive, taupe, tan).
+    struct Style: Equatable {
         let card: Color
-        /// Its copy (Bold 19: WCAG large text, 3:1 on the card).
-        var title = Palette.onInk
 
-        /// Accessibility deviation (decided 2026-10-15, as dev had it):
-        /// grey and olive keep the drawn card colors under a paper title
-        /// (3.5 and 3.4:1), the tan card takes an ink title (7:1).
         static func cycle(_ index: Int) -> Style {
             switch index % 4 {
             case 1: return Style(card: Color(hex: 0x414A32))
             case 2: return Style(card: Color(hex: 0x877E76))
-            case 3: return Style(card: Color(hex: 0xC1A47E), title: Palette.ink)
+            case 3: return Style(card: Color(hex: 0xC1A47E))
             default: return Style(card: Color(hex: 0x8F7E76))
             }
         }
@@ -33,6 +30,8 @@ struct HomeTile: View {
     /// The newest page; nil for an empty collection.
     let newest: Memory?
     let style: Style
+    /// A cover is over Home: the picture draws nothing new (`HomePicture`).
+    let paused: Bool
     /// A shared collection (ios #319): the people mark on the tile, and
     /// the "New" dot while a page changed since the last look.
     var shared = false
@@ -56,15 +55,15 @@ struct HomeTile: View {
                         .strokeBorder(theme.homeRing.opacity(0.22), lineWidth: 0.5)
                 )
                 .overlay(alignment: .topTrailing) { sharedMarks }
-            Text(title)
-                .font(theme.homeSerif(size: 19, weight: 600))
-                .foregroundStyle(theme.ink)
-                .lineLimit(1)
+            // Two lines at the larger text sizes rather than cut short.
+            HomeTitle(text: title, size: 19)
                 .padding(.top, 9)
+            // Shrinks before it would lose the date.
             Text(HomeCopy.tileMeta(pages: pageCount, newest: newest?.memoryDate))
                 .font(theme.homeSans(size: 12, weight: 600))
                 .foregroundStyle(theme.muted(Palette.textSecondary))
                 .lineLimit(1)
+                .minimumScaleFactor(0.7)
                 .padding(.top, 3)
         }
         .contentShape(Rectangle())
@@ -72,15 +71,10 @@ struct HomeTile: View {
 
     @ViewBuilder private var picture: some View {
         if let newest {
-            HomePagePicture(memory: newest)
+            HomePicture(memory: newest, photo: true, paused: paused)
+                .equatable()
         } else {
-            Text("No pages here yet.")
-                .font(theme.homeSans(size: 19, weight: 700))
-                .foregroundStyle(style.title)
-                .lineLimit(3)
-                .minimumScaleFactor(0.7)
-                .padding(16)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            Color.clear
         }
     }
 
@@ -98,44 +92,166 @@ struct HomeTile: View {
             .padding(8)
         }
     }
-}
 
-/// A page's picture on a tile: its photo filling the tile, else the page
-/// at the tile's width, its top showing.
-struct HomePagePicture: View {
-    let memory: Memory
-
-    var body: some View {
-        if let photo = memory.tilePhoto,
-           let image = CanvasImageCache.image(fileName: photo.fileName, filterName: photo.filterName,
-                                              store: ImageFileStore(), maxPixels: CanvasImageCache.displayPixels) {
-            Color.clear
-                .overlay {
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFill()
-                }
-                .clipped()
-                .accessibilityHidden(true)
-        } else {
-            HomePageSheet(memory: memory)
-        }
+    static func == (lhs: HomeTile, rhs: HomeTile) -> Bool {
+        lhs.title == rhs.title && lhs.pageCount == rhs.pageCount && lhs.newest == rhs.newest
+            && lhs.style == rhs.style && lhs.paused == rhs.paused
+            && lhs.shared == rhs.shared && lhs.isNew == rhs.isNew
     }
 }
 
-/// A page drawn at the width it is given, top aligned and clipped to the
-/// frame; it takes no touches (a twin of `PageCoverView`'s drawing).
-struct HomePageSheet: View {
-    let memory: Memory
+/// A Home title in `homeSerif` SemiBold, up to two lines; a word too wide
+/// for its column is set smaller to stay whole (`HomeCopy.fittedSize`).
+struct HomeTitle: View {
+    let text: String
+    let size: CGFloat
+
+    @Environment(\.theme) private var theme
+    @State private var width: CGFloat = 0
 
     var body: some View {
-        GeometryReader { proxy in
-            StaticPageView(memory: memory, designWidth: MiraNoteConfig.pageWidth, showsSound: false)
-                .scaleEffect(proxy.size.width / MiraNoteConfig.pageWidth, anchor: .topLeading)
+        let face = theme.homeSerifUIFont(size: size, weight: 600)
+        Text(text)
+            .font(Font(face.withSize(HomeCopy.fittedSize(text, font: face, width: width))))
+            .foregroundStyle(theme.ink)
+            .lineLimit(2)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+}
+
+/// Home's pictures of pages (#354): a tile's photo, or the top of the
+/// page, drawn once into a bitmap and kept by page id with the page as it
+/// was drawn. Home shows only these bitmaps: no page is laid out in its
+/// body and none of a page's words are in its tree, a change of Home's own
+/// (the jar's dresses, a fold) draws no page again, and nothing is drawn
+/// or decoded while a cover is over Home (`HomePicture.paused`).
+@MainActor
+enum HomePictures {
+    struct Picture {
+        let image: UIImage
+        /// The tile's photo, centred; else the page's top, top aligned.
+        let isPhoto: Bool
+    }
+
+    /// The page's top that is drawn: the latest card's sheet, 150 x 214;
+    /// a tile shows less of it.
+    static let aspect: CGFloat = 214 / 150
+    /// Pixels across: a tile, the widest picture, at 3x.
+    nonisolated private static let pixelWidth: CGFloat = 540
+
+    private final class Kept {
+        let memory: Memory
+        let picture: Picture
+        init(memory: Memory, picture: Picture) {
+            self.memory = memory
+            self.picture = picture
         }
-        .clipped()
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+    }
+
+    private static let kept: NSCache<NSString, Kept> = {
+        let cache = NSCache<NSString, Kept>()
+        cache.countLimit = 48
+        return cache
+    }()
+
+    private static func key(_ id: Memory.ID, photo: Bool) -> NSString {
+        "\(id.uuidString)|\(photo)" as NSString
+    }
+
+    /// The picture kept for this page as it is now; nil if it was never
+    /// drawn or the page changed since.
+    static func cached(_ memory: Memory, photo: Bool) -> Picture? {
+        guard let entry = kept.object(forKey: key(memory.id, photo: photo)), entry.memory == memory else { return nil }
+        return entry.picture
+    }
+
+    /// A picture is being drawn: the next one waits a frame.
+    private static var drawing = false
+
+    /// Draws and keeps the page's picture, one at a time. `photo`: the
+    /// tile's photo, decoded off the main thread; a missing or undecodable
+    /// one gives the page's top instead, kept the same way, so it is not
+    /// looked for again until the page changes.
+    static func draw(_ memory: Memory, photo: Bool) async -> Picture? {
+        while drawing {
+            do { try await Task.sleep(for: .milliseconds(17)) } catch { return nil }
+        }
+        if let picture = cached(memory, photo: photo) { return picture }
+        drawing = true
+        defer { drawing = false }
+        #if DEBUG
+        RenderCounters.homePictureDraws += 1
+        #endif
+        var picture: Picture?
+        if photo, let ref = memory.tilePhoto {
+            let image = await Task.detached(priority: .userInitiated) {
+                CanvasImageCache.image(fileName: ref.fileName, filterName: ref.filterName,
+                                       store: ImageFileStore(), maxPixels: pixelWidth)
+            }.value
+            picture = image.map { Picture(image: $0, isPhoto: true) }
+        }
+        if picture == nil {
+            picture = render(memory).map { Picture(image: $0, isPhoto: false) }
+        }
+        if let picture {
+            kept.setObject(Kept(memory: memory, picture: picture), forKey: key(memory.id, photo: photo))
+        }
+        return picture
+    }
+
+    private static func render(_ memory: Memory) -> UIImage? {
+        let width = MiraNoteConfig.pageWidth
+        let renderer = ImageRenderer(content: StaticPageView(memory: memory, designWidth: width, showsSound: false)
+            .frame(width: width, height: width * aspect, alignment: .top)
+            .clipped())
+        renderer.scale = pixelWidth / width
+        return renderer.uiImage
+    }
+}
+
+/// A page's picture on Home: the kept bitmap (`HomePictures`), filling its
+/// frame; drawn again only when its page changes. While `paused` (a cover
+/// is over Home, or a saved page's star is on its way) it keeps showing
+/// what it showed and draws nothing.
+struct HomePicture: View, Equatable {
+    let memory: Memory
+    /// A tile: the page's photo first.
+    var photo = false
+    let paused: Bool
+
+    @State private var drawn: HomePictures.Picture?
+
+    var body: some View {
+        #if DEBUG
+        let _ = RenderCounters.homePictureBodies += 1
+        #endif
+        let picture = HomePictures.cached(memory, photo: photo) ?? drawn
+        Color.clear
+            .overlay(alignment: picture?.isPhoto == true ? .center : .top) {
+                if let picture {
+                    Image(uiImage: picture.image)
+                        .resizable()
+                        .scaledToFill()
+                }
+            }
+            .clipped()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .task(id: Round(memory: memory, paused: paused)) {
+                guard !paused, HomePictures.cached(memory, photo: photo) == nil else { return }
+                drawn = await HomePictures.draw(memory, photo: photo)
+            }
+    }
+
+    private struct Round: Equatable {
+        let memory: Memory
+        let paused: Bool
+    }
+
+    static func == (lhs: HomePicture, rhs: HomePicture) -> Bool {
+        lhs.memory == rhs.memory && lhs.photo == rhs.photo && lhs.paused == rhs.paused
     }
 }
 

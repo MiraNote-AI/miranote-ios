@@ -24,13 +24,14 @@ final class MiraNoteUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["MiraNote"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Start a memory"].exists)
 
-        // The dateline is live, not design-mock copy frozen at June 22.
+        // The dateline is live, not design-mock copy frozen at June 22. It
+        // reads in words ("Tuesday December 22", ios #354), not in caps.
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US")
         formatter.dateFormat = "MMMM d"
         let today = formatter.string(from: .now).uppercased()
         let dateline = app.staticTexts.matching(
-            NSPredicate(format: "label CONTAINS %@", today)
+            NSPredicate(format: "label CONTAINS[c] %@", today)
         )
         XCTAssertTrue(dateline.firstMatch.exists)
     }
@@ -288,11 +289,8 @@ final class MiraNoteUITests: XCTestCase {
         app.activate()
         XCTAssertTrue(app.buttons["mode.text"].waitForExistence(timeout: 8), "back in the editor")
 
-        // Home under the editor shows the filed page too (ios #354): the
-        // editor's block is the full-size one.
-        let words = app.staticTexts.matching(identifier: "background saves these words")
-        XCTAssertTrue(words.firstMatch.waitForExistence(timeout: 5))
-        let block = words.allElementsBoundByIndex.max { $0.frame.width < $1.frame.width } ?? words.firstMatch
+        let block = app.staticTexts["background saves these words"]
+        XCTAssertTrue(block.waitForExistence(timeout: 5))
         block.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             .withOffset(CGVector(dx: 0, dy: 300)).tap()
         block.press(forDuration: 0.9)

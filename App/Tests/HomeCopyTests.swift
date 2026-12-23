@@ -1,4 +1,5 @@
 import MiraNoteKit
+import UIKit
 import XCTest
 @testable import MiraNote
 
@@ -27,6 +28,7 @@ final class HomeCopyTests: XCTestCase {
 
     func testTodayIsTheWeekdayOverTheDayInSmallCaps() {
         XCTAssertEqual(HomeCopy.today(tuesday), "TUESDAY  /  DECEMBER 22")
+        XCTAssertEqual(HomeCopy.todaySpoken(tuesday), "Tuesday December 22", "VoiceOver reads no slash")
         AppSettings.shared.language = .simplifiedChinese
         let chinese = HomeCopy.today(tuesday)
         XCTAssertTrue(chinese.hasSuffix("12\u{6708}22\u{65E5}"), chinese)
@@ -48,8 +50,29 @@ final class HomeCopyTests: XCTestCase {
     func testTileMetaCountsPagesInTheirPluralAndDatesTheNewest() {
         XCTAssertEqual(HomeCopy.tileMeta(pages: 2, newest: sunday), "2 pages \u{00B7} Dec 20")
         XCTAssertEqual(HomeCopy.tileMeta(pages: 1, newest: sunday), "1 page \u{00B7} Dec 20")
-        XCTAssertEqual(HomeCopy.tileMeta(pages: 0, newest: nil), "0 pages")
+        XCTAssertEqual(HomeCopy.tileMeta(pages: 0, newest: nil), "No pages here yet.", "an empty collection")
         AppSettings.shared.language = .simplifiedChinese
         XCTAssertTrue(HomeCopy.tileMeta(pages: 2, newest: sunday).hasPrefix("2 \u{9875}"))
+    }
+
+    /// At the largest text size a long word still fits its column whole,
+    /// in every theme: a tile's name on the narrowest phone (375 pt: two
+    /// tiles of 165.5) and the latest card's title column (155.5).
+    func testALongWordFitsItsColumnAtTheLargestTextSize() {
+        let scale = AppSettings.shared.textScale
+        defer { AppSettings.shared.setTextScale(scale) }
+        AppSettings.shared.setTextScale(AppSettings.textScaleRange.upperBound)
+        XCTAssertEqual(TextScale.current, 1.25, "the largest size is in effect")
+        for choice in AppearanceChoice.allCases {
+            let theme = Theme(appearance: choice)
+            for (size, width) in [(CGFloat(19), CGFloat(165.5)), (30, 155.5)] {
+                let face = theme.homeSerifUIFont(size: size, weight: 600)
+                let fitted = face.withSize(HomeCopy.fittedSize("Celebrations", font: face, width: width))
+                let word = "Celebrations".size(withAttributes: [.font: fitted]).width
+                XCTAssertLessThanOrEqual(word, width + 0.01, "\(choice) at \(size)")
+            }
+        }
+        let face = Theme(appearance: .system).homeSerifUIFont(size: 19, weight: 600)
+        XCTAssertEqual(HomeCopy.fittedSize("Daily Log", font: face, width: 165.5), face.pointSize, "a short name keeps its size")
     }
 }

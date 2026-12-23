@@ -124,4 +124,80 @@ final class OnboardingAndHomeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["mode.text"].waitForExistence(timeout: 5))
         XCTAssertFalse(intro.exists)
     }
+
+    /// Fix round 1 (#354): under a cover Home lays out, measures and draws
+    /// no page, even when the editor files its page in the background; the
+    /// cover closed, Home draws the page it now leads with.
+    func testHomeDrawsNoPageUnderTheEditor() {
+        launch([])
+        XCTAssertTrue(app.buttons["home.latest"].waitForExistence(timeout: 8))
+        app.buttons["Start a memory"].tap()
+        addText("words under the cover")
+        sleep(1)
+        let bodies = counter("homePictureBodies", in: "canvas")
+        let draws = counter("homePictureDraws", in: "canvas")
+        XCTAssertGreaterThan(draws, 0, "Home drew its pictures before the cover")
+        // The background pass files the page: Home's data changes under it.
+        XCUIDevice.shared.press(.home)
+        sleep(1)
+        app.activate()
+        XCTAssertTrue(app.buttons["mode.text"].waitForExistence(timeout: 8), "back in the editor")
+        sleep(2)
+        XCTAssertEqual(counter("homePictureBodies", in: "canvas"), bodies, "a Home picture ran under the cover")
+        XCTAssertEqual(counter("homePictureDraws", in: "canvas"), draws, "Home drew a page under the cover")
+        app.buttons["Home"].tap()
+        let drawn = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            self.counter("homePictureDraws", in: "home") > draws
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter().wait(for: [drawn], timeout: 8), .completed, "Home draws its new latest page")
+        XCTAssertTrue(app.buttons["home.latest"].label.contains("words under the cover"), app.buttons["home.latest"].label)
+    }
+
+    /// Fix round 1 (#354): the jar dressing its stars runs no page picture
+    /// on Home again.
+    func testTheJarRunsNoPagePictureAgain() {
+        launch(["-JAR_STARS", "300"])
+        XCTAssertTrue(app.buttons["home.latest"].waitForExistence(timeout: 8))
+        sleep(2)
+        let bodies = counter("homePictureBodies", in: "home")
+        let bakes = counter("turnBakes", in: "home")
+        sleep(3)
+        XCTAssertEqual(counter("homePictureBodies", in: "home"), bodies, "a Home picture ran again")
+        XCTAssertGreaterThan(counter("turnBakes", in: "home"), bakes, "the jar dressed stars meanwhile")
+    }
+
+    /// Fix round 1 (#354): today's date is its own element, not part of
+    /// the latest card's button.
+    func testTodaysDateIsItsOwnElement() {
+        launch([])
+        let latest = app.buttons["home.latest"]
+        XCTAssertTrue(latest.waitForExistence(timeout: 8))
+        let today = app.staticTexts["home.today"]
+        XCTAssertTrue(today.exists, "the date reads on its own")
+        XCTAssertFalse(latest.label.contains(today.label), latest.label)
+        XCTAssertFalse(latest.staticTexts["home.today"].exists, "the date is not inside the card")
+    }
+
+    private func addText(_ text: String) {
+        XCTAssertTrue(app.buttons["mode.text"].waitForExistence(timeout: 5))
+        app.buttons["mode.text"].tap()
+        let field = app.descendants(matching: .any)["canvas.textEditor"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.typeText(text)
+        let done = app.buttons["keyboard.done"]
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        done.tap()
+    }
+
+    /// A count from the scene's debug probe; -1 while it does not read.
+    private func counter(_ name: String, in scene: String) -> Int {
+        let probes = app.descendants(matching: .any).matching(identifier: "debug.state").allElementsBoundByIndex
+        for probe in probes {
+            guard let data = probe.label.data(using: .utf8),
+                  let state = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  state["scene"] as? String == scene else { continue }
+            return state[name] as? Int ?? -1
+        }
+        return -1
+    }
 }

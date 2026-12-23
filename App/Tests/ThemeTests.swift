@@ -80,22 +80,11 @@ final class ThemeTests: XCTestCase {
         }
     }
 
-    /// An empty tile's copy (Bold 19: large text) reads at 3:1 on every card.
-    func testThemeCardTitlesReadOnEveryCard() {
-        for choice in [AppearanceChoice.forest, .sunlitPop] {
-            for index in 0..<4 {
-                let style = Theme(appearance: choice).card(index)
-                XCTAssertGreaterThanOrEqual(contrast(style.title, style.card), 3, "\(choice) card \(index)")
-            }
-        }
-    }
-
     func testSystemHomeKeepsTheOriginalCards() {
         for index in 0..<4 {
             let theme = Theme(appearance: .system).card(index)
             let original = HomeTile.Style.cycle(index)
             XCTAssertEqual(hex(theme.card), hex(original.card))
-            XCTAssertEqual(hex(theme.title), hex(original.title))
         }
     }
 

@@ -54,6 +54,22 @@ final class HomeShelfTests: XCTestCase {
         XCTAssertEqual(library.latestPage?.memory.title, "First")
     }
 
+    /// A blank page (no items, no title) is never featured; a newer one is
+    /// passed over for the newest page that has something on it.
+    func testABlankPageIsNotTheLatest() {
+        let kept = Memory(title: "Kept", memoryDate: day(1))
+        let blank = Memory(title: "  ", memoryDate: day(8), isDraft: true)
+        let draft = Memory(memoryDate: day(4), items: [photo("a.jpg", width: 100, height: 100)], isDraft: true)
+        let library = MemoryLibrary(collections: [
+            MemoryCollection(title: "Log", memories: [kept, blank]),
+            MemoryCollection(title: "Drafts", memories: [draft])
+        ])
+        XCTAssertEqual(library.latestPage?.memory.id, draft.id, "an untitled draft with content is fine")
+        XCTAssertTrue(blank.isBlank)
+        XCTAssertFalse(draft.isBlank)
+        XCTAssertNil(MemoryLibrary(collections: [MemoryCollection(title: "Log", memories: [blank])]).latestPage)
+    }
+
     func testNewestPageOfACollection() {
         let collection = MemoryCollection(title: "Log", memories: [
             Memory(title: "June", memoryDate: day(1)), Memory(title: "July", memoryDate: day(30))

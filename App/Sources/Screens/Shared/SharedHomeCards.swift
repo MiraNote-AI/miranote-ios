@@ -19,6 +19,8 @@ struct SharedPageRoute: Hashable {
 struct SharedHomeCards: View {
     /// The journal's tile count: the card colors cycle on from there.
     let after: Int
+    /// A cover is over Home: the tiles' pictures draw nothing new.
+    let paused: Bool
 
     @Environment(\.theme) private var theme
 
@@ -32,7 +34,8 @@ struct SharedHomeCards: View {
                 NavigationLink(value: SharedCollectionRoute(id: collection.id)) {
                     HomeTile(title: collection.title, pageCount: pages.count,
                              newest: newest?.memory(hiding: blocked), style: theme.card(after + index),
-                             shared: true, isNew: isNew)
+                             paused: paused, shared: true, isNew: isNew)
+                        .equatable()
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(collection.title)

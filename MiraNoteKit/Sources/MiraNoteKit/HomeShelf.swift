@@ -24,21 +24,31 @@ extension MemoryCollection {
 }
 
 extension MemoryLibrary {
-    /// The newest page of the user's own collections: the library holds
-    /// neither shared collections nor the bin's pages. Of pages on the same
-    /// date, the one in the earlier collection.
+    /// The newest page of the user's own collections that is not blank:
+    /// the library holds neither shared collections nor the bin's pages.
+    /// Of pages on the same date, the first found (earlier collection,
+    /// then earlier in it).
     public var latestPage: LatestPage? {
         var latest: LatestPage?
         for collection in collections {
-            guard let page = collection.newestPage else { continue }
-            if let current = latest, page.memoryDate <= current.memory.memoryDate { continue }
-            latest = LatestPage(collection: collection, memory: page)
+            for page in collection.memories where !page.isBlank {
+                if let current = latest, page.memoryDate <= current.memory.memoryDate { continue }
+                latest = LatestPage(collection: collection, memory: page)
+            }
         }
         return latest
     }
 }
 
 extension Memory {
+    /// Nothing on the page and no title: the latest card never features
+    /// it (a draft with content is fine).
+    public var isBlank: Bool {
+        items.isEmpty
+            && title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     /// The photo a Home tile shows for this page: its largest placed photo,
     /// the higher one of two the same size; nil when it has none, and the
     /// tile draws the page instead.
