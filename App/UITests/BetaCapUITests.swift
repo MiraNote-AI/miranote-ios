@@ -122,6 +122,42 @@ final class BetaCapUITests: XCTestCase {
         app.startTake("mira.dictation")
     }
 
+    /// Typing ends a held take too: the caption goes and the mic records
+    /// anew; it does not land the old take after the typed words. In the
+    /// block, in the writing's box (its own mic's take) and in Mira's box.
+    func testTypingEndsAHeldTake() {
+        for (mic, box) in [("block.mic", "canvas.textEditor"), ("style.mic", "writing.ask")] {
+            app.launchArguments = ["-UITEST", "-CAP_FIRST_TAKE"]
+            app.launch()
+            XCTAssertTrue(app.buttons["Start a memory"].waitForExistence(timeout: 8))
+            app.buttons["Start a memory"].tap()
+            XCTAssertTrue(app.buttons["mode.text"].waitForExistence(timeout: 5))
+            app.buttons["mode.text"].tap()
+            let field = app.descendants(matching: .any)["canvas.textEditor"]
+            XCTAssertTrue(field.waitForExistence(timeout: 5))
+            field.typeText("Lunch")
+            app.take(mic)
+            let caption = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "shared allowance"))
+            XCTAssertTrue(caption.firstMatch.waitForExistence(timeout: 8), "\(mic): the beta cap caption shows")
+            let typed = app.descendants(matching: .any)[box]
+            typed.tap()
+            typed.typeText(" at noon")
+            XCTAssertTrue(caption.firstMatch.waitForNonExistence(timeout: 3), "\(mic): typing took the caption down")
+            app.startTake(mic)
+        }
+        app.launchArguments = ["-UITEST", "-CAP_FIRST_TAKE"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Start a memory"].waitForExistence(timeout: 8))
+        app.buttons["Start a memory"].tap()
+        app.openMiraChat()
+        app.take("mira.dictation")
+        XCTAssertTrue(app.staticTexts["mira.caption"].waitForExistence(timeout: 8), "the beta cap notice shows")
+        app.miraInput.tap()
+        app.miraInput.typeText("what about")
+        XCTAssertTrue(app.staticTexts["mira.caption"].waitForNonExistence(timeout: 3), "typing took the notice down")
+        app.startTake("mira.dictation")
+    }
+
     func testEnglish() {
         walk(language: nil, suffix: "en", caption: "shared allowance")
     }
