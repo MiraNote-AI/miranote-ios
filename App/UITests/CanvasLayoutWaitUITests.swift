@@ -63,6 +63,7 @@ final class CanvasLayoutWaitUITests: XCTestCase {
             cell.tap()
         }
         app.buttons["image.composer.add"].tap()
+        app.skipPhotoEditing()
         let landed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == \(target)"), object: photos)
         XCTAssertEqual(XCTWaiter().wait(for: [landed], timeout: 8), .completed)
         XCTAssertTrue(app.miraComposer.waitForExistence(timeout: 5), "Add closes the Image tool")

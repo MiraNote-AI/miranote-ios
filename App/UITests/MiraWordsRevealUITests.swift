@@ -195,6 +195,7 @@ final class MiraWordsRevealUITests: XCTestCase {
         XCTAssertTrue(cell.waitForExistence(timeout: 5))
         cell.tap()
         app.buttons["image.composer.add"].tap()
+        app.skipPhotoEditing()
         XCTAssertTrue(any("element.image").waitForExistence(timeout: 8))
         XCTAssertTrue(app.miraComposer.waitForExistence(timeout: 5), "Add closes the Image tool")
         settle()

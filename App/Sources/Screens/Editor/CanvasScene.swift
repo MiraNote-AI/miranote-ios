@@ -31,6 +31,9 @@ struct CanvasScene: View {
     @Binding var photoEditors: PhotoEditors
     var recorderFactory: @MainActor () -> AudioRecording = { AudioRecorder() }
     var transcription: VoiceTranscriptionService = MockVoiceTranscriptionService()
+    /// Where the photo editor's cut-out preview is lifted (#314): on this
+    /// phone, or nowhere.
+    var cutoutPreviewMatte: ForegroundMatte? = CutoutPreviewMatte.current
 
     @State var recorderState: RecorderState = .idle
     @State var recorder: AudioRecording?
@@ -107,6 +110,9 @@ struct CanvasScene: View {
     /// could not land), gone after a few seconds.
     @State private var gestureHint: String?
     @State private var editingImageItem: CanvasItem.ID?
+    /// The photos an Add placed, walked in the photo editor one at a time
+    /// (#314); nil for a photo opened on its own.
+    @State private var photoSteps: PhotoEditSteps?
     /// The lifted photo's editor, while `editingImageItem` is set.
     private var photoEdit: PhotoEditController? { editingImageItem.flatMap { photoEditors[$0] } }
     /// The Image tool, open in place over the live canvas; nil when closed.
@@ -117,9 +123,9 @@ struct CanvasScene: View {
     /// Picks made while another import loads (the system picker during a
     /// grid import): they follow it, never dropped.
     @State private var queuedImports: [QueuedImport] = []
-    /// The Editing pick, landed with system picker picks still queued
-    /// behind it: the photo editor opens on it once they have landed.
-    @State private var editAfterImports: CanvasItem.ID?
+    /// The picks landed with system picker picks still queued behind
+    /// them: the photo editor opens on all of them once those have landed.
+    @State private var landedPhotos = LandedPhotos()
     /// A Recents photo being carried onto the page (#167), and where the
     /// page card and the Recents sheet stand, to know where it lands.
     @State private var photoDrag = PhotoDragTracker()
@@ -633,6 +639,7 @@ struct CanvasScene: View {
             // is no longer an image.
             if let id = editingImageItem {
                 if case .image = editor.item(id)?.content {} else {
+                    photoSteps = nil
                     editingImageItem = nil
                 }
             }
@@ -721,14 +728,14 @@ struct CanvasScene: View {
             if let left, left != now { photoEditors.close(left) }
         }
         .sheet(isPresented: $showsCamera) {
-            CameraCapture { image in
-                guard let data = image.downscaled(), let id = placer.place(data, name: "Camera photo") else {
+            CameraSheet { data in
+                guard let data, let id = placer.place(data, name: "Camera photo") else {
                     imageNotice = String(appCopy: "That photo couldn't be saved. Try again?")
                     return
                 }
                 closeImageTool(selecting: [id])
+                editPlaced([id])
             }
-            .ignoresSafeArea()
         }
         .onChange(of: dropToDelete) { _, phase in
             // Moving an element lowers any keyboard -- canvas text already
@@ -794,7 +801,8 @@ struct CanvasScene: View {
             workingItemIDs: mira.workingItemIDs,
             // Trying layouts: the page is a preview, Cancel and Done decide.
             locked: layoutOriginal != nil,
-            onEditImage: openPhotoEditor,
+            hidesSelectionChrome: editingImageItem != nil,
+            onEditImage: editOnePhoto,
             onEditSticker: { id in
                 guard !mira.isWorking, !refusedForAIImage() else { return }
                 cancelRecording()
@@ -1037,6 +1045,8 @@ struct CanvasScene: View {
         }
         // Any tool tap closes the edit panels first -- one owner of
         // the bottom cluster at a time. Background toggles its own panel.
+        // The photos of an Add not yet visited stay as placed.
+        photoSteps = nil
         editingImageItem = nil
         editingStickerItem = nil
         // Another tool during the Text beat calls the new block off.
@@ -1240,17 +1250,13 @@ struct CanvasScene: View {
     }
 
     /// An import landed: with system picker picks queued behind it the tool
-    /// stays open (Home and Save greyed) until the last one lands. An
-    /// Editing pick then lifts into the photo editor (#236).
+    /// stays open (Home and Save greyed) until the last one lands (#236).
+    /// Then every photo they placed opens in the photo editor, one at a
+    /// time in the order they landed (#314).
     private func importLanded(_ ids: [CanvasItem.ID]) {
-        guard queuedImports.isEmpty else { return }
-        if let edit = editAfterImports {
-            closeImageTool(selecting: [edit])
-            revealItem = edit
-            openPhotoEditor(edit)
-        } else {
-            closeImageTool(selecting: ids)
-        }
+        guard let steps = landedPhotos.landed(ids, moreQueued: !queuedImports.isEmpty) else { return }
+        closeImageTool(selecting: ids)
+        editPlaced(steps.photos)
     }
 
     static var aiImageWaiting: String { String(appCopy: "Pick an image first, or Cancel to let it go.") }
@@ -1272,7 +1278,7 @@ struct CanvasScene: View {
         importGeneration += 1
         importingPicks = false
         queuedImports = []
-        editAfterImports = nil
+        landedPhotos.reset()
     }
 
     @ViewBuilder private var toolSheet: some View {
@@ -1281,7 +1287,9 @@ struct CanvasScene: View {
             PhotoEditOverlay(
                 controller: photoEdit,
                 original: session.original,
-                edited: session.edited
+                edited: session.edited,
+                steps: photoSteps,
+                onSkip: skipEditing
             )
             // A tap on the photo lowers the AI prompt's keyboard (the sheet
             // sits under it while it is up).
@@ -1293,7 +1301,7 @@ struct CanvasScene: View {
                     notice: imageNotice,
                     onLibrary: { imagePhase = .library },
                     onCamera: {
-                        if CameraCapture.isAvailable {
+                        if CameraSheet.isAvailable {
                             showsCamera = true
                         } else {
                             imageNotice = String(appCopy: "The camera isn't available here.")
@@ -1315,8 +1323,6 @@ struct CanvasScene: View {
                 RecentsSheet(
                     library: recentPhotos,
                     selection: $libraryPicks,
-                    importing: importingPicks,
-                    onEditing: editPick,
                     onSystemPicks: { load in importPicks(load: load, then: importLanded) },
                     onDrag: { photoDrag.drag = $0 },
                     onDrop: dropPhoto
@@ -1368,23 +1374,12 @@ struct CanvasScene: View {
         }
     }
 
-    /// The grid's picks are imported once: while they load, Add and
-    /// Editing wait (only the system picker's picks queue behind them).
-    /// They land and the tool closes on them (F10A).
+    /// The grid's picks are imported once: while they load, Add waits
+    /// (only the system picker's picks queue behind them). They land, the
+    /// tool closes on them (F10A), and they open in the photo editor (#314).
     private func addPicks() {
         guard !libraryPicks.isEmpty, !importingPicks else { return }
         importPicks(load: libraryLoad, then: importLanded)
-    }
-
-    /// Screen 26: one pick, "Editing" -- it lands, the tool closes, and it
-    /// lifts straight into the photo editor; Done returns to the page.
-    /// System picker picks made while it loads land first (#236).
-    private func editPick() {
-        guard !importingPicks else { return }
-        importPicks(load: libraryLoad) { ids in
-            editAfterImports = ids.first
-            importLanded(ids)
-        }
     }
 
     /// A Recents photo let go over the page lands right there, the Recents
@@ -1446,8 +1441,8 @@ struct CanvasScene: View {
             } else {
                 // They land under everything else on the page: bring the
                 // first one into view, wherever the page was scrolled (#167).
-                // Before `then`, so an Editing pick that waited on queued
-                // picks takes the view back when the last of them lands.
+                // Before `then`: the editor, once the last queued pick has
+                // landed, closes on the photo it was on.
                 revealItem = ids.first
                 then(ids)
             }
@@ -1456,9 +1451,9 @@ struct CanvasScene: View {
                 importPicks(load: next.load, then: next.then)
             } else {
                 // Nothing left queued. If the last pick failed, its notice
-                // stays up and an Editing pick that waited on it stays on
-                // the page unopened, as an Add's picks do.
-                editAfterImports = nil
+                // stays up and the picks that waited on it stay on the
+                // page unopened.
+                landedPhotos.reset()
             }
         }
     }
@@ -1503,7 +1498,7 @@ struct CanvasScene: View {
         // that controller, never a second one beside it.
         photoEditors.open(id, onEdited: onEdited, onClose: onClose) {
             PhotoEditController(itemID: id, editor: editor, studio: imageStudio,
-                                onEdited: onEdited, onClose: onClose)
+                                previewMatte: cutoutPreviewMatte, onEdited: onEdited, onClose: onClose)
         }
         editingImageItem = id
     }
@@ -1518,10 +1513,49 @@ struct CanvasScene: View {
         }
     }
 
+    /// A placed photo long-pressed open: that one photo, no walk.
+    private func editOnePhoto(_ id: CanvasItem.ID) {
+        photoSteps = nil
+        openPhotoEditor(id)
+    }
+
+    /// #314: photos an Add, the system picker or the camera just placed
+    /// open in the photo editor, the first now and the rest as each one
+    /// closes. Placed first, exactly as without the editor: Skip editing
+    /// only closes it. Not over a block being written -- the landing
+    /// leaves the writing alone (F10A) -- nor while a Mira turn runs.
+    private func editPlaced(_ ids: [CanvasItem.ID]) {
+        guard editor.editingTextItemID == nil, let steps = PhotoEditSteps(ids) else { return }
+        photoSteps = steps
+        openPhotoEditor(steps.current)
+        if editingImageItem != steps.current { photoSteps = nil }
+    }
+
+    /// Done (or Cancel, or a page tap) on a photo: walking an Add's photos,
+    /// the next one still a photo on the page opens; otherwise back to the
+    /// page.
     private func closePhotoEditor() {
         guard let id = editingImageItem else { return }
+        if var steps = photoSteps, let next = steps.moveOn(isOnPage: isPhoto) {
+            photoSteps = steps
+            openPhotoEditor(next)
+            if editingImageItem == next { return }
+        }
+        photoSteps = nil
         revealItem = id
         editingImageItem = nil
+    }
+
+    /// Skip editing: the photo on screen keeps what it has, as Done keeps
+    /// it, and the ones not yet opened stay as placed.
+    private func skipEditing() {
+        photoSteps = nil
+        closePhotoEditor()
+    }
+
+    private func isPhoto(_ id: CanvasItem.ID) -> Bool {
+        if case .image = editor.item(id)?.content { return true }
+        return false
     }
 
     /// Cancel discards this visit: its running AI edit or cutout stops, and
@@ -1737,6 +1771,7 @@ extension CanvasScene {
             "writingDown": writingDown,
             "pendingTakes": pendingTakes.count,
             "photoEditing": editingImageItem?.uuidString ?? "",
+            "photoStep": photoSteps.map { "\($0.position)/\($0.count)" } ?? "",
             "photoEditors": photoEditors.debugList,
             "undoDepth": editor.undoDepth,
             // The block's selection, its words' centers on screen, and the
@@ -1789,7 +1824,9 @@ extension CanvasScene {
             text = String(block.text.prefix(24))
             style = ["font": block.fontName, "pointSize": block.pointSize, "color": block.colorName,
                      "fill": block.backgroundColorName]
-        case .image: kind = "image"
+        case .image(let ref):
+            kind = "image"
+            style = ["filter": ref.filterName]
         case .sticker: kind = "sticker"
         case .sound: break
         }
