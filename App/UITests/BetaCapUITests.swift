@@ -30,6 +30,11 @@ final class BetaCapUITests: XCTestCase {
         }
     }
 
+    /// The zh-Hans resend sentence: tap (qing dian, as every tap in the
+    /// app) the mic to send this recording again.
+    private static let chineseResend = "\u{8F7B}\u{70B9}\u{9EA6}\u{514B}\u{98CE}\u{5373}\u{53EF}"
+        + "\u{91CD}\u{65B0}\u{53D1}\u{9001}\u{8FD9}\u{6BB5}\u{5F55}\u{97F3}"
+
     private func walk(language: String?, suffix: String, caption: String, extra: [String] = []) {
         app.launchArguments = ["-UITEST", "-CAP_FIRST_TAKE"] + extra
             + (language.map { ["-AppleLanguages", "(\($0))"] } ?? [])
@@ -42,7 +47,11 @@ final class BetaCapUITests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.typeText("Lunch")
         app.take("block.mic")
-        let shown = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", caption))
+        // The reason, then how to send the recording again.
+        let resend = language == "zh-Hans" ? Self.chineseResend : "Tap the mic to send this recording again."
+        let shown = app.staticTexts.containing(
+            NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", caption, resend)
+        )
         XCTAssertTrue(shown.firstMatch.waitForExistence(timeout: 8), "the beta cap caption shows")
         XCTAssertFalse(app.staticTexts["paywall.title"].exists, "no paywall")
         shot("beta-cap-dictation-\(suffix)")

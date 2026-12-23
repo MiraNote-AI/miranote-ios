@@ -115,7 +115,7 @@ final class BetaCapTests: XCTestCase {
             let landed = await viewModel.finishVoice()
             XCTAssertNil(landed, name)
             XCTAssertTrue(viewModel.holdsTake, name)
-            XCTAssertEqual(viewModel.hint?.text.hasSuffix("Tap the mic to send your take again."), true, name)
+            XCTAssertEqual(viewModel.hint?.text.hasSuffix("Tap the mic to send this recording again."), true, name)
             XCTAssertEqual(viewModel.draft, "", name)
 
             await viewModel.finishVoice()
