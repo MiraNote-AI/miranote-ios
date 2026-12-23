@@ -144,13 +144,18 @@ final class DragRenderUITests: XCTestCase {
         XCTAssertTrue(photo.waitForExistence(timeout: 5))
         Thread.sleep(forTimeInterval: 1)
         let card = photo.frame
-        XCTAssertEqual(redBox(in: XCUIScreen.main.screenshot(), around: card)?.width ?? 0, card.width,
-                       accuracy: 2, "the photo reads at rest")
+        // The new photo is selected: its 3 pt ink border runs inside its
+        // edge (CanvasBoardView.handles), so the red reads 6 pt narrower.
+        // On the old Default gradient the border's soft outer pixels also
+        // passed as red; on sand they do not.
+        let rest = redBox(in: XCUIScreen.main.screenshot(), around: card) ?? .zero
+        XCTAssertEqual(rest.width, card.width - 6, accuracy: 2, "the photo reads at rest: \(rest), card \(card)")
+        XCTAssertEqual(rest.midX, card.midX, accuracy: 2, "the photo reads at rest: \(rest), card \(card)")
 
         let box = redBox(in: screenshotMidPress(photo), around: card) ?? .zero
         // Never smaller; the system's own lift grows it a few percent about
         // its centre just before the menu opens.
-        XCTAssertGreaterThan(box.width, card.width - 2, "pressed \(box), on the card \(card)")
+        XCTAssertGreaterThan(box.width, rest.width - 2, "pressed \(box), at rest \(rest)")
         XCTAssertLessThan(box.width, card.width * 1.05, "pressed \(box), on the card \(card)")
         XCTAssertEqual(box.midX, card.midX, accuracy: 2, "pressed \(box), on the card \(card)")
         XCTAssertEqual(box.midY, card.midY, accuracy: 2, "pressed \(box), on the card \(card)")
