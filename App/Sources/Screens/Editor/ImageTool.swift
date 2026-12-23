@@ -216,14 +216,12 @@ struct ChoosePhotosSheet: View {
 
 /// Screens 24 and 26: the Recents sheet -- the newest library photos in
 /// a 4-column grid of square r18 cells, picks ringed in ink with their
-/// order. The header counts the picks, or offers "Editing" for a single one.
-/// Without photo access it says so and offers Settings or the system picker.
+/// order. The header counts the picks; Add opens them in the photo editor
+/// (#314). Without photo access it says so and offers Settings or the
+/// system picker.
 struct RecentsSheet: View {
     let library: RecentPhotos
     @Binding var selection: [LibraryPhoto]
-    /// The picks are importing: Editing waits.
-    var importing: Bool
-    var onEditing: () -> Void
     /// Photos picked through the system picker (no library access): the
     /// load of their bytes.
     var onSystemPicks: (@escaping () async -> [Data]) -> Void
@@ -386,13 +384,7 @@ struct RecentsSheet: View {
                 .font(Sans.font(size: 20, weight: 700))
                 .foregroundStyle(Palette.ink)
             Spacer()
-            if selection.count == 1 {
-                Button("Editing", action: onEditing)
-                    .buttonStyle(NavPill(prominent: false, width: NavPill.leadingWidth))
-                    .disabled(importing)
-                    .opacity(importing ? 0.35 : 1)
-                    .accessibilityIdentifier("image.library.editing")
-            } else if selection.count > 1 {
+            if !selection.isEmpty {
                 Text("\(selection.count) selected")
                     .font(Sans.font(size: 14, weight: 700))
                     .foregroundStyle(Palette.forest)

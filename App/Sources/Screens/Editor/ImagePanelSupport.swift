@@ -49,6 +49,42 @@ struct CameraCapture: UIViewControllerRepresentable {
     }
 }
 
+/// The Image tool's Camera sheet: the system camera, its photo handed over
+/// downscaled for the canvas (nil when it could not be). Under -UITEST
+/// -CAMERA_COVER a stand-in camera hands over a canned photo instead: the
+/// system camera cannot be driven, and the simulator has none.
+struct CameraSheet: View {
+    var onPhoto: (Data?) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    static var isAvailable: Bool {
+        #if DEBUG
+        if UITestCameraStub.isOn { return true }
+        #endif
+        return CameraCapture.isAvailable
+    }
+
+    var body: some View {
+        #if DEBUG
+        if UITestCameraStub.isOn {
+            UITestCameraStub {
+                onPhoto(MockImageStudioService.tinyPNG)
+                dismiss()
+            }
+        } else {
+            camera
+        }
+        #else
+        camera
+        #endif
+    }
+
+    private var camera: some View {
+        CameraCapture { onPhoto($0.downscaled()) }
+            .ignoresSafeArea()
+    }
+}
+
 /// The Image and Sticker panels show the page read-only in the canvas card
 /// above their sheets; a tap on it returns to the canvas. Only the page
 /// counts, not the margins beside it. The tap is read on the full-width row

@@ -224,7 +224,13 @@ struct UITestScriptedChat: ChatService {
 
 /// The chat's camera cover under `-UITEST -CAMERA_COVER`: the system camera
 /// cannot be driven, so "Use Photo" stages a canned photo and closes it.
+/// The Image tool's Camera sheet uses it the same way (#314).
 struct UITestCameraStub: View {
+    static var isOn: Bool {
+        let arguments = ProcessInfo.processInfo.arguments
+        return arguments.contains("-UITEST") && arguments.contains("-CAMERA_COVER")
+    }
+
     let onUse: () -> Void
 
     var body: some View {
