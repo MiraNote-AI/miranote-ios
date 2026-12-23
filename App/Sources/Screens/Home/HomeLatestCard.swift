@@ -127,7 +127,9 @@ struct HomeLatestCard: View, Equatable {
                 .font(theme.homeSans(size: 10.5, weight: 700))
                 .tracking(10.5 * 0.16)
                 .foregroundStyle(muted)
-            HomeTitle(text: HomeCopy.title(latest.memory), size: 30)
+            // A third line only above the default text size: the card keeps
+            // its height at the default.
+            HomeTitle(text: HomeCopy.title(latest.memory), size: 30, lines: TextScale.current > 1 ? 3 : 2)
                 .padding(.leading, -1)
                 .padding(.top, 9)
             Text(HomeCopy.latestMeta(latest))

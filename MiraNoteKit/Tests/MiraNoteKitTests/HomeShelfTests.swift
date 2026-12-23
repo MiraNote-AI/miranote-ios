@@ -78,6 +78,49 @@ final class HomeShelfTests: XCTestCase {
         XCTAssertNil(MemoryCollection(title: "Empty").newestPage)
     }
 
+    /// A background photo the user picked is content; a page color or
+    /// paper alone is not, as every new page starts on sand.
+    func testABackgroundPhotoIsNotBlankButAColorIs() {
+        var photoBackground = Memory(memoryDate: day(3))
+        photoBackground.backgroundFileName = "bg.jpg"
+        var colorOnly = Memory(memoryDate: day(3))
+        colorOnly.pageColorName = "#F5EBE1"
+        XCTAssertFalse(photoBackground.isBlank)
+        XCTAssertTrue(colorOnly.isBlank)
+    }
+
+    /// The tile and the latest card agree: both show the newest page that
+    /// is not blank; a tile whose pages are all blank shows its newest.
+    func testTheTileShowsThePageTheCardWould() {
+        let filled = Memory(title: "Filled", memoryDate: day(2))
+        let blank = Memory(memoryDate: day(6))
+        let collection = MemoryCollection(title: "Log", memories: [filled, blank])
+        XCTAssertEqual(collection.tilePage?.id, filled.id)
+        XCTAssertEqual(MemoryLibrary(collections: [collection]).latestPage?.memory.id, filled.id)
+
+        let older = Memory(memoryDate: day(1))
+        let allBlank = MemoryCollection(title: "Empty pages", memories: [older, blank])
+        XCTAssertEqual(allBlank.tilePage?.id, blank.id, "all blank: the newest page")
+        XCTAssertNil(MemoryLibrary(collections: [allBlank]).latestPage)
+        XCTAssertNil(MemoryCollection(title: "Empty").tilePage)
+    }
+
+    /// Pages on the same date: the first in the collection, the one its
+    /// screen lists first (newest first, ties in the collection's order),
+    /// for the tile and the card alike; across collections, the earlier.
+    func testSameDateIsTheFirstTheCollectionScreenLists() {
+        let first = Memory(title: "First", memoryDate: day(4))
+        let second = Memory(title: "Second", memoryDate: day(4))
+        let older = Memory(title: "Older", memoryDate: day(1))
+        let collection = MemoryCollection(title: "Log", memories: [older, first, second])
+        let listed = collection.memories.sorted { $0.memoryDate > $1.memoryDate }
+        XCTAssertEqual(listed.first?.id, first.id)
+        XCTAssertEqual(collection.tilePage?.id, first.id)
+        let other = MemoryCollection(title: "Later", memories: [Memory(title: "Other", memoryDate: day(4))])
+        XCTAssertEqual(MemoryLibrary(collections: [collection, other]).latestPage?.memory.id, first.id)
+        XCTAssertEqual(MemoryLibrary(collections: [other, collection]).latestPage?.memory.title, "Other")
+    }
+
     // MARK: Tile picture
 
     func testTilePhotoIsTheLargestPhoto() {

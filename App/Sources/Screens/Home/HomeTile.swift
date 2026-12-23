@@ -100,11 +100,13 @@ struct HomeTile: View, Equatable {
     }
 }
 
-/// A Home title in `homeSerif` SemiBold, up to two lines; a word too wide
-/// for its column is set smaller to stay whole (`HomeCopy.fittedSize`).
+/// A Home title in `homeSerif` SemiBold, up to `lines` lines; a word too
+/// wide for its column is set smaller to stay whole (`HomeCopy.fittedSize`),
+/// and a title too long for its lines shrinks a little before it is cut.
 struct HomeTitle: View {
     let text: String
     let size: CGFloat
+    var lines = 2
 
     @Environment(\.theme) private var theme
     @State private var width: CGFloat = 0
@@ -114,7 +116,8 @@ struct HomeTitle: View {
         Text(text)
             .font(Font(face.withSize(HomeCopy.fittedSize(text, font: face, width: width))))
             .foregroundStyle(theme.ink)
-            .lineLimit(2)
+            .lineLimit(lines)
+            .minimumScaleFactor(0.8)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
@@ -167,6 +170,27 @@ enum HomePictures {
         return entry.picture
     }
 
+    /// What a picture shows: the one kept for its page as it is now, else
+    /// the last one it got (`refresh`), so an entry the cache let go of
+    /// (a memory warning, more pages than it keeps) leaves no blank.
+    static func shown(_ memory: Memory, photo: Bool, drawn: Picture?) -> Picture? {
+        cached(memory, photo: photo) ?? drawn
+    }
+
+    /// What a picture holds after its task: the kept one, else a new
+    /// drawing; a task cancelled first (a cover opened) keeps what it held.
+    static func refresh(_ memory: Memory, photo: Bool, drawn: Picture?) async -> Picture? {
+        if let kept = cached(memory, photo: photo) { return kept }
+        return await draw(memory, photo: photo) ?? drawn
+    }
+
+    #if DEBUG
+    /// Tests: the cache lets go of everything, as on a memory warning.
+    static func forgetAll() {
+        kept.removeAllObjects()
+    }
+    #endif
+
     /// A picture is being drawn: the next one waits a frame.
     private static var drawing = false
 
@@ -179,6 +203,7 @@ enum HomePictures {
             do { try await Task.sleep(for: .milliseconds(17)) } catch { return nil }
         }
         if let picture = cached(memory, photo: photo) { return picture }
+        guard !Task.isCancelled else { return nil }
         drawing = true
         defer { drawing = false }
         #if DEBUG
@@ -227,7 +252,7 @@ struct HomePicture: View, Equatable {
         #if DEBUG
         let _ = RenderCounters.homePictureBodies += 1
         #endif
-        let picture = HomePictures.cached(memory, photo: photo) ?? drawn
+        let picture = HomePictures.shown(memory, photo: photo, drawn: drawn)
         Color.clear
             .overlay(alignment: picture?.isPhoto == true ? .center : .top) {
                 if let picture {
@@ -240,8 +265,8 @@ struct HomePicture: View, Equatable {
             .allowsHitTesting(false)
             .accessibilityHidden(true)
             .task(id: Round(memory: memory, paused: paused)) {
-                guard !paused, HomePictures.cached(memory, photo: photo) == nil else { return }
-                drawn = await HomePictures.draw(memory, photo: photo)
+                guard !paused else { return }
+                drawn = await HomePictures.refresh(memory, photo: photo, drawn: drawn)
             }
     }
 

@@ -15,36 +15,55 @@ public struct LatestPage: Equatable, Sendable {
 }
 
 extension MemoryCollection {
-    /// The newest page by the memory date the collection screen sorts by;
-    /// nil while the collection is empty. Of pages on the same date, the
-    /// first in the collection.
+    /// The page the collection screen lists first: the newest by memory
+    /// date, of pages on the same date the first in the collection (the
+    /// screen's sort keeps their order). nil while the collection is empty.
     public var newestPage: Memory? {
-        memories.max { $0.memoryDate < $1.memoryDate }
+        Self.newest(memories)
+    }
+
+    /// The newest page that is not blank, in the same order; nil when
+    /// every page is blank.
+    public var newestFilledPage: Memory? {
+        Self.newest(memories.filter { !$0.isBlank })
+    }
+
+    /// The page a Home tile shows: the newest that is not blank, as the
+    /// latest card picks, else the newest page; nil while empty.
+    public var tilePage: Memory? {
+        newestFilledPage ?? newestPage
+    }
+
+    /// `max(by:)` keeps the first of equal elements.
+    private static func newest(_ pages: [Memory]) -> Memory? {
+        pages.max { $0.memoryDate < $1.memoryDate }
     }
 }
 
 extension MemoryLibrary {
     /// The newest page of the user's own collections that is not blank:
     /// the library holds neither shared collections nor the bin's pages.
-    /// Of pages on the same date, the first found (earlier collection,
-    /// then earlier in it).
+    /// Of pages on the same date, the earlier collection's, and in it the
+    /// one its tile shows.
     public var latestPage: LatestPage? {
         var latest: LatestPage?
         for collection in collections {
-            for page in collection.memories where !page.isBlank {
-                if let current = latest, page.memoryDate <= current.memory.memoryDate { continue }
-                latest = LatestPage(collection: collection, memory: page)
-            }
+            guard let page = collection.newestFilledPage else { continue }
+            if let current = latest, page.memoryDate <= current.memory.memoryDate { continue }
+            latest = LatestPage(collection: collection, memory: page)
         }
         return latest
     }
 }
 
 extension Memory {
-    /// Nothing on the page and no title: the latest card never features
-    /// it (a draft with content is fine).
+    /// Nothing on the page, no title and no background photo of the
+    /// user's: the latest card never features it (a draft with content is
+    /// fine). A page color or paper alone is blank, as every new page has
+    /// one.
     public var isBlank: Bool {
         items.isEmpty
+            && backgroundFileName.isEmpty
             && title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }

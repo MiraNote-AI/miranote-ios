@@ -74,6 +74,8 @@ struct HomeView: View {
     var body: some View {
         let shelf = coveredShelf ?? liveShelf
         // Read here, as the old dateline did: new each time Home is drawn.
+        // Body reads scenePhase (the onChange below), so a return to the
+        // foreground after midnight draws it again with the new day.
         let today = HomeToday(.now)
         return ScrollViewReader { scroller in
             ScrollView(showsIndicators: false) {
@@ -385,7 +387,7 @@ struct HomeView: View {
                     onOpenCollection(collection)
                 } label: {
                     HomeTile(title: collection.title, pageCount: collection.memories.count,
-                             newest: collection.newestPage, style: theme.card(index), paused: covered)
+                             newest: collection.tilePage, style: theme.card(index), paused: covered)
                         .equatable()
                 }
                 .buttonStyle(.plain)

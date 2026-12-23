@@ -27,4 +27,35 @@ final class HomePicturesTests: XCTestCase {
         changed.title = "A longer trip"
         XCTAssertNil(HomePictures.cached(changed, photo: true), "a changed page is drawn again")
     }
+
+    /// A cover opening cancels a picture's task: it keeps what it showed.
+    func testACancelledDrawKeepsThePictureShown() async throws {
+        let shownPage = Memory(title: "Shown")
+        let first = await HomePictures.draw(shownPage, photo: false)
+        let shown = try XCTUnwrap(first)
+
+        var changed = shownPage
+        changed.title = "Changed under the cover"
+        let draws = RenderCounters.homePictureDraws
+        // Cancelled before it runs: the main actor is held until the await.
+        let task = Task { await HomePictures.refresh(changed, photo: false, drawn: shown) }
+        task.cancel()
+        let held = await task.value
+        XCTAssertIdentical(held?.image, shown.image, "the tile does not go blank")
+        XCTAssertEqual(RenderCounters.homePictureDraws, draws, "nothing is drawn for a cancelled task")
+        XCTAssertNil(HomePictures.cached(changed, photo: false))
+    }
+
+    /// A picture that came from the cache is held by its view, so the cache
+    /// letting go of it leaves no blank tile.
+    func testAnEvictedPictureIsStillShown() async throws {
+        let page = Memory(title: "Kept")
+        _ = await HomePictures.draw(page, photo: false)
+        let fromCache = await HomePictures.refresh(page, photo: false, drawn: nil)
+        let held = try XCTUnwrap(fromCache, "a cache hit is held, not only read")
+
+        HomePictures.forgetAll()
+        XCTAssertNil(HomePictures.cached(page, photo: false))
+        XCTAssertIdentical(HomePictures.shown(page, photo: false, drawn: held)?.image, held.image)
+    }
 }
