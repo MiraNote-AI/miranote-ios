@@ -181,6 +181,14 @@ extension CanvasScene {
         return held.audio
     }
 
+    /// The held take ends when the box's words change under it, as the
+    /// writing's does (`dropHeldTake`).
+    func dropHeldMiraTake() {
+        guard let held = heldMiraTake else { return }
+        heldMiraTake = nil
+        if miraNotice == held.caption { miraNotice = nil }
+    }
+
     /// The mic goes live. One audio owner at a time -- not while the Voice
     /// tool or text dictation holds the recorder.
     func startMiraDictation() {

@@ -797,6 +797,8 @@ struct CanvasScene: View {
             }
         }
         .onChange(of: editingBlock?.text) { _, text in noteTyped(text) }
+        .onChange(of: writingAsk) { dropHeldTake() }
+        .onChange(of: miraPrompt) { dropHeldMiraTake() }
     }
 
     private var board: some View {

@@ -324,11 +324,22 @@ extension CanvasScene {
     /// Typing while the AI row is open makes the typed words the Original.
     func noteTyped(_ text: String?) {
         guard let text else { return }
-        // Typing and dictation end the selected words' scope (#238).
+        // Typing and dictation end the selected words' scope (#238), and
+        // a held take (#311).
         noteWordsChanged(text)
+        dropHeldTake()
         guard var state = rewrite else { return }
         state.session.adopt(typed: text)
         rewrite = state
+    }
+
+    /// A held take ends when the words change under it -- typed in the block
+    /// or the box, or another take's landing (#311): its caption goes with
+    /// it, so the mic's next tap records anew.
+    func dropHeldTake() {
+        guard let held = heldTake else { return }
+        heldTake = nil
+        if dictationHint == held.caption { dictationHint = nil }
     }
 
     /// Size and face changes re-measure the block so the box fits the type.
