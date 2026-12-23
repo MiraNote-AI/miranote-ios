@@ -454,9 +454,11 @@ struct PhotoEditOverlay: View {
                 // what the sheet then lacks, so the sheet stays clear of the
                 // tool bar (follow-up 1) -- by no more than the row's height,
                 // so without the row, or under a keyboard, nothing changes.
+                // The stack's spacing comes twice: after the Spacer, and
+                // between the stage and the sheet.
                 PhotoEditStage(
                     controller: controller, original: original, edited: edited, width: geo.size.width,
-                    room: geo.size.height - sheetHeight - Self.stageToSheet,
+                    room: geo.size.height - sheetHeight - 2 * Self.stageToSheet,
                     givesUpAtMost: controller.showsCutoutPreview ? PhotoEditSheet.previewRowRoom : 0
                 )
                 PhotoEditSheet(controller: controller, steps: steps, onSkip: onSkip)

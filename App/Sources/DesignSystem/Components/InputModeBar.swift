@@ -42,6 +42,10 @@ struct InputModeBar: View {
             }
         }
         .padding(.horizontal, Metrics.toolBarInset)
+        // One element for the bar's frame (a sheet above must clear it); the
+        // tools inside keep their own.
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("mode.bar")
     }
 
     private func item(_ mode: EditorMode) -> some View {
