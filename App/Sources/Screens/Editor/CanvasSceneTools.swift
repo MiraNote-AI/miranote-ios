@@ -104,6 +104,7 @@ extension CanvasScene {
                     .font(.miraCaption)
                     .foregroundStyle(Palette.textSecondary)
                     .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, Metrics.chromeInset)
                     .padding(.bottom, 6)
                     // Rises from the rows' top edge, taking no room.
