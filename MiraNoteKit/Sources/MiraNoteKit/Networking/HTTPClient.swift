@@ -112,9 +112,10 @@ extension BackendError: LocalizedError {
         }
     }
 
-    /// The caption for a kept take: why, then how to send it again.
+    /// The caption for a kept take: why, then how to send the recording
+    /// again ("recording", as the rest of the app's copy says).
     public var keptTakeCaption: String {
-        String(appCopy: "\(localizedDescription) Tap the mic to send your take again.")
+        String(appCopy: "\(localizedDescription) Tap the mic to send this recording again.")
     }
 
     /// A 503 from the AI services' account guard says why in its `reason`

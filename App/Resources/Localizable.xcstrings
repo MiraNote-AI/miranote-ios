@@ -241,14 +241,14 @@
         }
       }
     },
-    "%@ Tap the mic to send your take again." : {
-      "comment" : "Caption under a mic: why the transcriber turned the take away (first %@), then that the take is kept and the next tap of the mic sends it again.",
+    "%@ Tap the mic to send this recording again." : {
+      "comment" : "Caption under a mic: why the transcriber turned the recording away (first %@), then that the recording is kept and the next tap of the mic sends it again.",
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@点按麦克风即可重新发送这段录音。"
+            "value" : "%@轻点麦克风即可重新发送这段录音。"
           }
         }
       }
