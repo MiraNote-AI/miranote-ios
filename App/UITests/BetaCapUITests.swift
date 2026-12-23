@@ -79,7 +79,7 @@ final class BetaCapUITests: XCTestCase {
     }
 
     func testExpandSimplifiedChinese() {
-        expand(language: "zh-Hans", suffix: "zh", caption: "共享额度")
+        expand(language: "zh-Hans", suffix: "zh", caption: "\u{5171}\u{4EAB}\u{989D}\u{5EA6}")
     }
 
     /// The capped take's caption goes when the writing ends: edit the block
@@ -133,6 +133,6 @@ final class BetaCapUITests: XCTestCase {
     }
 
     func testSimplifiedChinese() {
-        walk(language: "zh-Hans", suffix: "zh", caption: "共享额度")
+        walk(language: "zh-Hans", suffix: "zh", caption: "\u{5171}\u{4EAB}\u{989D}\u{5EA6}")
     }
 }
