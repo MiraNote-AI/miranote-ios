@@ -60,14 +60,86 @@ final class BetaCapTests: XCTestCase {
     func testTheBetaCopySaysWhenTheCapResetsInThePhonesTime() throws {
         let zone = try XCTUnwrap(TimeZone(identifier: "Asia/Shanghai"))
         let resets = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-24T00:00:00Z"))
+        // 7:00 AM in Shanghai: the reset, 8:00 AM, is the same day (a fixed
+        // "now", so the reset's day does not follow the clock).
+        let now = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-23T23:00:00Z"))
         let time = resets.formatted(Date.FormatStyle(date: .omitted, time: .shortened,
                                                      locale: AppSettings.shared.language.locale, timeZone: zone))
         let message = BackendError.betaCapMessage(AILimit(feature: "chat", plan: "beta", resetsAt: resets),
-                                                  timeZone: zone)
+                                                  now: now, timeZone: zone)
         XCTAssertEqual(message, "The beta's shared allowance for this is used up today. It resets at \(time).")
         XCTAssertFalse(message.contains("Plus"))
         XCTAssertEqual(BackendError.limitReached(AILimit(feature: "chat", plan: "beta", resetsAt: resets))
             .errorDescription?.hasPrefix("The beta's shared allowance"), true)
+    }
+
+    /// A phone's time zone and clock, the api's `resets_at`, and what the
+    /// copy should say: the reset's day, and its time in en and zh-Hans.
+    private struct ResetCase {
+        let zone: String
+        let now: String
+        let resets: String
+        let tomorrow: Bool
+        let en: String
+        let zh: String
+    }
+
+    private static func date(_ text: String) throws -> Date {
+        try XCTUnwrap(ISO8601DateFormatter().date(from: text))
+    }
+
+    /// The copy names the day when the reset is the phone's next day: 00:00
+    /// UTC is 4:00 PM in Los Angeles (UTC-8) and 8:00 AM in Beijing (UTC+8),
+    /// so a cap hit there in the evening resets tomorrow; earlier in the day
+    /// the time alone says it. In the time of either language; the Chinese
+    /// sentence itself is the app catalog's (LocalizationCatalogTests).
+    func testTheBetaCopySaysTomorrowWhenTheCapResetsOnThePhonesNextDay() throws {
+        let cases = [
+            // Los Angeles at 10:00 AM: 4:00 PM today. At 5:00 PM: 4:00 PM tomorrow.
+            ResetCase(zone: "America/Los_Angeles", now: "2026-12-23T18:00:00Z", resets: "2026-12-24T00:00:00Z",
+                      tomorrow: false, en: "4:00 PM", zh: "16:00"),
+            ResetCase(zone: "America/Los_Angeles", now: "2026-12-24T01:00:00Z", resets: "2026-12-25T00:00:00Z",
+                      tomorrow: true, en: "4:00 PM", zh: "16:00"),
+            // Beijing at 7:00 AM: 8:00 AM today. At 6:00 PM: 8:00 AM tomorrow.
+            ResetCase(zone: "Asia/Shanghai", now: "2026-12-23T23:00:00Z", resets: "2026-12-24T00:00:00Z",
+                      tomorrow: false, en: "8:00 AM", zh: "8:00"),
+            ResetCase(zone: "Asia/Shanghai", now: "2026-12-23T10:00:00Z", resets: "2026-12-24T00:00:00Z",
+                      tomorrow: true, en: "8:00 AM", zh: "8:00")
+        ]
+        for item in cases {
+            let zone = try XCTUnwrap(TimeZone(identifier: item.zone))
+            let resets = try Self.date(item.resets)
+            let limit = AILimit(feature: "voice", plan: "beta", resetsAt: resets)
+            for language in LanguageChoice.allCases {
+                let name = "\(item.zone) at \(item.now), \(language)"
+                let time = resets.formatted(Date.FormatStyle(date: .omitted, time: .shortened,
+                                                             locale: language.locale, timeZone: zone))
+                XCTAssertEqual(time.replacingOccurrences(of: "\u{202F}", with: " "),
+                               language == .english ? item.en : item.zh, name)
+                let message = BackendError.betaCapMessage(limit, now: try Self.date(item.now), timeZone: zone,
+                                                          locale: language.locale)
+                let when = item.tomorrow ? "tomorrow at \(time)" : "at \(time)"
+                XCTAssertEqual(message, "The beta's shared allowance for this is used up today. It resets \(when).",
+                               name)
+            }
+        }
+    }
+
+    /// Should the reset ever be later than tomorrow (00:00 UTC never is),
+    /// the copy gives its date with the time, never a bare time.
+    func testABetaCapResettingLaterThanTomorrowGivesTheDate() throws {
+        let zone = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
+        // 10:00 AM, Dec 22 in Los Angeles; the reset is 4:00 PM, Dec 24.
+        let now = try Self.date("2026-12-22T18:00:00Z")
+        let resets = try Self.date("2026-12-25T00:00:00Z")
+        for language in LanguageChoice.allCases {
+            let when = resets.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened,
+                                                         locale: language.locale, timeZone: zone))
+            XCTAssertTrue(when.contains(language == .english ? "Dec 24" : "12\u{6708}24\u{65E5}"), when)
+            let message = BackendError.betaCapMessage(AILimit(feature: "voice", plan: "beta", resetsAt: resets),
+                                                      now: now, timeZone: zone, locale: language.locale)
+            XCTAssertEqual(message, "The beta's shared allowance for this is used up today. It resets on \(when).")
+        }
     }
 
     func testABetaCapWithoutATimeResetsAtTheNextUTCMidnight() throws {

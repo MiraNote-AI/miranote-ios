@@ -241,6 +241,49 @@ final class LocalizationCatalogTests: XCTestCase {
                        "\(rateLimited.localizedDescription) Tap the mic to send this recording again.")
     }
 
+    /// The beta cap's copy (#311) names the reset's day in the chosen
+    /// language when it is not the phone's own day: "tomorrow" (mingtian)
+    /// for the next, the date for any later. Restores the simulator's choice.
+    func testTheBetaCapSaysTheResetDayInTheChosenLanguage() throws {
+        let settings = AppSettings.shared
+        let domain = UserDefaults.standard.persistentDomain(forName: try XCTUnwrap(Bundle.main.bundleIdentifier))
+        let storedLanguages = domain?["AppleLanguages"]
+        let before = settings.language
+        defer {
+            settings.language = before
+            UserDefaults.standard.set(storedLanguages, forKey: "AppleLanguages")
+        }
+
+        // Noon tomorrow and noon the day after, in the phone's own time.
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: .now)
+        let tomorrow = try XCTUnwrap(calendar.date(byAdding: DateComponents(day: 1, hour: 12), to: today))
+        let later = try XCTUnwrap(calendar.date(byAdding: DateComponents(day: 2, hour: 12), to: today))
+        let strings = try catalog("Localizable")
+        let beta = "The beta's shared allowance for this is used up today. "
+        let cases: [(resets: Date, key: String)] = [
+            (tomorrow, beta + "It resets tomorrow at %@."),
+            (later, beta + "It resets on %@.")
+        ]
+        for item in cases {
+            // The time alone for tomorrow; the date with it for later.
+            let date: Date.FormatStyle.DateStyle = item.resets == tomorrow ? .omitted : .abbreviated
+            let error = BackendError.limitReached(AILimit(feature: "voice", plan: "beta", resetsAt: item.resets))
+            func when(_ language: LanguageChoice) -> String {
+                item.resets.formatted(Date.FormatStyle(date: date, time: .shortened,
+                                                       locale: language.locale, timeZone: .current))
+            }
+            settings.language = .english
+            XCTAssertEqual(error.errorDescription, item.key.replacingOccurrences(of: "%@", with: when(.english)))
+            let chinese = try XCTUnwrap(value(try XCTUnwrap(strings[item.key], item.key), "zh-Hans"))
+            settings.language = .simplifiedChinese
+            XCTAssertEqual(error.errorDescription,
+                           chinese.replacingOccurrences(of: "%@", with: when(.simplifiedChinese)), item.key)
+        }
+        let tomorrowChinese = try XCTUnwrap(value(try XCTUnwrap(strings[cases[0].key]), "zh-Hans"))
+        XCTAssertTrue(tomorrowChinese.contains("\u{660E}\u{5929}"), "the zh-Hans says mingtian")
+    }
+
     /// The save toast for a star gone into another month's jar (#259)
     /// reads in the chosen language with the month as that language names
     /// it. Restores the simulator's choice.
