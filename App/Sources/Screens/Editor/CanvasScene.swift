@@ -83,7 +83,7 @@ struct CanvasScene: View {
     @State var miraNotice: String?
     /// A Mira chat take the transcriber turned away with a 429 or 503: the
     /// next tap of the mic sends it again (#311).
-    @State var heldMiraTake: Data?
+    @State var heldMiraTake: HeldMiraTake?
     /// When the Mira chat mic was tapped: its clock runs from here.
     @State var miraSince: Date?
     /// The question's caret (a UTF-16 offset), and where it was when the

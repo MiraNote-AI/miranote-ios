@@ -248,7 +248,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 点按麦克风即可重新发送这段录音。"
+            "value" : "%@点按麦克风即可重新发送这段录音。"
           }
         }
       }

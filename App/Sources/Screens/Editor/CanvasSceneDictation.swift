@@ -15,11 +15,21 @@ enum DictationInto {
 }
 
 /// A take the transcriber answered with a 429 or 503, kept for its mic's
-/// next tap (#311): the block it was for, and which mic.
+/// next tap (#311): the block it was for, which mic, and the caption that
+/// says so. It counts only while that caption is up for that mic in that
+/// block (`CanvasScene.keptTake`), so it ends with the caption.
 struct HeldTake {
     let audio: Data
     let id: CanvasItem.ID
     let into: DictationInto
+    let caption: String
+}
+
+/// A Mira chat take kept the same way, for as long as `caption` is the
+/// chat's notice.
+struct HeldMiraTake {
+    let audio: Data
+    let caption: String
 }
 
 /// Where the writer is, as `CanvasScene.writerPlace` reads it: the box's
@@ -49,19 +59,25 @@ extension CanvasScene {
         guard !dictating, recorder == nil else { return }
         dictationInto = into
         // A take the transcriber turned away is sent again, not recorded
-        // anew (#311), if the writer is still in its block.
-        if let held = heldTake, held.into == into {
+        // anew (#311), while its caption is up in its block.
+        if let held = keptTake, held.into == into {
             heldTake = nil
-            if held.id == editor.editingTextItemID {
-                dictationHint = nil
-                writeDown { held.audio }
-                return
-            }
+            dictationHint = nil
+            writeDown { held.audio }
+            return
         }
         // The caret leaves the chat box: under the box's own take its field
         // is hidden, and the block's words land at the block's caret.
         writingAskFocus = false
         startDictation()
+    }
+
+    /// The held take, while its caption is still what the mic shows and the
+    /// writer is still in its block.
+    var keptTake: HeldTake? {
+        guard let held = heldTake, held.caption == dictationHint, held.into == dictationHintMic,
+              held.id == editor.editingTextItemID else { return nil }
+        return held
     }
 
     /// The caption over the rows says why, and VoiceOver hears it as the
@@ -251,9 +267,15 @@ extension CanvasScene {
         do {
             transcript = try await transcribeAcrossATripAway(data, history: history)
         } catch {
-            if let backend = error as? BackendError, backend.keepsTheTake, let id {
-                heldTake = HeldTake(audio: data, id: id, into: into)
-                showHint(backend.keptTakeCaption, about: into)
+            if let backend = error as? BackendError, backend.keepsTheTake {
+                // Kept only if the writer is still in the block it was for:
+                // the hint shows wherever the caret is now.
+                if let id, id == editor.editingTextItemID {
+                    heldTake = HeldTake(audio: data, id: id, into: into, caption: backend.keptTakeCaption)
+                    showHint(backend.keptTakeCaption, about: into)
+                } else {
+                    showHint(backend.localizedDescription, about: into)
+                }
             } else {
                 showHint(String(appCopy: "Couldn't reach the transcriber -- try again?"), about: into)
             }

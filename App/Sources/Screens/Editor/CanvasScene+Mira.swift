@@ -165,13 +165,20 @@ extension CanvasScene {
         miraFocus = false
         // A take the transcriber turned away is sent again, not recorded
         // anew (#311).
-        if let held = heldMiraTake {
+        if let held = keptMiraTake {
             heldMiraTake = nil
             miraNotice = nil
             landMiraTake { held }
             return
         }
         startMiraDictation()
+    }
+
+    /// The held take, while its caption is still the chat's notice: opening
+    /// the chat, a new take or anything else that clears it ends the take.
+    var keptMiraTake: Data? {
+        guard let held = heldMiraTake, held.caption == miraNotice else { return nil }
+        return held.audio
     }
 
     /// The mic goes live. One audio owner at a time -- not while the Voice
@@ -253,7 +260,7 @@ extension CanvasScene {
             transcript = try await transcribeAcrossATripAway(data)
         } catch {
             if let backend = error as? BackendError, backend.keepsTheTake {
-                heldMiraTake = data
+                heldMiraTake = HeldMiraTake(audio: data, caption: backend.keptTakeCaption)
                 miraNotice = backend.keptTakeCaption
             } else {
                 miraNotice = String(appCopy: "Couldn't reach the transcriber -- try again?")

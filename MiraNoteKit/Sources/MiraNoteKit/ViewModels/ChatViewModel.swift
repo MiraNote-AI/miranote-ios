@@ -104,7 +104,7 @@ public final class ChatViewModel {
     private var sessionID: String?
     private var didSeed = false
     private var recorder: AudioRecording?
-    private var heldTake: Data?
+    private var heldTake: (audio: Data, hint: ChatHint)?
     /// Resolves to whether the mic actually started; a release can come
     /// before it has.
     private var recorderStart: Task<Bool, Never>?
@@ -317,20 +317,29 @@ public final class ChatViewModel {
     /// A take the transcriber answered with a 429 or 503, kept so the next
     /// tap of the mic sends it again (`finishVoice`) instead of recording
     /// a new one (#311).
-    public var holdsTake: Bool { heldTake != nil }
+    /// It lives as long as its hint does: typing, sending, a new take or
+    /// anything else that clears the hint drops it too, so the screen never
+    /// offers a resend its caption does not say.
+    public var holdsTake: Bool { keptTake != nil }
+
+    private var keptTake: Data? {
+        guard let held = heldTake, held.hint == hint else { return nil }
+        return held.audio
+    }
 
     /// Finish: transcribe and put the words in the draft at `caret`.
-    /// Returns the caret just after them, or nil when none landed. With a
-    /// take held, sends that one instead of ending a recording.
+    /// Returns the caret just after them, or nil when none landed. A
+    /// recording in progress is always the one sent; only with none, a
+    /// take held is sent again.
     @discardableResult
     public func finishVoice(at caret: Int? = nil) async -> Int? {
-        if let held = heldTake {
+        guard case .recording = voice, let recorder else {
+            guard voice == .idle, let held = keptTake else { return nil }
             hint = nil
             voice = .transcribing
             defer { voice = .idle }
             return await land(held, at: caret)
         }
-        guard case .recording = voice, let recorder else { return nil }
         self.recorder = nil
         voice = .transcribing
         defer { voice = .idle }
@@ -352,8 +361,9 @@ public final class ChatViewModel {
             heldTake = nil
         } catch {
             if let backend = error as? BackendError, backend.keepsTheTake {
-                heldTake = audio
-                hint = ChatHint(text: backend.keptTakeCaption, aboutATake: true)
+                let kept = ChatHint(text: backend.keptTakeCaption, aboutATake: true)
+                heldTake = (audio, kept)
+                hint = kept
             } else {
                 heldTake = nil
                 hint = .transcriberUnreachable

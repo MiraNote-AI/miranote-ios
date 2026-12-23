@@ -30,8 +30,8 @@ final class BetaCapUITests: XCTestCase {
         }
     }
 
-    private func walk(language: String?, suffix: String, caption: String) {
-        app.launchArguments = ["-UITEST", "-CAP_FIRST_TAKE"]
+    private func walk(language: String?, suffix: String, caption: String, extra: [String] = []) {
+        app.launchArguments = ["-UITEST", "-CAP_FIRST_TAKE"] + extra
             + (language.map { ["-AppleLanguages", "(\($0))"] } ?? [])
         app.launch()
         XCTAssertTrue(app.buttons["Start a memory"].waitForExistence(timeout: 8))
@@ -44,7 +44,7 @@ final class BetaCapUITests: XCTestCase {
         app.take("block.mic")
         let shown = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", caption))
         XCTAssertTrue(shown.firstMatch.waitForExistence(timeout: 8), "the beta cap caption shows")
-        XCTAssertFalse(app.staticTexts["Plus"].exists, "no paywall")
+        XCTAssertFalse(app.staticTexts["paywall.title"].exists, "no paywall")
         shot("beta-cap-dictation-\(suffix)")
         app.buttons["block.mic"].tap()
         let landed = NSPredicate(format: "value == %@", "Lunch Transcribed voice note (mock)")
@@ -82,8 +82,54 @@ final class BetaCapUITests: XCTestCase {
         expand(language: "zh-Hans", suffix: "zh", caption: "共享额度")
     }
 
+    /// The capped take's caption goes when the writing ends: edit the block
+    /// again and the mic records anew (it listens), it does not send the
+    /// old take.
+    func testAHeldBlockTakeEndsWithTheWriting() {
+        app.launchArguments = ["-UITEST", "-CAP_FIRST_TAKE"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Start a memory"].waitForExistence(timeout: 8))
+        app.buttons["Start a memory"].tap()
+        XCTAssertTrue(app.buttons["mode.text"].waitForExistence(timeout: 5))
+        app.buttons["mode.text"].tap()
+        let field = app.descendants(matching: .any)["canvas.textEditor"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.typeText("Lunch")
+        app.take("block.mic")
+        let caption = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "shared allowance"))
+        XCTAssertTrue(caption.firstMatch.waitForExistence(timeout: 8), "the beta cap caption shows")
+        app.buttons["keyboard.done"].tap()
+        app.staticTexts["Lunch"].firstMatch.doubleTap()
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "the block is being written again")
+        XCTAssertFalse(caption.firstMatch.exists, "the old caption is gone")
+        app.startTake("block.mic")
+    }
+
+    /// The same in the Mira chat: closed and opened again, the notice is
+    /// gone and the mic records anew.
+    func testAHeldMiraTakeEndsWithTheChat() {
+        app.launchArguments = ["-UITEST", "-CAP_FIRST_TAKE"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Start a memory"].waitForExistence(timeout: 8))
+        app.buttons["Start a memory"].tap()
+        app.openMiraChat()
+        app.take("mira.dictation")
+        let caption = app.staticTexts["mira.caption"]
+        XCTAssertTrue(caption.waitForExistence(timeout: 8), "the beta cap notice shows")
+        app.buttons["Done"].tap()
+        app.openMiraChat()
+        XCTAssertFalse(app.staticTexts["mira.caption"].exists, "the old notice is gone")
+        app.startTake("mira.dictation")
+    }
+
     func testEnglish() {
         walk(language: nil, suffix: "en", caption: "shared allowance")
+    }
+
+    /// The whole caption shows at the largest standard text size too.
+    func testEnglishAtTheLargestStandardTextSize() {
+        walk(language: nil, suffix: "en-xxxl", caption: "shared allowance",
+             extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL"])
     }
 
     func testSimplifiedChinese() {
