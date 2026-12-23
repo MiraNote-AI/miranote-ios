@@ -111,6 +111,42 @@ final class CutoutPreviewTests: XCTestCase {
         XCTAssertNotNil(photoEdit.cutoutPreview)
     }
 
+    /// The preview kept for the 64 pt tile is at most 192 px, however big
+    /// the photo and the matte's cut-out (follow-up 1: it held a decoded
+    /// full-size cut-out per opened photo).
+    func testTheKeptPreviewIsAtMost192Pixels() async throws {
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = 1
+        let side = CGSize(width: 1080, height: 1440)
+        let photo = UIGraphicsImageRenderer(size: side, format: format).pngData { context in
+            UIColor.brown.setFill()
+            context.fill(CGRect(origin: .zero, size: side))
+        }
+        let fileName = try ImageFileStore().save(photo, id: UUID())
+        let editor = CanvasViewModel(memory: Memory())
+        let id = try XCTUnwrap(editor.addImages([ImageRef(displayName: "big", fileName: fileName)],
+                                                around: CGPoint(x: 180, y: 200)).first)
+        let photoEdit = controller(editor, id, matte: BigLiftMatte())
+
+        await photoEdit.liftCutoutPreview()
+
+        let kept = try XCTUnwrap(photoEdit.cutoutPreview?.cgImage)
+        XCTAssertLessThanOrEqual(max(kept.width, kept.height), 192, "a thumbnail, not the full cut-out")
+        XCTAssertGreaterThan(min(kept.width, kept.height), 100, "still sharp enough for the tile")
+    }
+
+    /// Lifts a big disc out of anything: the subject of a 1440 px photo.
+    private struct BigLiftMatte: ForegroundMatte {
+        func removeBackground(_ image: Data) throws -> Data {
+            let format = UIGraphicsImageRendererFormat.default()
+            format.scale = 1
+            return UIGraphicsImageRenderer(size: CGSize(width: 1440, height: 1440), format: format).pngData { context in
+                UIColor.white.setFill()
+                context.cgContext.fillEllipse(in: CGRect(x: 120, y: 120, width: 1200, height: 1200))
+            }
+        }
+    }
+
     /// The UI tests' stand-in (`-CUTOUT_PREVIEW stub`) finds no subject in
     /// a flat photo, as Vision finds none on a flat backdrop, and lifts a
     /// photo with something in its middle.

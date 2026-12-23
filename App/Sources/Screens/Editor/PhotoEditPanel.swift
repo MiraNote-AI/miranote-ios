@@ -344,23 +344,24 @@ final class PhotoEditController {
 
 extension PhotoEditController {
     /// Lifts the subject off the photo's current pixels on this phone, in
-    /// the background, for the Cutout step to show (#314). Nothing on the
-    /// page changes and nothing is saved; a Cutout still runs its own way.
-    /// A photo whose pixels change (an AI edit, Outline) is lifted again.
+    /// the background, for the Cutout step to show (#314): from a copy of
+    /// at most 768 px, kept as a thumbnail of at most 192 px
+    /// (`CutoutPreviewLift`). Nothing on the page changes and nothing is
+    /// saved; a Cutout still runs its own way, on the full photo. A photo
+    /// whose pixels change (an AI edit, Outline) is lifted again.
     func liftCutoutPreview() async {
         guard let matte = previewMatte, let file = currentRef?.fileName, !file.isEmpty,
               previewFile != file else { return }
         previewFile = file
         cutoutPreview = nil
         guard let data = imageStore.data(forFileName: file) else { return }
-        let lifted = await Task.detached(priority: .utility) { () -> Data? in
+        let lifted = await Task.detached(priority: .utility) {
             // No subject (a landscape, a flat backdrop) is no preview.
-            guard let cut = try? matte.removeBackground(data) else { return nil }
-            return StickerTrim.croppedToOpaqueBounds(cut)
+            try? CutoutPreviewLift.thumbnail(of: data, with: matte)
         }.value
         // A newer file took over while this one was lifted.
         guard previewFile == file else { return }
-        cutoutPreview = lifted.flatMap(UIImage.init(data:))
+        cutoutPreview = lifted.map { UIImage(cgImage: $0) }
     }
 }
 
