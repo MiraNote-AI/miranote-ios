@@ -801,6 +801,7 @@ struct CanvasScene: View {
             workingItemIDs: mira.workingItemIDs,
             // Trying layouts: the page is a preview, Cancel and Done decide.
             locked: layoutOriginal != nil,
+            hidesSelectionChrome: editingImageItem != nil,
             onEditImage: editOnePhoto,
             onEditSticker: { id in
                 guard !mira.isWorking, !refusedForAIImage() else { return }
