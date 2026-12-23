@@ -288,8 +288,11 @@ final class MiraNoteUITests: XCTestCase {
         app.activate()
         XCTAssertTrue(app.buttons["mode.text"].waitForExistence(timeout: 8), "back in the editor")
 
-        let block = app.staticTexts["background saves these words"]
-        XCTAssertTrue(block.waitForExistence(timeout: 5))
+        // Home under the editor shows the filed page too (ios #354): the
+        // editor's block is the full-size one.
+        let words = app.staticTexts.matching(identifier: "background saves these words")
+        XCTAssertTrue(words.firstMatch.waitForExistence(timeout: 5))
+        let block = words.allElementsBoundByIndex.max { $0.frame.width < $1.frame.width } ?? words.firstMatch
         block.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             .withOffset(CGVector(dx: 0, dy: 300)).tap()
         block.press(forDuration: 0.9)

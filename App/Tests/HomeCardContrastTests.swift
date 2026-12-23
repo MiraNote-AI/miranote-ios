@@ -3,11 +3,11 @@ import UIKit
 import XCTest
 @testable import MiraNote
 
-/// Home collection card titles (Bold 20: WCAG large text) read at 3:1 or
-/// better on every card of the cycle (AA for large text): the handoff's
-/// #D9CDBA titles were 1.5:1 on the tan card ("Little Joys" on a fresh
-/// install) and about 2.4:1 on two others. The cards themselves stay as
-/// close to the design as that allows.
+/// An empty collection's tile copy (Bold 19: WCAG large text) reads at
+/// 3:1 or better on every card of the cycle (AA for large text): the old
+/// handoff's #D9CDBA titles were 1.5:1 on the tan card and about 2.4:1 on
+/// two others. The cards themselves stay as close to the design as that
+/// allows.
 final class HomeCardContrastTests: XCTestCase {
     /// Red, green, blue.
     private func components(_ color: Color) -> [CGFloat] {
@@ -34,7 +34,7 @@ final class HomeCardContrastTests: XCTestCase {
 
     func testEveryCardTitleReadsAtAAForLargeText() {
         for index in 0..<4 {
-            let style = HomeCollectionCard.Style.cycle(index)
+            let style = HomeTile.Style.cycle(index)
             XCTAssertGreaterThanOrEqual(contrast(style.title, style.card), 3, "card \(index)")
         }
     }
@@ -42,8 +42,8 @@ final class HomeCardContrastTests: XCTestCase {
     /// Paper titles reach 3:1 on the drawn grey and olive cards, so those
     /// keep the design's colors; the tan card keeps its ink title.
     func testTheGreyAndOliveCardsKeepTheDesignColors() {
-        XCTAssertEqual(hex(HomeCollectionCard.Style.cycle(0).card), 0x8F7E76, "grey")
-        XCTAssertEqual(hex(HomeCollectionCard.Style.cycle(2).card), 0x877E76, "olive")
-        XCTAssertEqual(hex(HomeCollectionCard.Style.cycle(3).title), hex(Palette.ink), "tan keeps its ink title")
+        XCTAssertEqual(hex(HomeTile.Style.cycle(0).card), 0x8F7E76, "grey")
+        XCTAssertEqual(hex(HomeTile.Style.cycle(2).card), 0x877E76, "olive")
+        XCTAssertEqual(hex(HomeTile.Style.cycle(3).title), hex(Palette.ink), "tan keeps its ink title")
     }
 }

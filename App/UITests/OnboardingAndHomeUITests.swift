@@ -16,20 +16,33 @@ final class OnboardingAndHomeUITests: XCTestCase {
         app.launch()
     }
 
-    func testHomeLeadsWithStartThenSearch() {
+    /// Home K (ios #354): Start floats at the foot of the screen, below the
+    /// ask bar; a tile reads its name, with its page count as the value.
+    func testHomeFloatsStartBelowTheSearch() {
         launch([])
         let start = app.buttons["Start a memory"]
         let search = app.homeAsk
         XCTAssertTrue(start.waitForExistence(timeout: 8))
         XCTAssertTrue(search.exists)
-        XCTAssertLessThan(start.frame.maxY, search.frame.minY, "Start sits above the search pill")
-        XCTAssertGreaterThanOrEqual(start.frame.height, 90, "the handoff's large Start button")
-        XCTAssertEqual(app.buttons["collection.Daily Log"].label, "Daily Log",
-                       "cards carry their title only, no note count (screen 01)")
+        XCTAssertGreaterThan(start.frame.minY, search.frame.maxY, "Start floats below the search pill")
+        XCTAssertGreaterThanOrEqual(start.frame.height, 56, "a large Start pill")
+        let dailyLog = app.buttons["collection.Daily Log"]
+        XCTAssertEqual(dailyLog.label, "Daily Log")
+        XCTAssertEqual(dailyLog.value as? String, "2 pages")
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "home"
         shot.lifetime = .keepAlways
         add(shot)
+    }
+
+    /// The latest-memory card is one button that opens its page (ios #354).
+    func testTheLatestCardOpensItsPage() {
+        launch([])
+        let latest = app.buttons["home.latest"]
+        XCTAssertTrue(latest.waitForExistence(timeout: 8))
+        XCTAssertTrue(latest.label.hasPrefix("Latest memory, "), latest.label)
+        latest.tap()
+        XCTAssertTrue(app.buttons["reading.share"].waitForExistence(timeout: 5), "the page opened")
     }
 
     func testToolsOnboardingLeadsToTheBackgroundTool() {

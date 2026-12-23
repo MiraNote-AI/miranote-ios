@@ -80,7 +80,7 @@ final class ThemeTests: XCTestCase {
         }
     }
 
-    /// Card titles (Medium 22: large text) read at 3:1 on every card.
+    /// An empty tile's copy (Bold 19: large text) reads at 3:1 on every card.
     func testThemeCardTitlesReadOnEveryCard() {
         for choice in [AppearanceChoice.forest, .sunlitPop] {
             for index in 0..<4 {
@@ -93,11 +93,10 @@ final class ThemeTests: XCTestCase {
     func testSystemHomeKeepsTheOriginalCards() {
         for index in 0..<4 {
             let theme = Theme(appearance: .system).card(index)
-            let original = HomeCollectionCard.Style.cycle(index)
+            let original = HomeTile.Style.cycle(index)
             XCTAssertEqual(hex(theme.card), hex(original.card))
             XCTAssertEqual(hex(theme.title), hex(original.title))
         }
-        XCTAssertNil(Theme(appearance: .system).cardTitleFace, "System keeps the UI face")
     }
 
     /// The bundled theme faces are registered (UIAppFonts).
@@ -137,24 +136,5 @@ final class ThemeTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(contrast(label, theme.smallButton), 4.5, "\(choice)")
             XCTAssertGreaterThanOrEqual(contrast(theme.smallButton, theme.background), 3, "\(choice) edge")
         }
-    }
-
-    /// At the largest text size a long word still fits the card whole
-    /// ("Scrapbook" in Sunlit Pop broke as "Scrapboo k" at 125%).
-    func testCardTitleWordFitsTheCardAtTheLargestTextSize() {
-        let scale: CGFloat = 1.25
-        let face = ThemeFont.poppinsUIFont(size: 22 * scale, weight: 500)
-        let fitted = ThemedCardTitle.fitting("Travel Scrapbook", font: face, width: 118, scale: scale)
-        let word = "Scrapbook".size(withAttributes: [.font: fitted]).width
-        XCTAssertLessThanOrEqual(word, 118.01)
-    }
-
-    /// A wrapped Chinese title gets no stray space where its lines rejoin;
-    /// Latin words, and Latin next to Chinese, keep theirs.
-    func testCardTitleLinesRejoinWithoutSpacesBetweenCJK() {
-        let travel = "\u{65C5}\u{884C}", notes = "\u{624B}\u{8D26}"  // two-character Chinese words
-        XCTAssertEqual(ThemedCardTitle.joined([travel, notes]), travel + notes)
-        XCTAssertEqual(ThemedCardTitle.joined(["Travel", "Scrapbook"]), "Travel Scrapbook")
-        XCTAssertEqual(ThemedCardTitle.joined(["Tokyo", travel]), "Tokyo " + travel)
     }
 }

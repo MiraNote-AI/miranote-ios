@@ -164,15 +164,20 @@ final class MiraChatVisitUITests: XCTestCase {
 
     /// Deletes the text block showing `words` from its long-press menu.
     private func deleteBlock(_ words: String) {
-        let block = app.staticTexts[words]
-        XCTAssertTrue(block.waitForExistence(timeout: 8))
+        // Home under the editor shows the filed page too (ios #354): the
+        // editor's block is the full-size one.
+        let matches = app.staticTexts.matching(identifier: words)
+        XCTAssertTrue(matches.firstMatch.waitForExistence(timeout: 8))
+        let block = matches.allElementsBoundByIndex.max { $0.frame.width < $1.frame.width } ?? matches.firstMatch
         // A tap below the block first, then the long press for its menu.
         block.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             .withOffset(CGVector(dx: 0, dy: 300)).tap()
         block.press(forDuration: 0.9)
         XCTAssertTrue(app.buttons["Delete"].waitForExistence(timeout: 5))
+        let before = matches.count
         app.buttons["Delete"].tap()
-        XCTAssertTrue(block.waitForNonExistence(timeout: 5))
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count < %d", before), object: matches)
+        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 5), .completed, "the block is gone")
     }
 
     private func sendInChat(_ words: String) {

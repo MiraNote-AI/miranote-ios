@@ -265,18 +265,6 @@
         }
       }
     },
-    "%@," : {
-      "comment" : "Home dateline weekday, e.g. 'MONDAY,'. Chinese drops the comma.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@"
-          }
-        }
-      }
-    },
     "%@, %@" : {
       "comment" : "VoiceOver: two parts of one label.",
       "extractionState" : "manual",
@@ -2305,6 +2293,18 @@
         }
       }
     },
+    "Collections" : {
+      "comment" : "Home: small caps over the collection grid.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "合集"
+          }
+        }
+      }
+    },
     "Color" : {
       "comment" : "Background tool: the page color row.",
       "extractionState" : "manual",
@@ -4296,6 +4296,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最近几次"
+          }
+        }
+      }
+    },
+    "Latest memory" : {
+      "comment" : "Home: small caps over the newest page's title; also read first by VoiceOver. Glossary: memory = 回忆.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最近的回忆"
           }
         }
       }
@@ -6406,6 +6418,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打开 Mira 对话"
+          }
+        }
+      }
+    },
+    "Opens the page" : {
+      "comment" : "VoiceOver hint of Home's latest-memory card.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开这一页"
           }
         }
       }

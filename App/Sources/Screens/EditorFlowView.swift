@@ -403,6 +403,7 @@ struct HomeFlow: View {
                 onStart: { route = .editor },
                 onAsk: startChatVisit,
                 onOpenCollection: { path.append($0) },
+                onOpenPage: { path.append(NoteRef(collectionID: $0.collection.id, noteID: $0.memory.id)) },
                 onOpenTrash: { path.append(TrashRoute()) },
                 onOpenStarJar: { path.append(StarJarRoute()) },
                 onOpenSettings: { path.append(AccountRoute.settings) },

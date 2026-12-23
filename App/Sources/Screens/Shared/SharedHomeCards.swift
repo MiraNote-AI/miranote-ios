@@ -13,11 +13,11 @@ struct SharedPageRoute: Hashable {
 }
 
 /// Home's shared collections (design.md 0.1, 1.5): after the journal's,
-/// the same card with the people mark, and the "New" dot while a page
+/// the same tile with the people mark, and the "New" dot while a page
 /// changed since it was last opened. Nothing without the engine
 /// (`Account.isOffered`): Home is then as before.
 struct SharedHomeCards: View {
-    /// The journal's card count: the card colors cycle on from there.
+    /// The journal's tile count: the card colors cycle on from there.
     let after: Int
 
     @Environment(\.theme) private var theme
@@ -27,9 +27,12 @@ struct SharedHomeCards: View {
             let blocked = SharedCollections.blockedUserIDs
             ForEach(Array(engine.library.collections.enumerated()), id: \.element.id) { index, collection in
                 let isNew = collection.hasNew(hiding: blocked)
+                let pages = collection.visiblePages(hiding: blocked)
+                let newest = pages.max { $0.doc.memory.memoryDate < $1.doc.memory.memoryDate }
                 NavigationLink(value: SharedCollectionRoute(id: collection.id)) {
-                    HomeCollectionCard(title: collection.title, style: theme.card(after + index),
-                                       shared: true, isNew: isNew)
+                    HomeTile(title: collection.title, pageCount: pages.count,
+                             newest: newest?.memory(hiding: blocked), style: theme.card(after + index),
+                             shared: true, isNew: isNew)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(collection.title)

@@ -64,7 +64,9 @@ final class MiraChatVisitGuardUITests: XCTestCase {
 
         let blankPage = app.buttons["mode.text"]
         XCTAssertTrue(blankPage.waitForExistence(timeout: 5), "the other cover opens: a blank page")
-        XCTAssertFalse(app.staticTexts["Drafted by Mira"].exists, "not the chat's page")
+        // Home under the cover shows the kept page too (ios #354), not hittable.
+        let drafted = app.staticTexts.matching(identifier: "Drafted by Mira").allElementsBoundByIndex
+        XCTAssertFalse(drafted.contains { $0.isHittable }, "not the chat's page")
         XCTAssertFalse(app.buttons["chat.home"].waitForExistence(timeout: 2), "the chat does not take its place")
         XCTAssertTrue(blankPage.isHittable, "the blank page is still up")
     }
