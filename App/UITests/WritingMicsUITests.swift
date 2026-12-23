@@ -119,11 +119,18 @@ final class WritingMicsUITests: TextToolUITestCase {
         let block = app.staticTexts["lake"]
         XCTAssertTrue(block.waitForExistence(timeout: 5))
         let screen = app.windows.firstMatch.frame
-        // Its bottom corner handles, on the dashed frame 6 outside it.
-        let written = block.frame
-        let corners = written.maxY + 6
-        drag(from: CGPoint(x: written.maxX + 6, y: corners), to: CGPoint(x: screen.maxX - 4, y: corners))
-        drag(from: CGPoint(x: written.minX - 6, y: corners), to: CGPoint(x: 4, y: corners))
+        // Its bottom corner handles, on the dashed frame 6 outside it. A
+        // resize can stop short of the finger, so pull while a side has room.
+        for _ in 0..<3 {
+            var now = block.frame
+            if now.maxX <= screen.maxX - 36 {
+                drag(from: CGPoint(x: now.maxX + 6, y: now.maxY + 6), to: CGPoint(x: screen.maxX - 4, y: now.maxY + 6))
+            }
+            now = block.frame
+            if now.minX >= 36 {
+                drag(from: CGPoint(x: now.minX - 6, y: now.maxY + 6), to: CGPoint(x: 4, y: now.maxY + 6))
+            }
+        }
         let wide = block.frame
         XCTAssertLessThan(wide.minX, 36, "no room on the leading side: \(wide)")
         XCTAssertGreaterThan(wide.maxX, screen.maxX - 36, "no room on the trailing side: \(wide)")
