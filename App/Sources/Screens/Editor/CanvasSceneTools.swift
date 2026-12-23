@@ -80,10 +80,14 @@ extension CanvasScene {
                 asking: rewriteAsk != nil,
                 hint: selectionCaption == nil ? nil : String(appCopy: "Changes only the selected words."),
                 sendNote: writingDictation(into: .block) == .writingDown ? String(appCopy: "Writing it down...") : nil,
-                // While the block's take listens, the box's mic waits.
-                micHeld: writingDictation(into: .block).isListening,
-                // The caption, when it is about the box's mic (#292).
-                micNote: dictationHintMic == .ask ? dictationHint : nil,
+                // While the block's take listens, or Done waits for its words,
+                // the box's mic waits: a take then would be cleared unsent.
+                micHeld: writingDictation(into: .block).isListening || doneWaiting != nil,
+                // Why it waits through Done; else the caption, when it is
+                // about the box's mic (#292).
+                micNote: doneWaiting != nil
+                    ? String(appCopy: "Writing it down...")
+                    : dictationHintMic == .ask ? dictationHint : nil,
                 onGo: askToRewrite,
                 onMic: { tapDictation(into: .ask) },
                 // The x: the take ends, nothing kept.

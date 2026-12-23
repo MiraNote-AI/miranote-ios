@@ -116,6 +116,46 @@ final class BoxMicSafetyUITests: XCTestCase {
         XCTAssertTrue(landed.exists, "nothing of the box's take joined them")
     }
 
+    /// Lets go of a block take and taps Done: the writing now waits for
+    /// the block's words.
+    private func pressDoneOnTheBlocksTake() {
+        app.take("block.mic")
+        XCTAssertTrue(app.micWritingDown("block.mic").waitForExistence(timeout: 3))
+        app.buttons["keyboard.done"].tap()
+        XCTAssertTrue(app.buttons["keyboard.done"].exists, "Done waits for the block's words")
+    }
+
+    private func assertTheBoxMicIsHeld() {
+        let mic = app.buttons["style.mic"]
+        XCTAssertFalse(mic.isEnabled, "a take started now would be cleared, never sent")
+        XCTAssertEqual(mic.value as? String, "Writing it down...", "VoiceOver hears why the mic waits")
+        mic.tap()
+        XCTAssertFalse(app.micListening("style.mic").waitForExistence(timeout: 1), "the held mic took a take")
+    }
+
+    /// #308: while Done waits for the block's words, the box's mic waits
+    /// too: dimmed, not startable, and VoiceOver says why.
+    func testDoneHoldsTheBoxMicUntilTheBlocksWordsLand() {
+        startWriting(["-TRANSCRIBE_DELAY", "6000"])
+        pressDoneOnTheBlocksTake()
+        assertTheBoxMicIsHeld()
+        XCTAssertTrue(app.buttons["keyboard.done"].waitForNonExistence(timeout: 10), "Done ends once they land")
+        XCTAssertTrue(app.staticTexts["Lunch Transcribed voice note (mock)"].waitForExistence(timeout: 3))
+    }
+
+    /// Same, but the words do not come within Done's cap: the mic is held
+    /// for the whole wait, and the writing ends without them.
+    func testTheBoxMicStaysHeldUntilDonesWaitRunsOut() {
+        startWriting(["-TRANSCRIBE_DELAY", "20000"])
+        pressDoneOnTheBlocksTake()
+        assertTheBoxMicIsHeld()
+        Thread.sleep(forTimeInterval: 2)
+        assertTheBoxMicIsHeld()
+        XCTAssertTrue(app.buttons["keyboard.done"].waitForNonExistence(timeout: 10), "the wait ends at its cap")
+        XCTAssertTrue(app.staticTexts["Couldn't catch those words."].exists)
+        XCTAssertTrue(app.staticTexts["Lunch"].exists, "the block keeps its words")
+    }
+
     /// Done while the box's take listens: the writing ends at once, the mic
     /// is let go of, and nothing of the take lands anywhere.
     func testDoneWhileTheBoxListensLeavesNoMicOn() {
