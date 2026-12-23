@@ -81,6 +81,9 @@ struct CanvasScene: View {
     @State var lastMiraTake: Task<Void, Never>?
     /// Why the last Mira chat take brought no words, over the question box.
     @State var miraNotice: String?
+    /// A Mira chat take the transcriber turned away with a 429 or 503: the
+    /// next tap of the mic sends it again (#311).
+    @State var heldMiraTake: Data?
     /// When the Mira chat mic was tapped: its clock runs from here.
     @State var miraSince: Date?
     /// The question's caret (a UTF-16 offset), and where it was when the
@@ -187,6 +190,9 @@ struct CanvasScene: View {
     /// newest's task, which the next take's words wait for (spoken order).
     @State var pendingTakes: [UUID] = []
     @State var lastTake: Task<Void, Never>?
+    /// A writing take the transcriber turned away with a 429 or 503: the
+    /// next tap of its mic sends it again (#311).
+    @State var heldTake: HeldTake?
     /// Where the live take's words go: the block, from the mic on its
     /// edge, or the chat box, from the box's own mic.
     @State var dictationInto: DictationInto = .block

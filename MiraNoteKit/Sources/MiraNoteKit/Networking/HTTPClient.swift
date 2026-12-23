@@ -29,22 +29,38 @@ public enum BackendError: Error, Equatable {
 public struct AILimit: Equatable, Sendable {
     /// `chat`, `expand`, `image_generate`, `image_edit`, `photo_push`, `mood`.
     public let feature: String
-    /// `free` or `plus`: only a free writer is offered Plus.
+    /// `free`, `plus` or `beta`: only a free writer is offered Plus. A
+    /// beta cap is shared by every tester; Plus cannot lift it (#311).
     public let plan: String
+    /// When the allowance comes back (`resets_at`), if the body says.
+    public let resetsAt: Date?
 
-    public init(feature: String, plan: String) {
+    public init(feature: String, plan: String, resetsAt: Date? = nil) {
         self.feature = feature
         self.plan = plan
+        self.resetsAt = resetsAt
     }
 
-    public var isFree: Bool { plan != "plus" }
+    public var isFree: Bool { plan != "plus" && plan != "beta" }
+
+    /// When the allowance comes back: the body's `resets_at`, else the
+    /// next 00:00 UTC, when the daily caps reset.
+    func resetTime(after now: Date = .now) -> Date {
+        if let resetsAt { return resetsAt }
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+        return utc.startOfDay(for: now).addingTimeInterval(86_400)
+    }
 
     /// The limit in a 429 body, nil for any other 429 (the beta token's
     /// rate limit has no `reason`).
     init?(body: Data) {
         guard let object = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
               object["reason"] as? String == "quota" else { return nil }
-        self.init(feature: object["feature"] as? String ?? "", plan: object["plan"] as? String ?? "free")
+        self.init(
+            feature: object["feature"] as? String ?? "", plan: object["plan"] as? String ?? "free",
+            resetsAt: (object["resets_at"] as? String).flatMap(BackendError.isoDate)
+        )
     }
 }
 
@@ -68,10 +84,37 @@ extension BackendError: LocalizedError {
         case .decoding:
             return String(appCopy: "The server sent an unexpected response.")
         case .limitReached(let limit):
+            if limit.plan == "beta" { return Self.betaCapMessage(limit) }
             return limit.isFree
                 ? String(appCopy: "You've reached the free limit for this. MiraNote Plus gives you more.")
                 : String(appCopy: "You've reached this limit for now. Try again later.")
         }
+    }
+
+    /// The beta's daily cap is shared by every tester: no Plus offer, just
+    /// when it comes back, in the phone's time (#311).
+    static func betaCapMessage(_ limit: AILimit, now: Date = .now, timeZone: TimeZone = .current) -> String {
+        let style = Date.FormatStyle(date: .omitted, time: .shortened,
+                                     locale: AppSettings.shared.language.locale, timeZone: timeZone)
+        return String(appCopy: """
+            The beta's shared allowance for this is used up today. \
+            It resets at \(limit.resetTime(after: now).formatted(style)).
+            """)
+    }
+
+    /// A 429 or 503 a dictation can wait out: its take is kept to send
+    /// again, not recorded anew (#311).
+    public var keepsTheTake: Bool {
+        switch self {
+        case .limitReached: return true
+        case .server(let status, _): return status == 429 || status == 503
+        default: return false
+        }
+    }
+
+    /// The caption for a kept take: why, then how to send it again.
+    public var keptTakeCaption: String {
+        String(appCopy: "\(localizedDescription) Tap the mic to send your take again.")
     }
 
     /// A 503 from the AI services' account guard says why in its `reason`
@@ -124,7 +167,7 @@ extension BackendError: LocalizedError {
 
     /// A time as Python's `isoformat()` writes it, with or without
     /// fractional seconds.
-    private static func isoDate(_ text: String) -> Date? {
+    fileprivate static func isoDate(_ text: String) -> Date? {
         let formatter = ISO8601DateFormatter()
         if let date = formatter.date(from: text) { return date }
         formatter.formatOptions.insert(.withFractionalSeconds)

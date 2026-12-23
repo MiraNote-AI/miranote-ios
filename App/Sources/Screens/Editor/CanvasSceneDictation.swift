@@ -14,6 +14,14 @@ enum DictationInto {
     case ask
 }
 
+/// A take the transcriber answered with a 429 or 503, kept for its mic's
+/// next tap (#311): the block it was for, and which mic.
+struct HeldTake {
+    let audio: Data
+    let id: CanvasItem.ID
+    let into: DictationInto
+}
+
 /// Where the writer is, as `CanvasScene.writerPlace` reads it: the box's
 /// words, landing, take the caret only if it is unchanged since the take
 /// was let go of (#292).
@@ -40,6 +48,16 @@ extension CanvasScene {
         }
         guard !dictating, recorder == nil else { return }
         dictationInto = into
+        // A take the transcriber turned away is sent again, not recorded
+        // anew (#311), if the writer is still in its block.
+        if let held = heldTake, held.into == into {
+            heldTake = nil
+            if held.id == editor.editingTextItemID {
+                dictationHint = nil
+                writeDown { held.audio }
+                return
+            }
+        }
         // The caret leaves the chat box: under the box's own take its field
         // is hidden, and the block's words land at the block's caret.
         writingAskFocus = false
@@ -167,6 +185,12 @@ extension CanvasScene {
         dictating = false
         guard let recorder else { return }
         self.recorder = nil
+        writeDown { try? await recorder.stop() }
+    }
+
+    /// Sends a take (what `audio` gives, its recording stopped or a held
+    /// one) and writes its words down, as `stopDictation` says.
+    private func writeDown(_ audio: @escaping () async -> Data?) {
         let id = editor.editingTextItemID
         dictationTarget = id
         // A take spoken while an earlier one of the same session is still
@@ -186,7 +210,7 @@ extension CanvasScene {
         }
         let earlier = lastTake
         lastTake = Task {
-            let words = await transcribe(recorder, for: id, into: into)
+            let words = await transcribe(audio, for: id, into: into)
             await earlier?.value
             let queued = pendingTakes.contains(take)
             pendingTakes.removeAll { $0 == take }
@@ -208,9 +232,9 @@ extension CanvasScene {
     /// The take's words, or nil with the caption saying why -- a silent
     /// return looked like a dead feature -- by the take's own mic.
     private func transcribe(
-        _ recorder: AudioRecording, for id: CanvasItem.ID?, into: DictationInto
+        _ audio: () async -> Data?, for id: CanvasItem.ID?, into: DictationInto
     ) async -> String? {
-        guard let data = try? await recorder.stop(), !data.isEmpty else {
+        guard let data = await audio(), !data.isEmpty else {
             showHint(String(appCopy: "I couldn't catch any words -- try again?"), about: into)
             return nil
         }
@@ -223,8 +247,16 @@ extension CanvasScene {
         // off, the page is not read for them.
         let history = into == .block && MiraNoteConfig.Dictation.uploadsContext
             ? id.flatMap { editor.dictationHistory(itemID: $0, caret: blockCaret($0)) } : nil
-        guard let transcript = await transcribeAcrossATripAway(data, history: history) else {
-            showHint(String(appCopy: "Couldn't reach the transcriber -- try again?"), about: into)
+        let transcript: String
+        do {
+            transcript = try await transcribeAcrossATripAway(data, history: history)
+        } catch {
+            if let backend = error as? BackendError, backend.keepsTheTake, let id {
+                heldTake = HeldTake(audio: data, id: id, into: into)
+                showHint(backend.keptTakeCaption, about: into)
+            } else {
+                showHint(String(appCopy: "Couldn't reach the transcriber -- try again?"), about: into)
+            }
             return nil
         }
         let words = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -235,21 +267,20 @@ extension CanvasScene {
         return words
     }
 
-    /// The take's transcript, or nil. A trip away cuts the request off
-    /// (the app is suspended): the take is sent once more back in the
+    /// The take's transcript, or the error. A trip away cuts the request
+    /// off (the app is suspended): the take is sent once more back in the
     /// foreground, still in its place. Both mics (#148, #150).
-    func transcribeAcrossATripAway(_ data: Data, history: String? = nil) async -> String? {
+    func transcribeAcrossATripAway(_ data: Data, history: String? = nil) async throws -> String {
         let trips = leftForeground
         let away = { UIApplication.shared.applicationState != .active || leftForeground != trips }
         let sentAway = away()
-        if let transcript = try? await transcription.transcribe(
-            audio: data, filename: "dictation.m4a", history: history
-        ) {
-            return transcript
+        do {
+            return try await transcription.transcribe(audio: data, filename: "dictation.m4a", history: history)
+        } catch {
+            guard sentAway || away() else { throw error }
+            await backInForeground()
+            return try await transcription.transcribe(audio: data, filename: "dictation.m4a", history: history)
         }
-        guard sentAway || away() else { return nil }
-        await backInForeground()
-        return try? await transcription.transcribe(audio: data, filename: "dictation.m4a", history: history)
     }
 
     private func backInForeground() async {

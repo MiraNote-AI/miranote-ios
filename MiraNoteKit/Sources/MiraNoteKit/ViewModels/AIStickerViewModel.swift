@@ -14,6 +14,7 @@ public final class AIStickerViewModel {
     private let service: StickerGenerationService
     private let voiceService: VoiceTranscriptionService
     private let recorder: AudioRecording
+    private var heldTake: Data?
 
     public init(
         prompt: String = "",
@@ -48,6 +49,10 @@ public final class AIStickerViewModel {
     public func toggleDictation() async {
         if isRecording {
             await finishDictation()
+        } else if let held = heldTake {
+            isGenerating = true
+            defer { isGenerating = false }
+            await transcribe(held)
         } else {
             await startDictation()
         }
@@ -71,12 +76,28 @@ public final class AIStickerViewModel {
         isGenerating = true
         defer { isGenerating = false }
         do {
-            let audio = try await recorder.stop()
-            let transcript = try await voiceService.transcribe(audio: audio, filename: "recording.m4a")
-            prompt = prompt.isEmpty ? transcript : prompt + " " + transcript
-            lastError = nil
+            await transcribe(try await recorder.stop())
         } catch {
             lastError = error.localizedDescription
+        }
+    }
+
+    /// Sends a take. A 429 or 503 keeps it, and the next tap of the mic
+    /// sends it again instead of recording a new one (#311).
+    private func transcribe(_ audio: Data) async {
+        do {
+            let transcript = try await voiceService.transcribe(audio: audio, filename: "recording.m4a")
+            prompt = prompt.isEmpty ? transcript : prompt + " " + transcript
+            heldTake = nil
+            lastError = nil
+        } catch {
+            if let backend = error as? BackendError, backend.keepsTheTake {
+                heldTake = audio
+                lastError = backend.keptTakeCaption
+            } else {
+                heldTake = nil
+                lastError = error.localizedDescription
+            }
         }
     }
 }

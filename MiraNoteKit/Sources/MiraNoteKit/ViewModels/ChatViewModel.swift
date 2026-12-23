@@ -104,6 +104,7 @@ public final class ChatViewModel {
     private var sessionID: String?
     private var didSeed = false
     private var recorder: AudioRecording?
+    private var heldTake: Data?
     /// Resolves to whether the mic actually started; a release can come
     /// before it has.
     private var recorderStart: Task<Bool, Never>?
@@ -313,10 +314,22 @@ public final class ChatViewModel {
         }
     }
 
+    /// A take the transcriber answered with a 429 or 503, kept so the next
+    /// tap of the mic sends it again (`finishVoice`) instead of recording
+    /// a new one (#311).
+    public var holdsTake: Bool { heldTake != nil }
+
     /// Finish: transcribe and put the words in the draft at `caret`.
-    /// Returns the caret just after them, or nil when none landed.
+    /// Returns the caret just after them, or nil when none landed. With a
+    /// take held, sends that one instead of ending a recording.
     @discardableResult
     public func finishVoice(at caret: Int? = nil) async -> Int? {
+        if let held = heldTake {
+            hint = nil
+            voice = .transcribing
+            defer { voice = .idle }
+            return await land(held, at: caret)
+        }
         guard case .recording = voice, let recorder else { return nil }
         self.recorder = nil
         voice = .transcribing
@@ -329,10 +342,22 @@ public final class ChatViewModel {
             hint = .noWords
             return nil
         }
-        guard let transcript = try? await transcription.transcribe(
-            audio: audio, filename: "chat-dictation.m4a"
-        ) else {
-            hint = .transcriberUnreachable
+        return await land(audio, at: caret)
+    }
+
+    private func land(_ audio: Data, at caret: Int?) async -> Int? {
+        let transcript: String
+        do {
+            transcript = try await transcription.transcribe(audio: audio, filename: "chat-dictation.m4a")
+            heldTake = nil
+        } catch {
+            if let backend = error as? BackendError, backend.keepsTheTake {
+                heldTake = audio
+                hint = ChatHint(text: backend.keptTakeCaption, aboutATake: true)
+            } else {
+                heldTake = nil
+                hint = .transcriberUnreachable
+            }
             return nil
         }
         guard let landed = insertTranscript(transcript, at: caret) else {

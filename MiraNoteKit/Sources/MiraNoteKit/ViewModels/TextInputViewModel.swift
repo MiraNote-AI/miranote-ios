@@ -13,6 +13,7 @@ public final class TextInputViewModel {
     private let textService: TextTransformService
     private let voiceService: VoiceTranscriptionService
     private let recorder: AudioRecording
+    private var heldTake: Data?
 
     public init(
         text: String = "",
@@ -47,6 +48,10 @@ public final class TextInputViewModel {
     public func toggleDictation() async {
         if isRecording {
             await finishDictation()
+        } else if let held = heldTake {
+            isProcessing = true
+            defer { isProcessing = false }
+            await transcribe(held)
         } else {
             await startDictation()
         }
@@ -70,12 +75,28 @@ public final class TextInputViewModel {
         isProcessing = true
         defer { isProcessing = false }
         do {
-            let audio = try await recorder.stop()
-            let transcript = try await voiceService.transcribe(audio: audio, filename: "recording.m4a")
-            text = text.isEmpty ? transcript : text + "\n" + transcript
-            lastError = nil
+            await transcribe(try await recorder.stop())
         } catch {
             lastError = error.localizedDescription
+        }
+    }
+
+    /// Sends a take. A 429 or 503 keeps it, and the next tap of the mic
+    /// sends it again instead of recording a new one (#311).
+    private func transcribe(_ audio: Data) async {
+        do {
+            let transcript = try await voiceService.transcribe(audio: audio, filename: "recording.m4a")
+            text = text.isEmpty ? transcript : text + "\n" + transcript
+            heldTake = nil
+            lastError = nil
+        } catch {
+            if let backend = error as? BackendError, backend.keepsTheTake {
+                heldTake = audio
+                lastError = backend.keptTakeCaption
+            } else {
+                heldTake = nil
+                lastError = error.localizedDescription
+            }
         }
     }
 }

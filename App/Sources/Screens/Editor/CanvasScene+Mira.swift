@@ -163,6 +163,14 @@ extension CanvasScene {
     func tapMiraMic() {
         miraTakeCaret = miraCaret
         miraFocus = false
+        // A take the transcriber turned away is sent again, not recorded
+        // anew (#311).
+        if let held = heldMiraTake {
+            heldMiraTake = nil
+            miraNotice = nil
+            landMiraTake { held }
+            return
+        }
         startMiraDictation()
     }
 
@@ -213,9 +221,15 @@ extension CanvasScene {
         miraFinishWhenLive = false
         self.recorder = nil
         miraListening = false
+        landMiraTake { try? await recorder.stop() }
+    }
+
+    /// Sends a take (what `audio` gives) and lands its words as
+    /// `finishMiraDictation` says.
+    private func landMiraTake(_ audio: @escaping () async -> Data?) {
         miraTakesOut += 1
         lastMiraTake = Task {
-            let words = await miraWords(from: recorder)
+            let words = await miraWords(audio)
             miraTakesOut -= 1
             guard let words, let landed = DictatedWords.insert(words, into: miraPrompt, at: miraTakeCaret) else {
                 return
@@ -229,13 +243,21 @@ extension CanvasScene {
     }
 
     /// The take's words, or nil with the caption saying why.
-    private func miraWords(from recorder: AudioRecording) async -> String? {
-        guard let data = try? await recorder.stop(), !data.isEmpty else {
+    private func miraWords(_ audio: () async -> Data?) async -> String? {
+        guard let data = await audio(), !data.isEmpty else {
             miraNotice = String(appCopy: "I couldn't catch any words -- try again?")
             return nil
         }
-        guard let transcript = await transcribeAcrossATripAway(data) else {
-            miraNotice = String(appCopy: "Couldn't reach the transcriber -- try again?")
+        let transcript: String
+        do {
+            transcript = try await transcribeAcrossATripAway(data)
+        } catch {
+            if let backend = error as? BackendError, backend.keepsTheTake {
+                heldMiraTake = data
+                miraNotice = backend.keptTakeCaption
+            } else {
+                miraNotice = String(appCopy: "Couldn't reach the transcriber -- try again?")
+            }
             return nil
         }
         let words = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
