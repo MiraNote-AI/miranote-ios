@@ -9390,6 +9390,30 @@
         }
       }
     },
+    "The beta's shared allowance for this is used up today. It resets on %@." : {
+      "comment" : "Error: the beta's daily cap for this feature is shared by every tester and used up; it resets later than tomorrow, at the date and time shown, in the phone's time (should not happen: the cap resets at 00:00 UTC).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "测试版今天这项功能的共享额度已用完，将在 %@ 重置。"
+          }
+        }
+      }
+    },
+    "The beta's shared allowance for this is used up today. It resets tomorrow at %@." : {
+      "comment" : "Error: the beta's daily cap for this feature is shared by every tester and used up; it resets tomorrow, at the time shown, in the phone's time.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "测试版今天这项功能的共享额度已用完，将在明天 %@ 重置。"
+          }
+        }
+      }
+    },
     "The body's feel" : {
       "comment" : "Photo trigger debug screen (testers only).",
       "extractionState" : "manual",

@@ -92,14 +92,38 @@ extension BackendError: LocalizedError {
     }
 
     /// The beta's daily cap is shared by every tester: no Plus offer, just
-    /// when it comes back, in the phone's time (#311).
-    static func betaCapMessage(_ limit: AILimit, now: Date = .now, timeZone: TimeZone = .current) -> String {
-        let style = Date.FormatStyle(date: .omitted, time: .shortened,
-                                     locale: AppSettings.shared.language.locale, timeZone: timeZone)
-        return String(appCopy: """
-            The beta's shared allowance for this is used up today. \
-            It resets at \(limit.resetTime(after: now).formatted(style)).
-            """)
+    /// when it comes back, in the phone's time (#311). The cap resets at
+    /// 00:00 UTC, which can be the phone's next day (4:00 PM in Los Angeles
+    /// for a writer there at 5:00 PM): then the copy says "tomorrow", and
+    /// should it ever be later still, the date as well as the time.
+    static func betaCapMessage(_ limit: AILimit, now: Date = .now, timeZone: TimeZone = .current,
+                               locale: Locale = AppSettings.shared.language.locale) -> String {
+        let resets = limit.resetTime(after: now)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now),
+                                           to: calendar.startOfDay(for: resets)).day ?? 0
+        let time = resets.formatted(Date.FormatStyle(date: .omitted, time: .shortened,
+                                                     locale: locale, timeZone: timeZone))
+        switch days {
+        case ...0:
+            return String(appCopy: """
+                The beta's shared allowance for this is used up today. \
+                It resets at \(time).
+                """)
+        case 1:
+            return String(appCopy: """
+                The beta's shared allowance for this is used up today. \
+                It resets tomorrow at \(time).
+                """)
+        default:
+            let when = resets.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened,
+                                                         locale: locale, timeZone: timeZone))
+            return String(appCopy: """
+                The beta's shared allowance for this is used up today. \
+                It resets on \(when).
+                """)
+        }
     }
 
     /// A 429 or 503 a dictation can wait out: its take is kept to send
