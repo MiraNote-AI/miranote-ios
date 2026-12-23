@@ -67,6 +67,14 @@ final class PhotoEditController {
     /// arrives afterwards is dropped.
     private var work: Task<Void, Never>?
     private var cancelled = false
+    /// The subject lifted on this phone as the editor opens (#314): the
+    /// Cutout step shows it before anything is applied. Only the page's
+    /// own pixels, never sent anywhere; nil without an on-device matte or
+    /// when no subject was found.
+    private(set) var cutoutPreview: UIImage?
+    /// The file the preview is (being) lifted from.
+    private var previewFile: String?
+    private let previewMatte: ForegroundMatte?
 
     private let editor: CanvasViewModel
     private let studio: ImageStudioService
@@ -81,12 +89,14 @@ final class PhotoEditController {
         itemID: CanvasItem.ID,
         editor: CanvasViewModel,
         studio: ImageStudioService,
+        previewMatte: ForegroundMatte? = nil,
         onEdited: @escaping () -> Void,
         onClose: @escaping () -> Void
     ) {
         self.itemID = itemID
         self.editor = editor
         self.studio = studio
+        self.previewMatte = previewMatte
         self.onEdited = onEdited
         self.onClose = onClose
         var start: ImageRef?
@@ -330,6 +340,34 @@ final class PhotoEditController {
     }
 }
 
+// MARK: Cutout preview
+
+extension PhotoEditController {
+    /// Lifts the subject off the photo's current pixels on this phone, in
+    /// the background, for the Cutout step to show (#314): from a copy of
+    /// at most 768 px, kept as a thumbnail of at most 192 px
+    /// (`CutoutPreviewLift`). Nothing on the page changes and nothing is
+    /// saved; a Cutout still runs its own way, on the full photo. A photo
+    /// whose pixels change (an AI edit, Outline) is lifted again.
+    func liftCutoutPreview() async {
+        guard let matte = previewMatte, let file = currentRef?.fileName, !file.isEmpty,
+              previewFile != file else { return }
+        previewFile = file
+        cutoutPreview = nil
+        guard let data = imageStore.data(forFileName: file) else { return }
+        let lifted = await Task.detached(priority: .utility) {
+            // No subject (a landscape, a flat backdrop) is no preview.
+            try? CutoutPreviewLift.thumbnail(of: data, with: matte)
+        }.value
+        // A newer file took over while this one was lifted.
+        guard previewFile == file else { return }
+        cutoutPreview = lifted.map { UIImage(cgImage: $0) }
+    }
+
+    /// The Cutout step shows its preview row.
+    var showsCutoutPreview: Bool { wordsFor == .cutout && cutoutPreview != nil }
+}
+
 /// The photo editors in use, one per photo. Done during an AI edit keeps
 /// the edit running; opening that photo again -- even after other photos
 /// were opened meanwhile -- is its editor again, showing the work, never a
@@ -399,17 +437,37 @@ struct PhotoEditOverlay: View {
     /// Whether the session edited the photo (an older edit undone from the
     /// header is not one to take back here).
     let edited: Bool
+    /// The photos an Add placed, walked one at a time (#314); nil for a
+    /// photo opened on its own (a long-press).
+    var steps: PhotoEditSteps?
+    var onSkip: () -> Void = {}
+
+    /// The sheet's laid-out height: the stage's room is what is left.
+    @State private var sheetHeight: CGFloat = 0
+    private static let stageToSheet: CGFloat = 30
 
     var body: some View {
         GeometryReader { geo in
-            VStack(spacing: 30) {
+            VStack(spacing: Self.stageToSheet) {
                 Spacer(minLength: 0)
+                // The Cutout preview row grows the sheet: the stage gives up
+                // what the sheet then lacks, so the sheet stays clear of the
+                // tool bar (follow-up 1) -- by no more than the row's height,
+                // so without the row, or under a keyboard, nothing changes.
+                // The stack's spacing comes twice: after the Spacer, and
+                // between the stage and the sheet.
                 PhotoEditStage(
-                    controller: controller, original: original, edited: edited, width: geo.size.width
+                    controller: controller, original: original, edited: edited, width: geo.size.width,
+                    room: geo.size.height - sheetHeight - 2 * Self.stageToSheet,
+                    givesUpAtMost: controller.showsCutoutPreview ? PhotoEditSheet.previewRowRoom : 0
                 )
-                PhotoEditSheet(controller: controller)
+                PhotoEditSheet(controller: controller, steps: steps, onSkip: onSkip)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { sheetHeight = $0 }
             }
         }
+        // The preview is lifted as the editor opens, not when Cutout is
+        // tapped, so it is there by then.
+        .task(id: controller.currentRef?.fileName) { await controller.liftCutoutPreview() }
     }
 }
 
@@ -419,6 +477,10 @@ private struct PhotoEditStage: View {
     let edited: Bool
     /// The sheet's width: the lifted photo is at most this wide.
     let width: CGFloat
+    /// The height above the sheet. With `givesUpAtMost` above zero the
+    /// photo shrinks to fit it, by at most that much.
+    var room: CGFloat = .infinity
+    var givesUpAtMost: CGFloat = 0
 
     @GestureState private var holding = false
     @State private var pressBegan: Date?
@@ -464,8 +526,17 @@ private struct PhotoEditStage: View {
 
     // MARK: Photo
 
-    /// Aspect-true inside the design's box, full sheet width at most.
+    /// The design's size, shorter only when the sheet needs the room.
     private var photoSize: CGSize {
+        let design = designSize
+        // 23: the cluster's rise above the photo.
+        let limit = max(design.height - givesUpAtMost, room - 23, 0)
+        guard design.height > limit else { return design }
+        return CGSize(width: (design.width * limit / design.height).rounded(), height: limit.rounded(.down))
+    }
+
+    /// Aspect-true inside the design's box, full sheet width at most.
+    private var designSize: CGSize {
         let boxWidth = width
         let boxHeight = (boxWidth * Self.boxAspect).rounded()
         guard let image = uiImage(controller.currentRef), image.size.height > 0 else {
@@ -619,11 +690,25 @@ private struct PhotoEditStage: View {
 }
 
 /// Screen 27's "Photo Editing" sheet: one scrolling row of 62 x 48 tiles.
+/// Walking an Add's photos (#314), it says which one and offers Skip
+/// editing on its title row.
 private struct PhotoEditSheet: View {
     @Bindable var controller: PhotoEditController
+    let steps: PhotoEditSteps?
+    var onSkip: () -> Void
+
+    /// The Cutout preview's tile, and what its row adds to the sheet (the
+    /// tile and the stack's 8 pt spacing).
+    static let previewTile: CGFloat = 64
+    static let previewRowRoom: CGFloat = previewTile + 8
+
+    private var position: String? {
+        guard let steps, steps.showsPosition else { return nil }
+        return String(appCopy: "Photo \(steps.position) of \(steps.count)")
+    }
 
     var body: some View {
-        GlassSheet(title: "Photo Editing", border: Color(hex: 0xEEEEE9)) {
+        GlassSheet(title: "Photo Editing", subtitle: position, border: Color(hex: 0xEEEEE9)) {
             VStack(alignment: .leading, spacing: 8) {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 14) {
@@ -639,6 +724,10 @@ private struct PhotoEditSheet: View {
                 }
                 .padding(.horizontal, -21)
 
+                if controller.showsCutoutPreview, let preview = controller.cutoutPreview {
+                    cutoutPreview(preview)
+                }
+
                 if let notice = controller.notice {
                     Text(notice)
                         .font(.miraLabel)
@@ -647,6 +736,41 @@ private struct PhotoEditSheet: View {
                 }
             }
         }
+        // One element for the sheet's frame (tests check it clears the tool
+        // bar); the tiles inside keep their own.
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("photo.sheet")
+        .overlay(alignment: .topTrailing) {
+            if steps != nil {
+                // On the title's row, where Recents offered Editing.
+                Button("Skip editing", action: onSkip)
+                    .buttonStyle(NavPill(prominent: false))
+                    .padding(.top, 12)
+                    .padding(.trailing, 16)
+                    .accessibilityIdentifier("photo.skip")
+            }
+        }
+        .animation(.easeOut(duration: 0.2), value: controller.cutoutPreview)
+    }
+
+    /// The Cutout step's preview (#314): the subject a plain Cutout lifts,
+    /// on a paper tile, before anything is applied.
+    private func cutoutPreview(_ image: UIImage) -> some View {
+        HStack(spacing: 12) {
+            Image(uiImage: image)
+                .resizable()
+                .scaledToFit()
+                .padding(6)
+                .frame(width: Self.previewTile, height: Self.previewTile)
+                .background(RoundedRectangle(cornerRadius: Metrics.imageCorner).fill(Palette.cardFill))
+            Text("Cutout preview")
+                .font(.miraLabel)
+                .foregroundStyle(Palette.textSecondary)
+        }
+        .frame(height: Self.previewTile)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("photo.cutout.preview")
+        .transition(.opacity)
     }
 }
 

@@ -26,6 +26,10 @@ struct CanvasBoardView: View {
     /// A preview (layouts being tried): no element takes a touch; the
     /// page still scrolls.
     var locked = false
+    /// The photo editor is up over the inert page: the selected element's
+    /// frame and corner dots would show around the lifted photo (#314), so
+    /// they wait. The selection itself stays.
+    var hidesSelectionChrome = false
     /// Long-press "Edit photo" (images with stored pixels only).
     var onEditImage: (CanvasItem.ID) -> Void = { _ in }
     var onEditSticker: (CanvasItem.ID) -> Void = { _ in }
@@ -516,7 +520,7 @@ struct CanvasBoardView: View {
             if isEditing {
                 // The block being written: the dashed frame, no handles (R3A).
                 dashedFrame(outset: 6)
-            } else if isSelected {
+            } else if isSelected, !hidesSelectionChrome {
                 handles(for: item, size: geometry.size)
             }
         }

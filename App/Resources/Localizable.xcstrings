@@ -2792,6 +2792,18 @@
         }
       }
     },
+    "Cutout preview" : {
+      "comment" : "Photo Editing's Cutout step: the subject a plain Cutout would lift, before it is applied.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "抠图预览"
+          }
+        }
+      }
+    },
     "Cutting the sticker..." : {
       "comment" : "Mira working line.",
       "extractionState" : "manual",
@@ -6722,7 +6734,7 @@
       }
     },
     "Photo %lld of %lld" : {
-      "comment" : "VoiceOver: the photo trigger story's position.",
+      "comment" : "VoiceOver: the photo trigger story's position. Also Photo Editing's place among an Add's photos.",
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
@@ -8581,6 +8593,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "字号 %@"
+          }
+        }
+      }
+    },
+    "Skip editing" : {
+      "comment" : "Photo Editing after an Add: closes the editor, leaving the photos not yet opened as placed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跳过编辑"
           }
         }
       }
