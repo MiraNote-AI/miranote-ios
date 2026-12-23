@@ -281,6 +281,59 @@ final class PhotoEditStepsUITests: XCTestCase {
     }
 }
 
+// MARK: Follow-up 1: the Cutout preview row and the tool bar
+
+extension PhotoEditStepsUITests {
+    /// The Cutout preview row grows the Photo Editing sheet; the photo above
+    /// gives up the room, so the sheet ends where it ends without the row,
+    /// above the tool bar (it slid about 15 pt under it).
+    func testTheCutoutPreviewKeepsTheSheetAboveTheToolBar() {
+        assertTheSheetClearsTheToolBar(textSize: "default", [])
+    }
+
+    /// The same at the app's largest text size (Settings > Text size, 125%).
+    func testTheCutoutPreviewKeepsTheSheetAboveTheToolBarAtTheLargestTextSize() {
+        assertTheSheetClearsTheToolBar(textSize: "largest", ["-miranote.settings.textScale", "<real>1.25</real>"])
+    }
+
+    private func assertTheSheetClearsTheToolBar(textSize: String, _ arguments: [String]) {
+        launch(["-SAMPLE_SHAPES", "-CUTOUT_PREVIEW", "stub"] + arguments)
+        add([0])
+        XCTAssertTrue(editorUp.waitForExistence(timeout: 8))
+        let sheet = any("photo.sheet")
+        let stage = any("photo.lifted")
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5))
+        let toolBarTop = ["background", "layout", "voice", "text", "image", "sticker"]
+            .map { app.buttons["mode.\($0)"].frame.minY }.min() ?? 0
+        let before = sheet.frame, stageBefore = stage.frame
+        print("FOLLOWUP1 \(textSize) screen \(app.frame.size) tool bar top \(toolBarTop);",
+              "no row: sheet \(before) stage \(stageBefore)")
+
+        app.buttons["photo.tile.cutout"].tap()
+        XCTAssertTrue(preview.waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 0.6)
+        let after = sheet.frame
+        print("FOLLOWUP1 \(textSize) with the row: sheet \(after) stage \(stage.frame)")
+        shot("314-6-cutout-step-\(Int(app.frame.width))x\(Int(app.frame.height))-\(textSize)-text")
+        XCTAssertGreaterThan(after.height, before.height, "the preview row grew the sheet")
+        XCTAssertLessThanOrEqual(after.maxY, toolBarTop, "the sheet ends above the tool bar")
+        XCTAssertEqual(after.maxY, before.maxY, accuracy: 1, "where it ends without the row")
+        XCTAssertLessThan(stage.frame.height, stageBefore.height, "the photo gave up the room")
+    }
+
+    private func shot(_ name: String) {
+        let screenshot = XCUIScreen.main.screenshot()
+        let attachment = XCTAttachment(screenshot: screenshot)
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        if let directory = ProcessInfo.processInfo.environment["SHOTS_DIR"] {
+            try? screenshot.pngRepresentation.write(to: URL(fileURLWithPath: directory)
+                .appendingPathComponent("\(name).png"))
+        }
+    }
+}
+
 extension XCUIApplication {
     /// #314: the photos an Add placed open in the photo editor; a test that
     /// only wanted them placed skips it, and they stay as placed.
