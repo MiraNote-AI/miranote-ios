@@ -67,6 +67,36 @@ final class MiraChatVisitGuardUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Drafted by Mira"].exists, "not the chat's page")
         XCTAssertFalse(app.buttons["chat.home"].waitForExistence(timeout: 2), "the chat does not take its place")
         XCTAssertTrue(blankPage.isHittable, "the blank page is still up")
+
+        // The visit ended with the return it skipped (#307): neither leaving
+        // that cover nor a page pushed and popped on Home brings it back.
+        app.buttons["nav.leading"].tap()
+        XCTAssertFalse(app.buttons["chat.home"].waitForExistence(timeout: 3), "leaving it goes to Home, not the chat")
+        assertHomeUsable("Home is up once the other cover is left")
+        app.buttons["collection.Daily Log"].tap()
+        XCTAssertTrue(app.buttons["Home"].waitForExistence(timeout: 5))
+        app.buttons["Home"].tap()
+        XCTAssertFalse(app.buttons["chat.home"].waitForExistence(timeout: 3), "nor does a page popped on Home")
+        assertHomeUsable("Home is up after the pop")
+    }
+
+    // The same with a page pushed on Home in the gap: its Back goes to
+    // Home, not to the old chat (#307).
+    func testAPagePushedAsTheChatsEditorGoesEndsTheVisit() {
+        launch("-COVER_IN_CHAT_GAP", "page")
+        app.askFromHome("draft me a noodle page")
+        let card = app.buttons["chat.draft.open"]
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        card.tap()
+        XCTAssertTrue(app.staticTexts["Drafted by Mira"].waitForExistence(timeout: 5))
+        app.buttons["nav.leading"].tap()
+
+        let back = app.buttons["reading.back"]
+        XCTAssertTrue(back.waitForExistence(timeout: 5), "the page pushed in the gap is up")
+        XCTAssertFalse(app.buttons["chat.home"].waitForExistence(timeout: 2), "no chat over it")
+        back.tap()
+        XCTAssertFalse(app.buttons["chat.home"].waitForExistence(timeout: 3), "its Back goes to Home, not the chat")
+        assertHomeUsable("Home is up once the page is left")
     }
 
     // The chat's Canvas pill is tapped, and before the chat's cover is gone

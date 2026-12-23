@@ -17,9 +17,10 @@ final class BlockMicUITests: TextToolUITestCase {
 
     /// The mock transcriber takes `milliseconds` (8 s by default): a take's
     /// words stay on their way.
-    private func relaunchWithASlowTranscriber(_ milliseconds: Int = 8000) {
+    private func relaunchWithASlowTranscriber(_ milliseconds: Int = 8000,
+                                              delaying flag: String = "-TRANSCRIBE_DELAY") {
         app.terminate()
-        app.launchArguments += ["-TRANSCRIBE_DELAY", "\(milliseconds)"]
+        app.launchArguments += [flag, "\(milliseconds)"]
         app.launch()
         XCTAssertTrue(app.buttons["Start a memory"].waitForExistence(timeout: 8))
         app.buttons["Start a memory"].tap()
@@ -107,6 +108,57 @@ final class BlockMicUITests: TextToolUITestCase {
         app.typeText(" please")
         XCTAssertTrue(waitForAsk("Transcribed voice note (mock) please"), "the next key edits them: \(askValue)")
         XCTAssertEqual(fieldValue(), "we walked", "the block keeps its words")
+    }
+
+    /// #307: the block's words landing move the block's caret, which is
+    /// not the writer moving: the box's words, queued behind them, still
+    /// take the caret.
+    func testTheBoxsWordsTakeTheCaretPastTheBlocksWordsLanding() {
+        relaunchWithASlowTranscriber(12000, delaying: "-TRANSCRIBE_FIRST_DELAY")
+        startWriting("we walked")
+        app.take("block.mic")
+        XCTAssertTrue(app.micWritingDown("block.mic").waitForExistence(timeout: 3))
+        app.take("style.mic")
+        XCTAssertTrue(app.micWritingDown("block.mic").exists, "both takes are on their way")
+        XCTAssertTrue(waitForAsk("Transcribed voice note (mock)", timeout: 16), "into the box: \(askValue)")
+        XCTAssertTrue(waitForCaret(in: ask), "the caret is in the box with the words")
+        app.typeText(" please")
+        XCTAssertTrue(waitForAsk("Transcribed voice note (mock) please"), "the next key edits them: \(askValue)")
+        XCTAssertEqual(fieldValue(), "we walked Transcribed voice note (mock)", "the block has its own words")
+    }
+
+    /// The same when the block's take fails: nothing landed, and the
+    /// writer still did not move.
+    func testTheBoxsWordsTakeTheCaretPastABlockTakeThatFails() {
+        app.launchArguments += ["-FAIL_FIRST_TAKE"]
+        relaunchWithASlowTranscriber(12000, delaying: "-TRANSCRIBE_FIRST_DELAY")
+        startWriting("we walked")
+        app.take("block.mic")
+        XCTAssertTrue(app.micWritingDown("block.mic").waitForExistence(timeout: 3))
+        app.take("style.mic")
+        XCTAssertTrue(app.micWritingDown("block.mic").exists, "both takes are on their way")
+        XCTAssertTrue(waitForAsk("Transcribed voice note (mock)", timeout: 16), "into the box: \(askValue)")
+        XCTAssertTrue(waitForCaret(in: ask), "the caret is in the box with the words")
+        app.typeText(" please")
+        XCTAssertTrue(waitForAsk("Transcribed voice note (mock) please"), "the next key edits them: \(askValue)")
+        XCTAssertEqual(fieldValue(), "we walked", "the failed take left the block alone")
+    }
+
+    /// The same, but the writer types on before the block's words land:
+    /// the caret stays with the writer in the block.
+    func testAWriterWhoTypedOnKeepsTheCaretPastTheBlocksWordsLanding() {
+        relaunchWithASlowTranscriber(12000, delaying: "-TRANSCRIBE_FIRST_DELAY")
+        startWriting("we walked")
+        app.take("block.mic")
+        XCTAssertTrue(app.micWritingDown("block.mic").waitForExistence(timeout: 3))
+        app.take("style.mic")
+        XCTAssertTrue(waitForCaret(in: field), "the writer is in the block")
+        app.typeText(" x")
+        XCTAssertTrue(app.micWritingDown("block.mic").exists, "typed before the block's words landed")
+        XCTAssertTrue(waitForAsk("Transcribed voice note (mock)", timeout: 16), "into the box: \(askValue)")
+        app.typeText("y")
+        XCTAssertTrue(waitForField("==", "we walked x Transcribed voice note (mock)y"),
+                      "the next key goes on in the block: block '\(fieldValue())', box '\(askValue)'")
     }
 
     /// #283: the block's take still being written down holds the box's

@@ -11,11 +11,12 @@ enum ChatVisitHooks {
     /// `-COVER_IN_CHAT_GAP`: the first time an editor the chat opened goes,
     /// another cover opens before the chat is back, as a push story or a
     /// tap on "Start a memory" could while a timer held the chat back.
-    static func coverInTheGap(homeIsBare: Bool, open: () -> Void) {
+    /// `-COVER_IN_CHAT_GAP page` pushes a page on Home instead.
+    static func coverInTheGap(homeIsBare: Bool, openCover: () -> Void, pushPage: () -> Void) {
         guard ProcessInfo.processInfo.arguments.contains("-COVER_IN_CHAT_GAP"),
               !openedCoverInTheGap, homeIsBare else { return }
         openedCoverInTheGap = true
-        open()
+        if UserDefaults.standard.string(forKey: "COVER_IN_CHAT_GAP") == "page" { pushPage() } else { openCover() }
     }
 
     /// `-COVER_IN_CHAT_SWAP_GAP`: the same race as `coverInTheGap`, for

@@ -201,25 +201,23 @@ extension CanvasScene {
         // A take spoken while an earlier one of the same session is still
         // written down queues behind it: both land, in the order spoken.
         let take = UUID()
-        pendingTakes.append(take)
         let into = dictationInto
-        if into == .ask { askTakes.insert(take) }
-        // Where the writer is as the box's take is let go of: its words
-        // take the caret only if the writer is still there (#292).
-        let place = into == .ask ? writerPlace : nil
+        // The box's words take the caret if the writer stays here (#292); read this before the take is pending.
+        if into == .ask { askTakes[take] = writerPlace }
+        pendingTakes.append(take)
         let earlier = lastTake
         lastTake = Task {
             let words = await transcribe(audio, for: id, into: into)
             await earlier?.value
             let queued = pendingTakes.contains(take)
+            // A block's words move its caret, not a writer who had not moved.
+            let unmoved = into == .block ? askTakes.filter { $0.value == writerPlace }.map(\.key) : []
             pendingTakes.removeAll { $0 == take }
-            askTakes.remove(take)
+            let place = askTakes.removeValue(forKey: take)
             guard let id, queued, dictationTarget == id, editor.editingTextItemID == id else { return }
-            if let words {
-                switch into {
-                case .block: append(words, to: id)
-                case .ask: ask(words, withTheCaret: writerPlace == place)
-                }
+            switch into {
+            case .block: await append(words, to: id, carrying: unmoved)
+            case .ask: if let words { ask(words, withTheCaret: writerPlace == place) }
             }
             // The last take on its way lets go of the block (and Done).
             guard pendingTakes.isEmpty else { return }
@@ -304,14 +302,14 @@ extension CanvasScene {
     /// waits for the block's words, never the box's).
     func dropAskTakes() {
         if dictationInto == .ask, dictating || startingMic == .text { cancelDictationIfNeeded() }
-        pendingTakes.removeAll { askTakes.contains($0) }
-        askTakes = []
+        pendingTakes.removeAll { askTakes[$0] != nil }
+        askTakes = [:]
         if pendingTakes.isEmpty { dictationTarget = nil }
     }
 
     /// Words are on their way to `into`.
     func writingDown(into: DictationInto) -> Bool {
-        writingDown && pendingTakes.contains { askTakes.contains($0) == (into == .ask) }
+        writingDown && pendingTakes.contains { (askTakes[$0] != nil) == (into == .ask) }
     }
 
     /// Done while the words are on their way: the session stays open until
@@ -382,16 +380,21 @@ extension CanvasScene {
     }
 
     /// The words land at the block's caret (after its last word when its
-    /// field has none), and the caret moves just after them.
-    private func append(_ words: String, to id: CanvasItem.ID) {
-        guard case .text(let block) = editor.item(id)?.content else { return }
-        guard let landed = DictatedWords.insert(words, into: block.text, at: blockCaret(id)) else { return }
-        editor.setText(itemID: id, to: landed.text)
-        editor.noteDictationInsertion(itemID: id, text: landed.text, words: words)
-        // Grow the box to the new text like typing does, or the dictated
-        // words land clipped below the fold and read as "nothing happened."
-        remeasureEditedText(id)
-        // Once the field shows the new words.
-        Task { @MainActor in WrittenSelection.select(NSRange(location: landed.caret, length: 0), in: landed.text) }
+    /// field has none), and the caret moves just after them. Landed or not,
+    /// `takes`, the box's, then count the writer as still in place.
+    private func append(_ words: String?, to id: CanvasItem.ID, carrying takes: [UUID]) async {
+        if let words, case .text(let block) = editor.item(id)?.content,
+           let landed = DictatedWords.insert(words, into: block.text, at: blockCaret(id)) {
+            editor.setText(itemID: id, to: landed.text)
+            editor.noteDictationInsertion(itemID: id, text: landed.text, words: words)
+            // Grow the box to the new text like typing does, or the dictated
+            // words land clipped below the fold and read as "nothing happened."
+            remeasureEditedText(id)
+            // Once the field shows the new words.
+            await Task { @MainActor in
+                WrittenSelection.select(NSRange(location: landed.caret, length: 0), in: landed.text)
+            }.value
+        }
+        for take in takes where askTakes[take] != nil { askTakes[take] = writerPlace }
     }
 }
