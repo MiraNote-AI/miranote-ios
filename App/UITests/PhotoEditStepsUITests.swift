@@ -303,11 +303,13 @@ extension PhotoEditStepsUITests {
         let sheet = any("photo.sheet")
         let stage = any("photo.lifted")
         XCTAssertTrue(sheet.waitForExistence(timeout: 5))
-        let toolBarTop = ["background", "layout", "voice", "text", "image", "sticker"]
-            .map { app.buttons["mode.\($0)"].frame.minY }.min() ?? 0
+        // The bar's own frame: each tool's frame reaches above it (its hit area).
+        let toolBarTop = any("mode.bar").frame.minY
         let before = sheet.frame, stageBefore = stage.frame
         print("FOLLOWUP1 \(textSize) screen \(app.frame.size) tool bar top \(toolBarTop);",
               "no row: sheet \(before) stage \(stageBefore)")
+
+        XCTAssertLessThanOrEqual(before.maxY, toolBarTop, "without the row too (dev's layout, unchanged)")
 
         app.buttons["photo.tile.cutout"].tap()
         XCTAssertTrue(preview.waitForExistence(timeout: 5))
