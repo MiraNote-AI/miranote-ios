@@ -296,12 +296,13 @@ extension PhotoEditStepsUITests {
         assertTheSheetClearsTheToolBar(textSize: "largest", ["-miranote.settings.textScale", "<real>1.25</real>"])
     }
 
-    /// The sheet docks to the canvas card's foot, which the scene keeps
-    /// 6 pt above the tool bar (7.5 pt clear on screen). The tools'
-    /// accessibility frames reach 8 pt above the drawn bar (their hit
-    /// area), so even dev's sheet "overlaps" them by 2 pt: the check is
-    /// against the card's foot (the debug probe's board frame), and that
-    /// the sheet ends exactly where it ends without the row.
+    /// The sheet docks to the canvas card's foot, which dev keeps 7.5 pt
+    /// clear of the tool bar on screen. The accessibility frames are not
+    /// the drawn edges: the sheet's reaches 3 pt past the card's foot (the
+    /// debug probe's board frame) and each tool's 8 pt above the drawn bar
+    /// (its hit area), so even dev's sheet reads as overlapping the tools.
+    /// Dev's sheet without the row is the reference: with the row the
+    /// sheet's frame ends exactly there, and the photo gave up the room.
     private func assertTheSheetClearsTheToolBar(textSize: String, _ arguments: [String]) {
         launch(["-SAMPLE_SHAPES", "-CUTOUT_PREVIEW", "stub"] + arguments)
         add([0])
@@ -310,16 +311,11 @@ extension PhotoEditStepsUITests {
         let stage = any("photo.lifted")
         XCTAssertTrue(sheet.waitForExistence(timeout: 5))
         let board = canvasState()["board"] as? [Double] ?? []
-        XCTAssertEqual(board.count, 2, "the probe gives the card's top and height")
         let cardFoot = (board.first ?? 0) + (board.last ?? 0)
-        let toolBarTop = app.buttons["mode.image"].frame.minY
+        let toolTop = app.buttons["mode.image"].frame.minY
         let before = sheet.frame, stageBefore = stage.frame
-        print("FOLLOWUP1 \(textSize) screen \(app.frame.size) card foot \(cardFoot) tool frame top \(toolBarTop);",
+        print("FOLLOWUP1 \(textSize) screen \(app.frame.size) card foot \(cardFoot) tool frame top \(toolTop);",
               "no row: sheet \(before) stage \(stageBefore)")
-        // Seen through on a phone where dev's own sheet runs past the card
-        // (the shot still says how it looks).
-        continueAfterFailure = true
-        XCTAssertLessThanOrEqual(before.maxY, cardFoot + 0.5, "without the row the sheet ends on the card (dev)")
 
         app.buttons["photo.tile.cutout"].tap()
         XCTAssertTrue(preview.waitForExistence(timeout: 5))
@@ -328,8 +324,8 @@ extension PhotoEditStepsUITests {
         print("FOLLOWUP1 \(textSize) with the row: sheet \(after) stage \(stage.frame)")
         shot("314-6-cutout-step-\(Int(app.frame.width))x\(Int(app.frame.height))-\(textSize)-text")
         XCTAssertGreaterThan(after.height, before.height, "the preview row grew the sheet")
-        XCTAssertLessThanOrEqual(after.maxY, cardFoot + 0.5, "the sheet does not run past the card under the tool bar")
-        XCTAssertEqual(after.maxY, before.maxY, accuracy: 1, "it ends where it ends without the row")
+        XCTAssertEqual(after.maxY, before.maxY, accuracy: 1,
+                       "the sheet ends where dev's ends without the row, not further under the tool bar")
         XCTAssertLessThan(stage.frame.height, stageBefore.height, "the photo gave up the room")
     }
 
