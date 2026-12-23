@@ -135,4 +135,47 @@ final class BetaCapUITests: XCTestCase {
     func testSimplifiedChinese() {
         walk(language: "zh-Hans", suffix: "zh", caption: "\u{5171}\u{4EAB}\u{989D}\u{5EA6}")
     }
+
+    /// A kept take's caption shows whole, the resend sentence too, where it
+    /// needs three lines: the beta cap at the app's largest text size (the
+    /// app's own setting, which the caption follows; iOS's does not move it).
+    /// Two lines tall, the caption cut "Tap the mic to send..." off.
+    func testAKeptTakeCaptionThatNeedsThreeLinesShowsWhole() {
+        launchAtTheLargestAppTextSize()
+        XCTAssertTrue(app.buttons["mode.text"].waitForExistence(timeout: 5))
+        app.buttons["mode.text"].tap()
+        let field = app.descendants(matching: .any)["canvas.textEditor"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.typeText("Lunch")
+        app.take("block.mic")
+        assertShowsWhole("shared allowance", lines: 3, scale: 1.25)
+    }
+
+    /// The same over the Mira chat's box.
+    func testAKeptMiraTakeCaptionThatNeedsThreeLinesShowsWhole() {
+        launchAtTheLargestAppTextSize()
+        app.openMiraChat()
+        app.take("mira.dictation")
+        assertShowsWhole("shared allowance", lines: 3, scale: 1.25)
+    }
+
+    private func launchAtTheLargestAppTextSize() {
+        app.launchArguments = ["-UITEST", "-CAP_FIRST_TAKE", "-miranote.settings.textScale", "<real>1.25</real>"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Start a memory"].waitForExistence(timeout: 8))
+        app.buttons["Start a memory"].tap()
+    }
+
+    /// The caption (13 pt at the app's text scale, a line as tall as its
+    /// size) is at least `lines` lines tall.
+    private func assertShowsWhole(
+        _ caption: String, lines: Int, scale: CGFloat, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        let text = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", caption)).firstMatch
+        XCTAssertTrue(text.waitForExistence(timeout: 8), "the caption shows", file: file, line: line)
+        let lineHeight = 13 * scale
+        XCTAssertGreaterThan(text.frame.height, (CGFloat(lines) - 0.5) * lineHeight,
+                             "cut: \(text.frame.height) pt tall for \(lines) lines of \(lineHeight) pt",
+                             file: file, line: line)
+    }
 }
