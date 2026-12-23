@@ -7,7 +7,7 @@ import XCTest
 /// plain Cutout lifts. A placed photo long-pressed open is one photo, no
 /// walk and no Skip editing.
 final class PhotoEditStepsUITests: XCTestCase {
-    private var app: XCUIApplication!
+    var app: XCUIApplication!
 
     /// Where dev's Add (origin/dev 2d02c26b) puts Recents samples 0, 1 and 2
     /// on a blank page: center and size in page points, from its debug
