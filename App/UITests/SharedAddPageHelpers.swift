@@ -104,6 +104,7 @@ extension SharedAddPageUITests {
         XCTAssertTrue(photo.waitForExistence(timeout: 5))
         photo.tap()
         app.buttons["image.composer.add"].tap()
+        app.skipPhotoEditing()
         XCTAssertTrue(any("element.image").waitForExistence(timeout: 8))
         XCTAssertTrue(app.buttons["mode.text"].waitForExistence(timeout: 5))
     }

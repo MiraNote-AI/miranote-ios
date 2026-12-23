@@ -2,9 +2,9 @@ import XCTest
 
 /// The Image tool in place over the canvas (handoff screens 23-26, #205):
 /// Choose photos, the Recents grid with ordered picks, the composer's Add
-/// that lands them and closes the tool, one Undo for the batch, and
-/// "Editing" for a single pick. The header is Home (greyed) / Undo / Save
-/// (greyed) while the tool is open. -UITEST reads 120 painted samples
+/// that lands them, closes the tool and opens them in the photo editor
+/// (#314), one Undo for the batch. The header is Home (greyed) / Undo /
+/// Save (greyed) while the tool is open. -UITEST reads 120 painted samples
 /// instead of the photo library.
 final class ImageToolUITests: XCTestCase {
     private var app: XCUIApplication!
@@ -74,6 +74,7 @@ final class ImageToolUITests: XCTestCase {
         app.buttons["image.composer.add"].tap()
         let landed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 2"), object: photos)
         XCTAssertEqual(XCTWaiter().wait(for: [landed], timeout: 5), .completed, "both picks landed")
+        app.skipPhotoEditing()
         // F10A: the tool closes, back on the page with the last one selected.
         XCTAssertTrue(app.miraComposer.waitForExistence(timeout: 5), "Add closes the tool")
         XCTAssertFalse(any("image.library.grid").exists, "the sheet folds away")
@@ -119,6 +120,7 @@ final class ImageToolUITests: XCTestCase {
         openRecents()
         any("image.library.photo.0").tap()
         app.buttons["image.composer.add"].tap()
+        app.skipPhotoEditing()
         let photo = photos.firstMatch
         XCTAssertTrue(photo.waitForExistence(timeout: 5))
         let shown = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: photo)
@@ -205,8 +207,9 @@ final class ImageToolUITests: XCTestCase {
         XCTAssertEqual(photos.count, 2, "the picks landed twice")
     }
 
-    /// One pick importing, then Editing again: one photo lands.
-    func testEditingDuringASlowImportIsDisabled() {
+    /// One pick importing, then Add again: the editor waits for the pick,
+    /// and one photo lands (#314; the header's Editing pill is gone).
+    func testTheEditorWaitsForASlowImport() {
         app.terminate()
         app.launchArguments = ["-UITEST", "-IMPORT_DELAY", "4000"]
         app.launch()
@@ -215,9 +218,11 @@ final class ImageToolUITests: XCTestCase {
         app.buttons["mode.image"].tap()
         openRecents()
         any("image.library.photo.0").tap()
-        app.buttons["image.library.editing"].tap()
-        XCTAssertFalse(app.buttons["image.library.editing"].isEnabled, "Editing waits while the pick imports")
-        app.buttons["image.library.editing"].tap()
+        let add = app.buttons["image.composer.add"]
+        add.tap()
+        XCTAssertFalse(add.isEnabled, "Add waits while the pick imports")
+        add.tap()
+        XCTAssertFalse(app.buttons["photo.filter.bw"].exists, "the editor waits for the pick to land")
         XCTAssertTrue(app.buttons["photo.filter.bw"].waitForExistence(timeout: 8), "the pick lifts into the editor")
         sleep(5)
         XCTAssertEqual(photos.count, 1, "the pick landed twice")
@@ -232,6 +237,7 @@ final class ImageToolUITests: XCTestCase {
         app.buttons["image.composer.add"].tap()
         let landed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 3"), object: photos)
         XCTAssertEqual(XCTWaiter().wait(for: [landed], timeout: 5), .completed)
+        app.skipPhotoEditing()
         XCTAssertTrue(app.miraComposer.waitForExistence(timeout: 5))
         XCTAssertEqual(canvasState()["undoDepth"] as? Int, 1, "one step for the batch")
 
@@ -386,6 +392,7 @@ extension ImageToolUITests {
         XCTAssertTrue(any("image.library.photo.0").waitForExistence(timeout: 5))
         any("image.library.photo.0").tap()
         app.buttons["image.composer.add"].tap()
+        app.skipPhotoEditing()
         let photo = photos.firstMatch
         XCTAssertTrue(photo.waitForExistence(timeout: 5))
         XCTAssertTrue(app.miraComposer.waitForExistence(timeout: 5), "Add closed the tool")
@@ -449,14 +456,15 @@ extension ImageToolUITests {
         XCTAssertEqual(photos.count, 0)
     }
 
-    func testOnePickOffersEditingAndLiftsIt() {
+    /// #314: a single pick is counted like more (the header's Editing pill
+    /// is gone), and Add lifts it straight into the photo editor.
+    func testOnePickAddedLiftsIntoTheEditor() {
         openRecents()
         any("image.library.photo.3").tap()
-        let editing = app.buttons["image.library.editing"]
-        XCTAssertTrue(editing.waitForExistence(timeout: 3), "a single pick offers Editing (screen 26)")
-        XCTAssertFalse(app.staticTexts["image.library.count"].exists)
+        XCTAssertEqual(app.staticTexts["image.library.count"].label, "1 selected")
+        XCTAssertFalse(app.buttons["Editing"].exists, "no Editing pill: Add opens the editor")
 
-        editing.tap()
+        app.buttons["image.composer.add"].tap()
         XCTAssertTrue(app.buttons["photo.filter.bw"].waitForExistence(timeout: 5), "the photo lifts into the editor")
         XCTAssertEqual(app.buttons["nav.leading"].label, "Cancel")
         XCTAssertEqual(app.buttons["nav.trailing"].label, "Done")
