@@ -27,7 +27,7 @@ final class PhotoEditStepsUITests: XCTestCase {
         app = nil
     }
 
-    private func launch(_ arguments: [String] = []) {
+    func launch(_ arguments: [String] = []) {
         app.launchArguments = ["-UITEST"] + arguments
         app.launch()
         app.buttons["Start a memory"].tap()
@@ -35,26 +35,26 @@ final class PhotoEditStepsUITests: XCTestCase {
         app.buttons["mode.image"].tap()
     }
 
-    private func any(_ id: String) -> XCUIElement {
+    func any(_ id: String) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: id).firstMatch
     }
 
-    private var photos: XCUIElementQuery {
+    var photos: XCUIElementQuery {
         app.descendants(matching: .any).matching(identifier: "element.image")
     }
 
     private var skip: XCUIElement { app.buttons["photo.skip"] }
-    private var editorUp: XCUIElement { app.buttons["photo.filter.bw"] }
-    private var preview: XCUIElement { any("photo.cutout.preview") }
+    var editorUp: XCUIElement { app.buttons["photo.filter.bw"] }
+    var preview: XCUIElement { any("photo.cutout.preview") }
 
-    private func canvasState() -> [String: Any] {
+    func canvasState() -> [String: Any] {
         let probe = app.descendants(matching: .any).matching(identifier: "debug.state")
             .matching(NSPredicate(format: "label CONTAINS '\"scene\":\"canvas\"'")).firstMatch
         XCTAssertTrue(probe.waitForExistence(timeout: 5))
         return (try? JSONSerialization.jsonObject(with: Data(probe.label.utf8)) as? [String: Any]) ?? [:]
     }
 
-    private func images(_ state: [String: Any]) -> [[String: Any]] {
+    func images(_ state: [String: Any]) -> [[String: Any]] {
         (state["elements"] as? [[String: Any]] ?? []).filter { $0["kind"] as? String == "image" }
     }
 
@@ -63,7 +63,7 @@ final class PhotoEditStepsUITests: XCTestCase {
     }
 
     /// Picks these Recents photos, in this order, and taps Add.
-    private func add(_ picks: [Int]) {
+    func add(_ picks: [Int]) {
         let library = app.buttons["image.library.open"]
         XCTAssertTrue(library.waitForExistence(timeout: 5))
         library.tap()
@@ -278,67 +278,6 @@ final class PhotoEditStepsUITests: XCTestCase {
         app.buttons["nav.trailing"].tap()
         XCTAssertTrue(app.miraComposer.waitForExistence(timeout: 5), "Done returns to the page")
         XCTAssertFalse(editorUp.exists, "and opens no other photo")
-    }
-}
-
-// MARK: Follow-up 1: the Cutout preview row and the tool bar
-
-extension PhotoEditStepsUITests {
-    /// The Cutout preview row grows the Photo Editing sheet; the photo above
-    /// gives up the room, so the sheet ends where it ends without the row,
-    /// above the tool bar (it slid about 15 pt under it).
-    func testTheCutoutPreviewKeepsTheSheetAboveTheToolBar() {
-        assertTheSheetClearsTheToolBar(textSize: "default", [])
-    }
-
-    /// The same at the app's largest text size (Settings > Text size, 125%).
-    func testTheCutoutPreviewKeepsTheSheetAboveTheToolBarAtTheLargestTextSize() {
-        assertTheSheetClearsTheToolBar(textSize: "largest", ["-miranote.settings.textScale", "<real>1.25</real>"])
-    }
-
-    /// The sheet docks to the canvas card's foot, which dev keeps 7.5 pt
-    /// clear of the tool bar on screen. The accessibility frames are not
-    /// the drawn edges: the sheet's reaches 3 pt past the card's foot (the
-    /// debug probe's board frame) and each tool's 8 pt above the drawn bar
-    /// (its hit area), so even dev's sheet reads as overlapping the tools.
-    /// Dev's sheet without the row is the reference: with the row the
-    /// sheet's frame ends exactly there, and the photo gave up the room.
-    private func assertTheSheetClearsTheToolBar(textSize: String, _ arguments: [String]) {
-        launch(["-SAMPLE_SHAPES", "-CUTOUT_PREVIEW", "stub"] + arguments)
-        add([0])
-        XCTAssertTrue(editorUp.waitForExistence(timeout: 8))
-        let sheet = any("photo.sheet")
-        let stage = any("photo.lifted")
-        XCTAssertTrue(sheet.waitForExistence(timeout: 5))
-        let board = canvasState()["board"] as? [Double] ?? []
-        let cardFoot = (board.first ?? 0) + (board.last ?? 0)
-        let toolTop = app.buttons["mode.image"].frame.minY
-        let before = sheet.frame, stageBefore = stage.frame
-        print("FOLLOWUP1 \(textSize) screen \(app.frame.size) card foot \(cardFoot) tool frame top \(toolTop);",
-              "no row: sheet \(before) stage \(stageBefore)")
-
-        app.buttons["photo.tile.cutout"].tap()
-        XCTAssertTrue(preview.waitForExistence(timeout: 5))
-        Thread.sleep(forTimeInterval: 0.6)
-        let after = sheet.frame
-        print("FOLLOWUP1 \(textSize) with the row: sheet \(after) stage \(stage.frame)")
-        shot("314-6-cutout-step-\(Int(app.frame.width))x\(Int(app.frame.height))-\(textSize)-text")
-        XCTAssertGreaterThan(after.height, before.height, "the preview row grew the sheet")
-        XCTAssertEqual(after.maxY, before.maxY, accuracy: 1,
-                       "the sheet ends where dev's ends without the row, not further under the tool bar")
-        XCTAssertLessThan(stage.frame.height, stageBefore.height, "the photo gave up the room")
-    }
-
-    private func shot(_ name: String) {
-        let screenshot = XCUIScreen.main.screenshot()
-        let attachment = XCTAttachment(screenshot: screenshot)
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
-        if let directory = ProcessInfo.processInfo.environment["SHOTS_DIR"] {
-            try? screenshot.pngRepresentation.write(to: URL(fileURLWithPath: directory)
-                .appendingPathComponent("\(name).png"))
-        }
     }
 }
 
