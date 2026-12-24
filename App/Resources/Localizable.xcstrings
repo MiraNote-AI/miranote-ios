@@ -241,6 +241,18 @@
         }
       }
     },
+    "%@ Tap the mic to send this recording again." : {
+      "comment" : "Caption under a mic: why the transcriber turned the recording away (first %@), then that the recording is kept and the next tap of the mic sends it again.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@轻点麦克风即可重新发送这段录音。"
+          }
+        }
+      }
+    },
     "%@ was deleted" : {
       "comment" : "One-time notice on Home: a shared collection (title) was deleted; the owner's name is unknown.",
       "extractionState" : "manual",
@@ -9362,6 +9374,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "后端：%@"
+          }
+        }
+      }
+    },
+    "The beta's shared allowance for this is used up today. It resets at %@." : {
+      "comment" : "Error: the beta's daily cap for this feature is shared by every tester and used up; the time shown is when it resets, in the phone's time.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "测试版今天这项功能的共享额度已用完，将在 %@ 重置。"
+          }
+        }
+      }
+    },
+    "The beta's shared allowance for this is used up today. It resets on %@." : {
+      "comment" : "Error: the beta's daily cap for this feature is shared by every tester and used up; it resets later than tomorrow, at the date and time shown, in the phone's time (should not happen: the cap resets at 00:00 UTC).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "测试版今天这项功能的共享额度已用完，将在 %@ 重置。"
+          }
+        }
+      }
+    },
+    "The beta's shared allowance for this is used up today. It resets tomorrow at %@." : {
+      "comment" : "Error: the beta's daily cap for this feature is shared by every tester and used up; it resets tomorrow, at the time shown, in the phone's time.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "测试版今天这项功能的共享额度已用完，将在明天 %@ 重置。"
           }
         }
       }

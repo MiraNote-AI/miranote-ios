@@ -191,6 +191,12 @@ struct MiraChatComposer: View {
         trayOpen = false
         takeCaret = caret
         fieldFocused = false
+        // A take the transcriber turned away is sent again, not recorded
+        // anew (#311).
+        if viewModel.holdsTake {
+            finishVoice()
+            return
+        }
         viewModel.startVoice()
     }
 

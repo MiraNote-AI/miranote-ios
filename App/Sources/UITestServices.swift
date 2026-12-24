@@ -130,6 +130,9 @@ struct UITestScriptedTranscription: VoiceTranscriptionService {
         if first > 0, take == 1 { try await Task.sleep(for: .milliseconds(first)) }
         let arguments = ProcessInfo.processInfo.arguments
         if take == 1, arguments.contains("-FAIL_FIRST_TAKE") { throw URLError(.notConnectedToInternet) }
+        if take == 1, arguments.contains("-CAP_FIRST_TAKE") {
+            throw BackendError.limitReached(AILimit(feature: "voice", plan: "beta"))
+        }
         let words = try await mock.transcribe(audio: audio, filename: filename)
         if arguments.contains("-TIME_TAKES") {
             return "\(words) (\(String(bytes: audio, encoding: .utf8) ?? "?") s)"

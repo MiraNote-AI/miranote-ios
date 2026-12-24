@@ -195,7 +195,7 @@ final class TextRewriteAskTests: XCTestCase {
             _ = try await coordinator(services.textTransform).rewriteText("tea", asked: "make it warmer")
             XCTFail("expected the limit")
         } catch {
-            let free = AILimit(feature: "expand", plan: "free")
+            let free = AILimit(feature: "expand", plan: "free", resetsAt: Date(timeIntervalSince1970: 1_796_083_200))
             XCTAssertEqual(error as? BackendError, .limitReached(free))
             XCTAssertEqual(AIConsentError.message(for: error),
                            "You've reached the free limit for this. MiraNote Plus gives you more.")

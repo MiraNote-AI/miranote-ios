@@ -53,7 +53,8 @@ struct UITestLimitedText: TextTransformService {
         override static func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
         override func startLoading() {
-            let body = #"{"reason": "quota", "feature": "expand", "plan": "free", "limit": 10, "#
+            let plan = ProcessInfo.processInfo.arguments.contains("-AI-LIMIT-BETA") ? "beta" : "free"
+            let body = #"{"reason": "quota", "feature": "expand", "plan": ""# + plan + #"", "limit": 10, "#
                 + #""resets_at": "2026-12-01T00:00:00+00:00"}"#
             let response = HTTPURLResponse(
                 url: request.url!, statusCode: 429, httpVersion: nil,
