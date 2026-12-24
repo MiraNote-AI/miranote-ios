@@ -118,6 +118,22 @@ final class ThemeTests: XCTestCase {
         XCTAssertEqual(PageSans.uiFont(size: 21, weight: 500).familyName, "Josefin Sans")
     }
 
+    /// A Mulish.ttf cut short or emptied in a build is not a font: the
+    /// ascender patch leaves it as it is (CGFont then refuses it and the UI
+    /// falls back to SF Pro) instead of trapping on the first label drawn.
+    func testAnUnreadableMulishFileIsLeftAsItIs() throws {
+        XCTAssertEqual(Sans.withAscender(770, in: Data()), Data(), "empty")
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "Mulish", withExtension: "ttf"))
+        let font = try Data(contentsOf: url)
+        // In the header, in the table records, and partway through 'hhea'
+        // (bytes 404-440 of today's file; 'OS/2' follows at 472).
+        for cut in [6, 60, 420] {
+            let short = Data(font.prefix(cut))
+            XCTAssertEqual(Sans.withAscender(770, in: short), short, "cut at \(cut) bytes")
+        }
+        XCTAssertNotEqual(Sans.withAscender(770, in: font), font, "the whole file is patched")
+    }
+
     /// DM Sans is one variable font: the weight asked for is the instance
     /// drawn (not the file's default 400).
     func testDMSansResolvesTheWeightAskedFor() {
