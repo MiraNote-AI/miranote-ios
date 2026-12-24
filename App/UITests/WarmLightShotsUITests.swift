@@ -8,8 +8,10 @@ import XCTest
 /// screen's controls, bars, images and containers, so a diff can tell a
 /// recolor from a control that moved.
 ///
-/// Run with `-only-testing`; nothing here asserts behavior, a missing step
-/// is skipped and noted. Environment (TEST_RUNNER_ prefix for xcodebuild):
+/// Nothing here asserts behavior, a missing step is skipped and noted, and
+/// the walk takes minutes: a normal test pass skips it. Environment
+/// (TEST_RUNNER_ prefix for xcodebuild):
+/// - WL_WALK: 1 to run the walk (as MONKEY=1 runs the monkey)
 /// - SHOTS_DIR: where `NN-surface.png` and `NN-surface.json` go
 /// - WL_ARGS: extra launch arguments, space separated (a look variant)
 /// - WL_LANG: a language for `-AppleLanguages` (zh-Hans)
@@ -20,6 +22,7 @@ final class WarmLightShotsUITests: XCTestCase { // swiftlint:disable:this type_b
     private let env = ProcessInfo.processInfo.environment
 
     override func setUpWithError() throws {
+        try XCTSkipUnless(env["WL_WALK"] == "1", "Set TEST_RUNNER_WL_WALK=1 to run the Warm Light walk.")
         continueAfterFailure = true
         app = XCUIApplication()
     }
