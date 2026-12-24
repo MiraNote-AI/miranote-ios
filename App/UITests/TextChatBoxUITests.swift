@@ -33,6 +33,13 @@ final class TextChatBoxUITests: TextToolUITestCase {
         assertTheTapStaysInPlace("a page with blocks")
     }
 
+    /// The words typed in `field`: an empty one reads as its placeholder,
+    /// or as "" on iOS 27.
+    private func typed(_ field: XCUIElement) -> String {
+        let value = field.value as? String ?? ""
+        return value == field.placeholderValue ? "" : value
+    }
+
     private func assertTheTapStaysInPlace(_ page: String, file: StaticString = #filePath, line: UInt = #line) {
         let writing = canvasState()["writing"] as? String ?? ""
         XCTAssertFalse(writing.isEmpty, file: file, line: line)
@@ -138,7 +145,7 @@ final class TextChatBoxUITests: TextToolUITestCase {
         XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'style.ai.'")).count, 3,
                        "no extra chip")
         XCTAssertTrue(mic.waitForExistence(timeout: 3), "the box is empty again: the mic")
-        XCTAssertEqual(ask.value as? String ?? "", ask.placeholderValue ?? "", "the words left the box")
+        XCTAssertEqual(typed(ask), "", "the words left the box")
 
         // The caret is back at the end of the block.
         app.typeText("!")
@@ -202,16 +209,17 @@ final class TextChatBoxUITests: TextToolUITestCase {
         tapKeys("becuase")
         sleep(1)
         app.keyboards.keys["space"].tap()
-        guard ask.value as? String == "make it warmer because " else {
+        // In any case: the first key tapped may land shifted.
+        let pending = { (self.ask.value as? String ?? "").lowercased() }
+        guard pending() == "make it warmer because " else {
             throw XCTSkip("this keyboard does not correct the word: \(ask.value as? String ?? "")")
         }
         tapKeys("becuase")
         sleep(1)
-        XCTAssertEqual(ask.value as? String, "make it warmer because becuase", "the correction waits for the key")
+        XCTAssertEqual(pending(), "make it warmer because becuase", "the correction waits for the key")
         app.keyboards.buttons.matching(NSPredicate(format: "label ==[c] 'send'")).firstMatch.tap()
         XCTAssertTrue(waitForField("==", "(rewritten -- mock) we walked"), "the Send key sent it: \(fieldValue())")
-        XCTAssertEqual(ask.value as? String ?? "", ask.placeholderValue ?? "",
-                       "the words left the box, none waiting: \(ask.value as? String ?? "")")
+        XCTAssertEqual(typed(ask), "", "the words left the box, none waiting")
     }
 
     /// Send with no words in the block has nothing to rewrite.
@@ -242,8 +250,7 @@ final class TextChatBoxUITests: TextToolUITestCase {
 
         editText("second block")
         XCTAssertNotEqual(canvasState()["writing"] as? String, first, "writing the second block")
-        XCTAssertEqual(ask.value as? String ?? "", ask.placeholderValue ?? "",
-                       "the first block's words stay with it")
+        XCTAssertEqual(typed(ask), "", "the first block's words stay with it")
         ask.tap()
         ask.typeText("make it warmer")
         go.tap()

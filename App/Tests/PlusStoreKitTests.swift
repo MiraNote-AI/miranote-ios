@@ -175,6 +175,9 @@ final class PlusStoreKitTests: XCTestCase {
         _ = try await store.purchase(try await product(PlusStore.ProductID.yearly, in: store))
         XCTAssertTrue(store.isPlus)
 
+        // On iOS 27 an expiry has no effect while the plan still renews.
+        let bought = try await latest(PlusStore.ProductID.yearly)
+        try session.disableAutoRenewForTransaction(identifier: UInt(bought.id))
         try session.expireSubscription(productIdentifier: PlusStore.ProductID.yearly)
 
         try await waitForFree(store)
