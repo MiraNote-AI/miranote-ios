@@ -128,8 +128,9 @@ final class TextToolLayoutUITests: TextToolUITestCase {
             XCTAssertTrue(any(id).waitForExistence(timeout: 5), id)
             frames[id] = any(id).frame
         }
-        let keyboardTop = app.keyboards.firstMatch.frame.minY
-        for id in ["keyboard.done", "style.font", "style.mic"] { frames[id]?.origin.y -= keyboardTop }
+        let keyboard = app.keyboards.firstMatch.frame
+        XCTAssertTrue([226, 233].contains(keyboard.height.rounded()), "keyboard height \(keyboard.height)")
+        for id in ["keyboard.done", "style.font", "style.mic"] { frames[id]?.origin.y -= keyboard.minY }
         return frames
     }
 
