@@ -215,4 +215,27 @@ final class PaywallUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["paywall.title"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.staticTexts["paywall.title"].label, "MiraNote Plus")
     }
+
+    // Each benefit's tick is ink: the dark pixels just before its words are
+    // grey, not the accent's red.
+    func testTheBenefitTicksAreInk() {
+        app.buttons["home.settings"].tap()
+        let seePlans = app.buttons["settings.seePlans"]
+        XCTAssertTrue(seePlans.waitForExistence(timeout: 5))
+        if !seePlans.isHittable { app.swipeUp() }
+        seePlans.tap()
+        XCTAssertTrue(app.staticTexts["paywall.title"].waitForExistence(timeout: 5))
+        sleep(1)
+        let pixels = ScreenPixels()
+        for words in ["More AI pictures and backgrounds every month", "A photo memory every day"] {
+            let text = app.staticTexts[words]
+            XCTAssertTrue(text.exists, words)
+            // The 13 pt tick sits 8 before the words, on their first line.
+            let box = CGRect(x: text.frame.minX - 26, y: text.frame.minY, width: 24, height: 20)
+            let tick = pixels.colors(in: box).filter { ScreenPixels.luminance($0) < 0.3 }
+            XCTAssertGreaterThan(tick.count, 8, "the tick is there: \(words)")
+            let reddest = tick.map(ScreenPixels.chroma).max() ?? 0
+            XCTAssertLessThanOrEqual(reddest, 40, "the tick is ink, not the accent: \(words)")
+        }
+    }
 }

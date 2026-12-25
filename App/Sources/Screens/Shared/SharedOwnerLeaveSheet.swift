@@ -96,7 +96,7 @@ struct SharedOwnerLeaveSheet: View {
                     .font(Sans.font(size: 15, weight: 700, scaled: false))
                     .foregroundStyle(Palette.onInk)
                     .frame(width: 34, height: 34)
-                    .background(Circle().fill(Palette.forest))
+                    .background(Circle().fill(Palette.ink))
                 Text(verbatim: name(member))
                     .font(Sans.font(size: 16, weight: 600))
                     .foregroundStyle(Palette.ink)

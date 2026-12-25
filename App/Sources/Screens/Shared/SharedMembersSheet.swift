@@ -137,7 +137,7 @@ struct SharedMembersSheet: View {
                 .font(Sans.font(size: 15, weight: 700, scaled: false))
                 .foregroundStyle(Palette.onInk)
                 .frame(width: 34, height: 34)
-                .background(Circle().fill(Palette.forest))
+                .background(Circle().fill(Palette.ink))
             VStack(alignment: .leading, spacing: 3) {
                 Text(verbatim: isMe && collection.name(of: member.userID) != nil
                      ? String(appCopy: "\(name) (you)") : name)

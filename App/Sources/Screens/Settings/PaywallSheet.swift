@@ -91,7 +91,7 @@ struct PaywallSheet: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: "checkmark")
                 .font(.system(size: 13, weight: .bold))
-                .foregroundStyle(Palette.forest)
+                .foregroundStyle(Palette.ink)
                 // Decoration: VoiceOver reads the benefit, not "checkmark".
                 .accessibilityHidden(true)
             Text(text)
