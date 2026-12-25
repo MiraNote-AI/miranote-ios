@@ -312,34 +312,6 @@ extension CanvasScene {
         writingDown && pendingTakes.contains { (askTakes[$0] != nil) == (into == .ask) }
     }
 
-    /// Done while the words are on their way: the session stays open until
-    /// they land (then Done completes), or for at most `doneWaitCap` -- then
-    /// it ends without them, an empty block going as usual.
-    func waitForWordsThenEnd() {
-        guard doneWaiting == nil else { return }
-        let wait = UUID()
-        doneWaiting = wait
-        Task {
-            try? await Task.sleep(for: Self.doneWaitCap)
-            guard doneWaiting == wait else { return }
-            dictationTarget = nil
-            finishWaitingDone(caught: false)
-        }
-    }
-
-    static let doneWaitCap: Duration = .seconds(10)
-
-    /// Ends the writing, then does what the tap that asked for it does
-    /// (deselect, select another element), if a tap did.
-    private func finishWaitingDone(caught: Bool) {
-        doneWaiting = nil
-        let then = afterWritingDown
-        afterWritingDown = nil
-        endTextEditing()
-        then?()
-        if !caught { flashHint(String(appCopy: "Couldn't catch those words.")) }
-    }
-
     /// The words join the chat box's, after them. With the caret, it moves
     /// into the box to edit them before Send; without it, the caret stays
     /// where the writer is and the words wait in the box (#292).
