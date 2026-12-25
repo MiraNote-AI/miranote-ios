@@ -45,6 +45,16 @@ final class OnboardingAndHomeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["reading.share"].waitForExistence(timeout: 5), "the page opened")
     }
 
+    /// The card's button carries its label itself: no second button with
+    /// the card's words sits under it (OwnerTourUITests checks that no two
+    /// controls cover each other).
+    func testTheLatestCardIsOneControl() {
+        launch([])
+        XCTAssertTrue(app.buttons["home.latest"].waitForExistence(timeout: 8))
+        let cards = app.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] %@", "Latest memory"))
+        XCTAssertEqual(cards.count, 1, "buttons: \(cards.allElementsBoundByIndex.map(\.label))")
+    }
+
     func testToolsOnboardingLeadsToTheBackgroundTool() {
         launch(["-HINT", "editor-tools"])
         app.buttons["Start a memory"].tap()
