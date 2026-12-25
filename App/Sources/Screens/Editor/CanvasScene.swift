@@ -606,6 +606,9 @@ struct CanvasScene: View {
                 stopDictationForBackground()
                 stopMiraDictationForBackground()
                 stopRecording()
+                holdDoneCap(inBackground: phase == .background)
+            } else {
+                restartDoneCap()
             }
         }
         .onReceive(

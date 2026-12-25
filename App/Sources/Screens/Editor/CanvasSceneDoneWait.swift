@@ -1,22 +1,45 @@
 import Foundation
 import MiraNoteKit
+import UIKit
 
 // MARK: - Done's wait for a take's words
 
 extension CanvasScene {
     /// Done while the words are on their way: the session stays open until
-    /// they land (then Done completes), or for at most `doneWaitCap` -- then
-    /// it ends without them, an empty block going as usual.
+    /// they land (then Done completes), or for at most `doneWaitCap` in the
+    /// foreground -- then it ends without them, an empty block going as
+    /// usual.
     func waitForWordsThenEnd() {
         guard doneWaiting == nil else { return }
+        startDoneCap()
+    }
+
+    /// The cap from now, any earlier timer's token replaced.
+    private func startDoneCap() {
         let wait = UUID()
         doneWaiting = wait
         Task {
             try? await Task.sleep(for: Self.doneWaitCap)
-            guard doneWaiting == wait else { return }
+            // A wait begun as the app left: its cap starts on return.
+            guard doneWaiting == wait, UIApplication.shared.applicationState == .active else { return }
             dictationTarget = nil
             finishWaitingDone(caught: false)
         }
+    }
+
+    /// Done's wait, if one is on, gets its full cap again: back in the
+    /// foreground, and as a take cut off by a trip away is sent again.
+    func restartDoneCap() {
+        if doneWaiting != nil { startDoneCap() }
+    }
+
+    /// The app leaves the foreground during Done's wait: the cap stops
+    /// counting until it is back, and the request gets background time to
+    /// finish (#379).
+    func holdDoneCap(inBackground: Bool) {
+        guard doneWaiting != nil else { return }
+        doneWaiting = UUID()
+        if inBackground { stopTakeInBackground { lastTake } }
     }
 
     static let doneWaitCap: Duration = .seconds(10)

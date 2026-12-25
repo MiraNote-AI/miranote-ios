@@ -287,8 +287,9 @@ extension CanvasScene {
         do {
             return try await transcription.transcribe(audio: data, filename: "dictation.m4a", history: history)
         } catch {
-            guard sentAway || away() else { throw error }
+            guard !Task.isCancelled, sentAway || away() else { throw error }
             await backInForeground()
+            restartDoneCap()
             return try await transcription.transcribe(audio: data, filename: "dictation.m4a", history: history)
         }
     }
