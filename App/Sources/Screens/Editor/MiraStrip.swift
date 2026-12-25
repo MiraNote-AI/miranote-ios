@@ -132,7 +132,7 @@ struct MiraCard: View {
         HStack(alignment: .top, spacing: 8) {
             if turn.role == .assistant {
                 avatar
-                Text(ChatMarkdown.attributed(turn.text))
+                Text(ChatMarkdown.body(turn.text))
                     .font(.miraBody)
                     .foregroundStyle(Palette.ink)
                     // Full prose, never an ellipsis: height-squeezed Text

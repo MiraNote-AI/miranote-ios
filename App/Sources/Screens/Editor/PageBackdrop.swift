@@ -109,7 +109,7 @@ struct PaperRuling: View {
         let side = spacing
         return UIGraphicsImageRenderer(size: CGSize(width: side, height: side)).image { context in
             let cg = context.cgContext
-            UIColor(Palette.ink.opacity(0.14)).setFill()
+            UIColor(PageColor.ink.opacity(0.14)).setFill()
             switch kind {
             case .grid:
                 cg.fill(CGRect(x: side - 0.6, y: 0, width: 0.6, height: side))

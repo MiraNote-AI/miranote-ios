@@ -9,16 +9,16 @@ enum SettingsStyle {
     static let eyebrow = HomeView.dateColor
     /// Row values and the text-size "A"s: the handoff's #878476 darkened
     /// along its hue to 4.9:1 on the card (it read 3.6:1).
-    static let value = Color(hex: 0x716E62)
+    static let value = Color(hex: 0x716962)
     /// An unselected card's "Tap to select": the handoff's #A49A8C darkened
     /// along its hue to 4.9:1 on the card (it read 2.7:1).
     static let hint = Color(hex: 0x776D5E)
     /// Card subtitles, helper lines and notes.
-    static let note = Color(hex: 0x8A8476)
+    static let note = Color(hex: 0x8A7F76)
     /// The intro line under an eyebrow and a selected card's "Selected".
     static let intro = Color(hex: 0x635B50)
     /// A selected card's border and radio.
-    static let selected = Color(hex: 0x292620)
+    static let selected = Palette.ink
     static let cardCorner: CGFloat = 22
     static let inset: CGFloat = 24
 }
@@ -82,8 +82,8 @@ struct SettingsRadio: View {
 
     var body: some View {
         Circle()
-            .fill(Color(hex: 0xFFFDFA))
-            .overlay(Circle().strokeBorder(isOn ? SettingsStyle.selected : Color(hex: 0xBFB9AC), lineWidth: 1.5))
+            .fill(Color.white)
+            .overlay(Circle().strokeBorder(isOn ? SettingsStyle.selected : Color(hex: 0xBFB5AC), lineWidth: 1.5))
             .overlay {
                 if isOn { Circle().fill(SettingsStyle.selected).frame(width: 8, height: 8) }
             }

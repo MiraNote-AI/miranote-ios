@@ -59,7 +59,7 @@ struct ResultSheet: View {
                         .font(Sans.font(size: 14, weight: 700))
                         .foregroundStyle(Palette.onInk)
                         .frame(width: 84, height: 32)
-                        .background(Capsule().fill(Palette.ink))
+                        .background(Capsule().fill(Palette.action))
                         .minimumHitTarget()
                 }
                 .buttonStyle(.plain)

@@ -60,7 +60,7 @@ struct SaveToast: View {
             .foregroundStyle(Color.white)
             .background(
                 Capsule()
-                    .fill(message.isFailure ? Color(hex: 0x8C4A3A) : Color(hex: 0x211F1A))
+                    .fill(message.isFailure ? Color(hex: 0x8C4A3A) : Color(hex: 0x211D1A))
                     .shadow(color: Color(hex: 0x1F1A14).opacity(0.16), radius: 11, y: 8)
             )
             .accessibilityElement(children: .combine)

@@ -19,7 +19,7 @@ struct BlockedPeopleView: View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 0) {
                 Text("People you block can't join collections you own, and you don't see their pages.")
-                    .font(Sans.font(size: 15, weight: 500))
+                    .font(Sans.font(size: 15, weight: 600))
                     .foregroundStyle(theme.muted(SettingsStyle.intro))
                     .fixedSize(horizontal: false, vertical: true)
                 content
@@ -56,7 +56,7 @@ struct BlockedPeopleView: View {
             }
         } else if let people, people.isEmpty {
             Text("You haven't blocked anyone.")
-                .font(Sans.font(size: 15, weight: 500))
+                .font(Sans.font(size: 15, weight: 600))
                 .foregroundStyle(theme.muted(SettingsStyle.note))
                 .accessibilityIdentifier("settings.blocked.empty")
         } else if let people {
@@ -88,7 +88,7 @@ struct BlockedPeopleView: View {
                 .background(Circle().fill(Palette.forest))
                 .accessibilityHidden(true)
             Text(verbatim: name)
-                .font(Sans.font(size: 16, weight: 600))
+                .font(Sans.font(size: 16, weight: 650))
                 .foregroundStyle(Palette.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("settings.blocked.\(first)")

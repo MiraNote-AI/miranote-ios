@@ -393,7 +393,7 @@ extension MiraChatView {
                 .background(
                     Capsule()
                         .fill(Color.white.opacity(0.78))
-                        .overlay(Capsule().strokeBorder(Color(hex: 0x929292).opacity(0.72), lineWidth: 1))
+                        .overlay(Capsule().strokeBorder(Color(hex: 0x9D9187).opacity(0.72), lineWidth: 1))
                 )
                 .padding(.top, above)
                 .padding(.bottom, below)
@@ -422,7 +422,7 @@ extension MiraChatView {
                 .background(
                     Capsule()
                         .fill(Color.white.opacity(0.78))
-                        .overlay(Capsule().strokeBorder(Color(hex: 0x929292).opacity(0.72), lineWidth: 1))
+                        .overlay(Capsule().strokeBorder(Color(hex: 0x9D9187).opacity(0.72), lineWidth: 1))
                 )
                 .padding(.vertical, reach)
                 .contentShape(Rectangle())
@@ -458,7 +458,7 @@ private struct MiraBubbleRow: View {
             // 15 between the lines lands the secondary line at the design's
             // y61 (Josefin's iOS line box is shorter than the mock's).
             VStack(alignment: .leading, spacing: 15) {
-                Text(markdown ? ChatMarkdown.attributed(text) : AttributedString(text))
+                Text(markdown ? ChatMarkdown.body(text) : AttributedString(text))
                     .font(Sans.font(size: 16, weight: 400))
                     .foregroundStyle(Palette.ink)
                 if let secondary {
@@ -555,11 +555,12 @@ private struct ChatPhoto: View {
     }
 }
 
-/// Mira's bubble surface: white at 48% with a white rim.
+/// Mira's bubble surface: white at 79% (48% before Warm Light's lighter
+/// paper, #354; as far from the paper as it was) with a white rim.
 private enum ChatBubbleShape {
     static var mira: some View {
         RoundedRectangle(cornerRadius: 28)
-            .fill(Color.white.opacity(0.48))
+            .fill(Color.white.opacity(0.79))
             .overlay(RoundedRectangle(cornerRadius: 28).strokeBorder(Color.white.opacity(0.72), lineWidth: 1))
     }
 }
@@ -597,14 +598,31 @@ private struct TypingBubble: View {
 }
 
 /// Mira's mark beside everything she says (handoff screens 02 and 06):
-/// a 36 pt ink circle, "M" in Josefin Bold 15.
+/// a 36 pt circle in the accent, "M" in Bold 15.
 struct MiraMark: View {
     var body: some View {
         Text("M")
             .font(Sans.font(size: 15, weight: 700))
             .foregroundStyle(Palette.onInk)
             .frame(width: 36, height: 36)
-            .background(Circle().fill(Palette.ink))
+            .background(Circle().fill(Palette.forest))
             .accessibilityHidden(true)
+    }
+}
+
+extension ChatMarkdown {
+    /// A reply in the 16 pt body, its bold runs set in Mulish Bold through
+    /// `Sans`: the bold SwiftUI derives from the registered face brings a
+    /// taller line box (#354).
+    static func body(_ text: String) -> AttributedString {
+        var styled = attributed(text)
+        let bold = styled.runs
+            .filter { $0.inlinePresentationIntent?.contains(.stronglyEmphasized) == true }
+            .map(\.range)
+        for range in bold {
+            styled[range].inlinePresentationIntent?.remove(.stronglyEmphasized)
+            styled[range].swiftUI.font = Sans.font(size: 16, weight: 700)
+        }
+        return styled
     }
 }

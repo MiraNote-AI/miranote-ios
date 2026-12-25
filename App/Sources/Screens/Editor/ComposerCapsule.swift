@@ -33,7 +33,7 @@ struct ComposerCapsule<Leading: View>: View {
                         .padding(.horizontal, 14)
                         .frame(minWidth: actionWidth)
                         .frame(height: 34)
-                        .background(Capsule().fill(Palette.ink))
+                        .background(Capsule().fill(Palette.action))
                         .minimumHitTarget()
                 } else {
                     ZStack {
@@ -48,7 +48,7 @@ struct ComposerCapsule<Leading: View>: View {
                         }
                     }
                     .frame(width: 34, height: 34)
-                    .background(Circle().fill(Palette.ink))
+                    .background(Circle().fill(Palette.action))
                     .minimumHitTarget()
                 }
             }

@@ -48,15 +48,19 @@ private struct ScreenBackground: ViewModifier {
 struct GradientPlaceholder: View {
     var tint: Color = Palette.tan
     var corner: CGFloat = Metrics.imageCorner
+    /// On a page it keeps the page's colors (`PageColor`).
+    var onPage = false
+
+    private var fill: Color { onPage ? PageColor.cardFill : Palette.cardFill }
 
     var body: some View {
         RoundedRectangle(cornerRadius: corner)
-            .fill(Palette.cardFill)
+            .fill(fill)
             .overlay {
                 RoundedRectangle(cornerRadius: corner)
                     .fill(
                         LinearGradient(
-                            colors: [tint.opacity(0.55), Palette.cardFill.opacity(0.1)],
+                            colors: [tint.opacity(0.55), fill.opacity(0.1)],
                             startPoint: .bottomTrailing,
                             endPoint: .topLeading
                         )
@@ -65,7 +69,7 @@ struct GradientPlaceholder: View {
             }
             .overlay(alignment: .bottomLeading) {
                 Circle()
-                    .fill(Palette.onInk.opacity(0.35))
+                    .fill((onPage ? PageColor.onInk : Palette.onInk).opacity(0.35))
                     .frame(width: 70, height: 70)
                     .blur(radius: 26)
                     .padding(28)
