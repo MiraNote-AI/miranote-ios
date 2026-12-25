@@ -1,4 +1,5 @@
 import MiraNoteKit
+import UIKit
 import XCTest
 @testable import MiraNote
 
@@ -26,6 +27,32 @@ final class HomePicturesTests: XCTestCase {
         var changed = page
         changed.title = "A longer trip"
         XCTAssertNil(HomePictures.cached(changed, photo: true), "a changed page is drawn again")
+    }
+
+    /// A shared page's files come down after the page (on opening it, or on
+    /// Wi-Fi): its tile, drawn first without the photo, shows the photo on
+    /// the next round once the file is on the phone, though the page itself
+    /// did not change.
+    func testAPhotoThatArrivesLaterIsDrawnOnTheNextRound() async throws {
+        let store = ImageFileStore()
+        let id = UUID()
+        let ref = ImageRef(displayName: "Tram", fileName: "\(id.uuidString).png")
+        let page = Memory(title: "Tram 28", items: [
+            CanvasItem(content: .image(ref), position: CGPoint(x: 180, y: 250), size: CGSize(width: 260, height: 180))
+        ])
+        let first = await HomePictures.refresh(page, photo: true, drawn: nil)
+        XCTAssertEqual(first?.isPhoto, false, "the page's top while its photo is not here")
+
+        let png = UIGraphicsImageRenderer(size: CGSize(width: 26, height: 18)).pngData { context in
+            UIColor.orange.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 26, height: 18))
+        }
+        XCTAssertEqual(try store.save(png, id: id), ref.fileName)
+        defer { store.delete(fileName: ref.fileName) }
+
+        let second = await HomePictures.refresh(page, photo: true, drawn: first)
+        XCTAssertEqual(second?.isPhoto, true, "the photo, once it came down")
+        XCTAssertEqual(HomePictures.cached(page, photo: true)?.isPhoto, true, "and kept for the next look")
     }
 
     /// A cover opening cancels a picture's task: it keeps what it showed.
