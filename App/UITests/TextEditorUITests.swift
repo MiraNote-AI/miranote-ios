@@ -194,14 +194,16 @@ final class TextEditorUITests: XCTestCase {
         block.tap()
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         app.openTextRow("style.colors")
-        app.buttons["style.color.#FFFFFF"].tap()
+        // A dot on screen as the row opens: reaching one off screen scrolls
+        // the row first, and the row applies where a scroll comes to rest.
+        app.buttons["style.color.#9B7A70"].tap()
         field.typeText(" more")
-        XCTAssertEqual(textBlock()["color"] as? String, "#FFFFFF")
+        XCTAssertEqual(textBlock()["color"] as? String, "#9B7A70")
 
         app.buttons["editor.undo"].tap()
         let afterOne = textBlock()
         XCTAssertEqual(afterOne["text"] as? String, "kept", "the first Undo takes the words back")
-        XCTAssertEqual(afterOne["color"] as? String, "#FFFFFF", "and leaves the color, a step of its own")
+        XCTAssertEqual(afterOne["color"] as? String, "#9B7A70", "and leaves the color, a step of its own")
         app.buttons["editor.undo"].tap()
         let afterTwo = textBlock()
         XCTAssertEqual(afterTwo["color"] as? String, original["color"] as? String, "the second takes the color back")

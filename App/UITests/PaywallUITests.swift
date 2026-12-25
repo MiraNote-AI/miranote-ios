@@ -72,8 +72,9 @@ final class PaywallUITests: XCTestCase {
 
         XCTAssertTrue(paywall.waitForExistence(timeout: 5), "the used-up allowance opens the paywall")
         XCTAssertTrue(app.staticTexts["paywall.disclosure"].exists, "auto-renewal is stated")
-        XCTAssertTrue(app.buttons["paywall.terms"].exists)
-        XCTAssertTrue(app.buttons["paywall.privacy"].exists)
+        // A Link reads as a button or as a link, by iOS version.
+        XCTAssertTrue(app.links["paywall.terms"].exists || app.buttons["paywall.terms"].exists)
+        XCTAssertTrue(app.links["paywall.privacy"].exists || app.buttons["paywall.privacy"].exists)
         XCTAssertTrue(app.buttons["paywall.restore"].exists)
         XCTAssertEqual(probeMax("plus"), 0)
         // VoiceOver reads each benefit once: the tick before it is

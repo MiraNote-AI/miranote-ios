@@ -86,7 +86,11 @@ class TextToolUITestCase: XCTestCase {
     /// Types `word` on the software keyboard's own keys, as a person does:
     /// the keyboard autocorrects these, never XCUITest's typeText.
     func tapKeys(_ word: String) {
-        for character in word { app.keyboards.keys[String(character)].tap() }
+        // Matched in any case: after typeText, iOS 27 leaves the keyboard
+        // shifted, its keys named in capitals (and the letter typed so).
+        for character in word {
+            app.keyboards.keys.matching(NSPredicate(format: "label ==[c] %@", String(character))).firstMatch.tap()
+        }
     }
 
     /// The block's menu, "Edit text", from wherever the page is.

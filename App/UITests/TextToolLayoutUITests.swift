@@ -100,21 +100,21 @@ final class TextToolLayoutUITests: TextToolUITestCase {
     /// glyph button (hit area 34x44, as the Home chat's) flush with the box's
     /// trailing inset, not a 44 pt frame round an ink circle: its frame is
     /// 10 narrower and starts 10 later; its row (y) is unchanged.
+    /// The keyboard's height is the OS's (233 on iOS 26.3, 226 on 27.2), so
+    /// the tool bar's y is recorded from the keyboard's top.
     private static let settledEmptyPage: [String: CGRect] = [
         "canvas.textEditor": CGRect(x: 90.6, y: 237.0, width: 220.9, height: 22.5),
-        "keyboard": CGRect(x: 0, y: 583, width: 402, height: 233),
-        "keyboard.done": CGRect(x: 12, y: 433, width: 44, height: 44),
+        "keyboard.done": CGRect(x: 12, y: -150, width: 44, height: 44),
         "nav.leading": CGRect(x: 16, y: 59, width: 70, height: 44),
-        "style.font": CGRect(x: 60.3, y: 433, width: 44, height: 44),
-        "style.mic": CGRect(x: 342, y: 486, width: 34, height: 44)
+        "style.font": CGRect(x: 60.3, y: -150, width: 44, height: 44),
+        "style.mic": CGRect(x: 342, y: -97, width: 34, height: 44)
     ]
     private static let settledLowBlock: [String: CGRect] = [
         "canvas.textEditor": CGRect(x: 90.6, y: 136.0, width: 220.9, height: 22.5),
-        "keyboard": CGRect(x: 0, y: 583, width: 402, height: 233),
-        "keyboard.done": CGRect(x: 12, y: 433, width: 44, height: 44),
+        "keyboard.done": CGRect(x: 12, y: -150, width: 44, height: 44),
         "nav.leading": CGRect(x: 16, y: 59, width: 70, height: 44),
-        "style.font": CGRect(x: 60.3, y: 433, width: 44, height: 44),
-        "style.mic": CGRect(x: 342, y: 486, width: 34, height: 44)
+        "style.font": CGRect(x: 60.3, y: -150, width: 44, height: 44),
+        "style.mic": CGRect(x: 342, y: -97, width: 34, height: 44)
     ]
 
     private static let settledIDs = ["canvas.textEditor", "style.mic", "style.font",
@@ -128,7 +128,9 @@ final class TextToolLayoutUITests: TextToolUITestCase {
             XCTAssertTrue(any(id).waitForExistence(timeout: 5), id)
             frames[id] = any(id).frame
         }
-        frames["keyboard"] = app.keyboards.firstMatch.frame
+        let keyboard = app.keyboards.firstMatch.frame
+        XCTAssertTrue([226, 233].contains(keyboard.height.rounded()), "keyboard height \(keyboard.height)")
+        for id in ["keyboard.done", "style.font", "style.mic"] { frames[id]?.origin.y -= keyboard.minY }
         return frames
     }
 
