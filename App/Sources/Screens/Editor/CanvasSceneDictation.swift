@@ -224,6 +224,7 @@ extension CanvasScene {
             dictationTarget = nil
             if doneWaiting != nil { finishWaitingDone(caught: words != nil) }
         }
+        if into == .ask { askTask = lastTake }
     }
 
     /// The take's words, or nil with the caption saying why -- a silent
@@ -231,7 +232,11 @@ extension CanvasScene {
     private func transcribe(
         _ audio: () async -> Data?, for id: CanvasItem.ID?, into: DictationInto
     ) async -> String? {
-        guard let data = await audio(), !data.isEmpty else {
+        let recorded = await audio()
+        // A box's take dropped with the writing (`dropAskTakes`) is not
+        // sent, and what went wrong with it is no longer said.
+        guard !Task.isCancelled else { return nil }
+        guard let data = recorded, !data.isEmpty else {
             showHint(String(appCopy: "I couldn't catch any words -- try again?"), about: into)
             return nil
         }
@@ -248,6 +253,7 @@ extension CanvasScene {
         do {
             transcript = try await transcribeAcrossATripAway(data, history: history)
         } catch {
+            guard !Task.isCancelled else { return nil }
             if let backend = error as? BackendError, backend.keepsTheTake {
                 // Kept only if the writer is still in the block it was for:
                 // the hint shows wherever the caret is now.
@@ -262,6 +268,7 @@ extension CanvasScene {
             }
             return nil
         }
+        guard !Task.isCancelled else { return nil }
         let words = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !words.isEmpty else {
             showHint(String(appCopy: "I couldn't catch any words -- try again?"), about: into)
@@ -299,11 +306,14 @@ extension CanvasScene {
 
     /// The writing ends: the chat box's words, spoken or on their way, have
     /// nowhere to land, and only the block's take holds the end (Done
-    /// waits for the block's words, never the box's).
+    /// waits for the block's words, never the box's). Its request is
+    /// cancelled, so a block's take chained behind it lands without it.
     func dropAskTakes() {
         if dictationInto == .ask, dictating || startingMic == .text { cancelDictationIfNeeded() }
         pendingTakes.removeAll { askTakes[$0] != nil }
         askTakes = [:]
+        askTask?.cancel()
+        askTask = nil
         if pendingTakes.isEmpty { dictationTarget = nil }
     }
 

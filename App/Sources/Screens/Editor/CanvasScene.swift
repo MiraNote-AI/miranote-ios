@@ -199,6 +199,9 @@ struct CanvasScene: View {
     /// The takes on their way that are for the chat box, each with where
     /// the writer was as it was let go of.
     @State var askTakes: [UUID: WriterPlace] = [:]
+    /// The newest such take's task, cancelled when the take is dropped (one
+    /// at a time: the box's mic waits for its own words).
+    @State var askTask: Task<Void, Never>?
     /// The block being written, on the screen: its mic sits on its edge.
     @State var writtenBlockFrame: CGRect?
     /// Times the app left the foreground: a take's request cut off by a
