@@ -253,7 +253,7 @@ private struct BackgroundRowView: View {
 
 /// The page color snap row (P2A, D8A): Pick and Custom (they open today's
 /// eyedropper and sheet), the page's latest painting once Mira painted it,
-/// Default (no color), then the page colors. The page stays still while
+/// Gradient (no color: the old dawn-to-dusk backdrop), then the page colors. The page stays still while
 /// the dots move; the one that settles crossfades onto it (P3A).
 private struct PageColorRow: View {
     @Bindable var editor: CanvasViewModel
@@ -352,7 +352,7 @@ private struct PageColorRow: View {
                     .accessibilityLabel(Text("Mira's painting"))
             case Self.defaultID:
                 DefaultColorDot(selected: on)
-                    .accessibilityLabel(Text("Default backdrop"))
+                    .accessibilityLabel(Text("Gradient"))
             default:
                 PageSwatch(color: Palette.color(named: id), selected: on)
                     .accessibilityLabel(Text(copy: BackgroundRowView.pageSwatches.first { $0.hex == id }?.name ?? id))

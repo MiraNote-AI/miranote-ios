@@ -125,8 +125,9 @@ struct PageSwatch: View {
     }
 }
 
-/// Default: the page's own dawn-to-dusk backdrop, no color -- a warm white
-/// dot struck through.
+/// Gradient: the page's old dawn-to-dusk backdrop, no color -- a warm white
+/// dot struck through. Its id stays "default" (saved pages and the UI
+/// tests); a new page wears sand (#354), so VoiceOver calls it Gradient.
 struct DefaultColorDot: View {
     let selected: Bool
 
