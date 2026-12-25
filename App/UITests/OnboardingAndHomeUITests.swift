@@ -176,6 +176,34 @@ final class OnboardingAndHomeUITests: XCTestCase {
         return hero.frame
     }
 
+    /// A first Save folds the page into its star over Home (#206), and Home
+    /// draws no page while the star is on its way (`HomePicture.paused`):
+    /// a picture drawn on the main thread mid-fold stalls the fold. The
+    /// page Home now leads with is drawn once the star has landed.
+    func testHomeDrawsNoPageWhileTheSavedPageFolds() {
+        launch([])
+        XCTAssertTrue(app.buttons["home.latest"].waitForExistence(timeout: 8))
+        app.buttons["Start a memory"].tap()
+        addText("folded into the jar")
+        sleep(1)
+        let draws = counter("homePictureDraws", in: "canvas")
+        XCTAssertGreaterThan(draws, 0, "Home drew its pictures before the editor")
+        app.buttons["Save"].tap()
+        let jar = app.buttons["home.starJar"]
+        XCTAssertTrue(jar.waitForExistence(timeout: 5))
+        usleep(700_000)
+        XCTAssertEqual(jar.value as? String, "0", "the fold is still playing")
+        XCTAssertEqual(counter("homePictureDraws", in: "home"), draws, "Home drew a page under the fold")
+        let landed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"), object: jar)
+        XCTAssertEqual(XCTWaiter().wait(for: [landed], timeout: 6), .completed, "the star landed")
+        let drawn = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            self.counter("homePictureDraws", in: "home") > draws
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter().wait(for: [drawn], timeout: 8), .completed, "then Home draws its new page")
+        let latest = app.buttons["home.latest"].label
+        XCTAssertTrue(latest.contains("folded into the jar"), latest)
+    }
+
     /// Fix round 1 (#354): the jar dressing its stars runs no page picture
     /// on Home again.
     func testTheJarRunsNoPagePictureAgain() {
