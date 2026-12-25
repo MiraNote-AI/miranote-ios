@@ -40,7 +40,7 @@ struct DeleteDropZone: View {
                         .frame(height: 18)
                     Text("Release outside the canvas")
                         .font(Sans.font(size: 13, weight: 500))
-                        .foregroundStyle(Color(hex: 0x7D786F))
+                        .foregroundStyle(Color(hex: 0x7D756F))
                         .frame(height: 13)
                         .padding(.top, 3.6)
                 }

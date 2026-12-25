@@ -15,7 +15,7 @@ struct LanguageView: View {
             VStack(alignment: .leading, spacing: 0) {
                 SettingsEyebrow(text: "APP LANGUAGE")
                 Text("Choose the language used in MiraNote.")
-                    .font(Sans.font(size: 15, weight: 500))
+                    .font(Sans.font(size: 15, weight: 600))
                     .foregroundStyle(theme.muted(SettingsStyle.intro))
                     .padding(.top, 9)
                 VStack(spacing: 14) {
@@ -25,7 +25,7 @@ struct LanguageView: View {
                 }
                 .padding(.top, 26)
                 Text("You can change this anytime in Settings.")
-                    .font(Sans.font(size: 13, weight: 500))
+                    .font(Sans.font(size: 13, weight: 600))
                     .foregroundStyle(theme.muted(SettingsStyle.note))
                     .padding(.top, 39)
             }
@@ -60,7 +60,7 @@ struct LanguageView: View {
                         .foregroundStyle(Palette.ink)
                         .frame(minHeight: 27)
                     Text(choice.subtitle)
-                        .font(Sans.font(size: 13, weight: 500))
+                        .font(Sans.font(size: 13, weight: 600))
                         .foregroundStyle(SettingsStyle.note)
                         .frame(minHeight: 22)
                 }

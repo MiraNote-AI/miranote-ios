@@ -55,7 +55,7 @@ struct ExportScene: View {
                 .foregroundStyle(Palette.onInk)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 15)
-                .background(Capsule().fill(Palette.ink))
+                .background(Capsule().fill(Palette.action))
         }
         .buttonStyle(.plain)
     }

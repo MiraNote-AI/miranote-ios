@@ -386,7 +386,8 @@ final class StarJarUITests: XCTestCase { // swiftlint:disable:this type_body_len
         let jar = app.buttons["home.starJar"]
         XCTAssertTrue(jar.waitForExistence(timeout: 8))
         let start = app.buttons["Start a memory"]
-        let from = start.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        // Start floats over the scroll (ios #354): the drag starts on the ask bar.
+        let from = app.homeAsk.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -260)))
         sleep(1)
         XCTAssertFalse(jar.isHittable, "Home is scrolled: the jar circle is off the screen")

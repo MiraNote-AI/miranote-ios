@@ -82,7 +82,7 @@ struct RecentlyDeletedView: View {
             .foregroundStyle(Palette.onInk)
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
-            .background(Capsule().fill(Palette.ink))
+            .background(Capsule().fill(Palette.action))
             .buttonStyle(.plain)
             // Every row has one: VoiceOver hears which page it brings back.
             .accessibilityLabel(Text("Restore \(title(entry))"))

@@ -47,14 +47,15 @@ extension MiraCanvasCoordinator {
     }
 
     /// Clearing the background, from either route (the keyword router or
-    /// Mira's clear_background tool). The same as the Background tool's
-    /// Default: painting and page color both go, in one undo step, so
-    /// Revert undoes this turn. On a page already on the default there is
+    /// Mira's clear_background tool). The page goes to sand, the color a
+    /// new page starts on (#354), not the tool's Default gradient: painting
+    /// and page color both go, in one undo step, so Revert undoes this
+    /// turn. On a page already on sand there is
     /// nothing to undo, and a Revert would eat the user's previous step
     /// instead (#87).
     func settleBackgroundCleared(_ receipt: MiraReceipt, editor: CanvasViewModel) {
         let before = editor.changeCount
-        editor.resetPageBackground()
+        editor.clearPageBackground()
         if editor.changeCount == before {
             showReceipt(
                 MiraReceipt(changed: String(appCopy: "Already on the default background."), kept: receipt.kept),

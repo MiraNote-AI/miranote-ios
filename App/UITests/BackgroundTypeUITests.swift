@@ -65,7 +65,7 @@ final class BackgroundTypeUITests: XCTestCase {
 
         app.buttons["Undo"].tap()
         XCTAssertFalse(didot.isSelected, "one undo takes the whole set off")
-        XCTAssertTrue(pageColorIs(""), "and the page color: \(probe.label)")
+        XCTAssertTrue(pageColorIs("#F5EBE1"), "and the page color, back to the new page's sand: \(probe.label)")
     }
 
     // The two Montserrat / Open Sans sets share their faces: the tile tapped

@@ -65,7 +65,7 @@ struct CustomColorSheet: View {
                 header(width: width)
                 Text(copy: subtitle)
                     .font(Sans.font(size: 13, weight: 500))
-                    .foregroundStyle(Color(hex: 0x777267))
+                    .foregroundStyle(Color(hex: 0x776E67))
                     .lineLimit(1)
                     .offset(x: 19, y: 60)
                 spectrum(width: inner)
@@ -110,7 +110,7 @@ struct CustomColorSheet: View {
     private func header(width: CGFloat) -> some View {
         ZStack(alignment: .topLeading) {
             Capsule()
-                .fill(Color(hex: 0xD7D1C5))
+                .fill(Color(hex: 0xD7CDC5))
                 .frame(width: 40, height: 4)
                 .offset(x: (width - 40) / 2, y: 10)
             Text(copy: title)
@@ -148,7 +148,7 @@ struct CustomColorSheet: View {
     private func label(_ text: String) -> some View {
         Text(copy: text)
             .font(Sans.font(size: 12, weight: 600))
-            .foregroundStyle(Color(hex: 0x777267))
+            .foregroundStyle(Color(hex: 0x776E67))
     }
 
     private func spectrum(width: CGFloat) -> some View {
@@ -253,7 +253,7 @@ struct CustomColorSheet: View {
         .background(
             RoundedRectangle(cornerRadius: 11)
                 .fill(.white)
-                .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(Color(hex: 0xDCD6C8), lineWidth: 1))
+                .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(Color(hex: 0xDCD1C8), lineWidth: 1))
         )
     }
 
@@ -405,7 +405,7 @@ struct EyedropperView: View {
             .padding(.horizontal, Metrics.chromeInset)
         }
         .padding(.vertical, 12)
-        .background(Color(hex: 0x293322).opacity(0.92).ignoresSafeArea())
+        .background(Palette.ink.opacity(0.92).ignoresSafeArea())
     }
 
     private func fitted(in size: CGSize) -> CGRect {

@@ -24,15 +24,14 @@ final class MiraNoteUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["MiraNote"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Start a memory"].exists)
 
-        // The dateline is live, not design-mock copy frozen at June 22.
+        // The dateline is live, not design-mock copy frozen at June 22: its
+        // own element reads today in words ("Tuesday December 22", ios #354).
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US")
-        formatter.dateFormat = "MMMM d"
-        let today = formatter.string(from: .now).uppercased()
-        let dateline = app.staticTexts.matching(
-            NSPredicate(format: "label CONTAINS %@", today)
-        )
-        XCTAssertTrue(dateline.firstMatch.exists)
+        formatter.dateFormat = "EEEE MMMM d"
+        let dateline = app.staticTexts["home.today"]
+        XCTAssertTrue(dateline.exists)
+        XCTAssertEqual(dateline.label, formatter.string(from: .now))
     }
 
     // The ask bar opens the MiraNote AI chat; the first message is typed

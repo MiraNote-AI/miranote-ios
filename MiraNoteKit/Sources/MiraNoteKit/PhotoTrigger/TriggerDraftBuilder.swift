@@ -71,7 +71,7 @@ public enum TriggerDraftBuilder {
         // Unsaved, as Start's page is: its first Save makes it a star (#257).
         return TriggerDraft(
             page: Memory(title: memory.ending.factLine, memoryDate: memory.isRepeat ? now : shootingDay(memory),
-                         items: items, isDraft: true),
+                         items: items, pageColorName: Memory.newPageColor, isDraft: true),
             prompts: [question: memory.ending.question]
         )
     }
