@@ -110,6 +110,19 @@ final class BlockMicUITests: TextToolUITestCase {
         XCTAssertEqual(fieldValue(), "we walked", "the block keeps its words")
     }
 
+    /// The block's words land at a caret inside the block, and the caret
+    /// moves just after them: the next key goes there, not to the block's
+    /// end, where SwiftUI's own update of the field leaves it.
+    func testTheBlocksWordsLeaveTheCaretJustAfterThemInsideTheBlock() {
+        relaunchWithASlowTranscriber(1500)
+        startWriting("we walked")
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.5)).tap()
+        app.take("block.mic")
+        XCTAssertTrue(waitForField("==", "Transcribed voice note (mock) we walked"), "at the caret: \(fieldValue())")
+        app.typeText("Z")
+        XCTAssertTrue(waitForField("==", "Transcribed voice note (mock)Z we walked"), "after them: \(fieldValue())")
+    }
+
     /// #307: the block's words landing move the block's caret, which is
     /// not the writer moving: the box's words, queued behind them, still
     /// take the caret.
