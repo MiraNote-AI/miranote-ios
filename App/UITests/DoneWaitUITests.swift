@@ -67,4 +67,37 @@ final class DoneWaitUITests: XCTestCase {
         }
         XCTAssertTrue(landed.waitForExistence(timeout: 3), "the block's words land")
     }
+
+    // MARK: A take turned away during the wait (#378)
+
+    /// The take Done waits for gets the beta plan's 429: the writing stays
+    /// open with the reason, no paywall, and the mic's next tap sends the
+    /// take again. A second Done then ends the writing.
+    private func turnedAway(language: String?, reason: String) {
+        startWriting(["-CAP_FIRST_TAKE", "-TRANSCRIBE_DELAY", "3000"]
+            + (language.map { ["-AppleLanguages", "(\($0))"] } ?? []))
+        app.take("block.mic", seconds: 0.5)
+        done.tap()
+        XCTAssertTrue(caption(reason).waitForExistence(timeout: 8), "the reason never showed")
+        XCTAssertTrue(done.exists, "the writing ended")
+        XCTAssertFalse(app.staticTexts["paywall.title"].waitForExistence(timeout: 2), "no paywall")
+        XCTAssertTrue(app.keyboards.firstMatch.exists, "the keyboard went")
+        app.buttons["block.mic"].tap()
+        let sent = NSPredicate(format: "value == %@", "Lunch Transcribed voice note (mock)")
+        let inField = XCTNSPredicateExpectation(predicate: sent, object: field)
+        XCTAssertEqual(XCTWaiter().wait(for: [inField], timeout: 8), .completed,
+                       "the kept take was not sent again: \(field.value ?? "")")
+        XCTAssertTrue(done.exists, "the first Done is over: the resent take does not end the writing")
+        done.tap()
+        XCTAssertTrue(done.waitForNonExistence(timeout: 3), "a second Done ends the writing")
+        XCTAssertTrue(landed.exists)
+    }
+
+    func testATakeTurnedAwayDuringDoneKeepsTheWritingOpen() {
+        turnedAway(language: nil, reason: "shared allowance")
+    }
+
+    func testATakeTurnedAwayDuringDoneKeepsTheWritingOpenInSimplifiedChinese() {
+        turnedAway(language: "zh-Hans", reason: "\u{5171}\u{4EAB}\u{989D}\u{5EA6}")
+    }
 }
