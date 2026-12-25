@@ -25,6 +25,9 @@ extension CanvasScene {
         }
         .frame(height: 36)
         .padding(.horizontal, Metrics.chromeInset)
+        // The row floats over the page: on a light one its glass and chips
+        // take the darker rim.
+        .environment(\.overPageRim, overPageRim)
         // A tap between two keys stays in the writing, off the page.
         .contentShape(Rectangle())
         // VoiceOver's two-finger scrub goes up one level, as Back does, and

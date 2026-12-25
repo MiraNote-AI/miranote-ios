@@ -13,6 +13,9 @@ struct CanvasElementView: View {
     var textFocus: FocusState<CanvasItem.ID?>.Binding
     var onTogglePlay: () -> Void
     var onEditNote: () -> Void
+    /// On a light page, the "tap to play" pill's darker rim
+    /// (`PageChromeRim`).
+    @Environment(\.overPageRim) private var pageRim
 
     var body: some View {
         switch item.content {
@@ -161,7 +164,7 @@ struct CanvasElementView: View {
                         Capsule()
                             .fill(.ultraThinMaterial)
                             .overlay(Capsule().fill(Color.white.opacity(0.58)))
-                            .overlay(Capsule().strokeBorder(Color.white.opacity(0.4), lineWidth: 1))
+                            .overlay(Capsule().strokeBorder(pageRim ?? Color.white.opacity(0.4), lineWidth: 1))
                     )
                     .accessibilityIdentifier("sound.tapToPlay")
             }

@@ -571,6 +571,7 @@ struct CanvasScene: View {
                     zoneTop: deleteZoneTop,
                     textFocus: $textFocus
                 )
+                .environment(\.overPageRim, overPageRim)
             }
         }
         .overlay {
@@ -870,6 +871,8 @@ struct CanvasScene: View {
             landing: landing,
             scrollMemory: scrollMemory
         )
+        // The voice marker's "tap to play" pill floats on the page too.
+        .environment(\.overPageRim, overPageRim)
     }
 
     /// The sticker the panel's Add sent, landing where its hop ended:

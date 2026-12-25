@@ -50,12 +50,16 @@ struct SoftPill: ButtonStyle {
 /// The handoff's frosted composer surface: blurred paper at 60 %, a soft
 /// white rim, the 1 pt inner top highlight and a low shadow.
 struct GlassCapsule: View {
+    /// A rim in place of the white one: the block mic's take and the "Ask
+    /// Mira to refine..." box over a light page (`PageChromeRim`).
+    var rim: Color?
+
     var body: some View {
         Capsule()
             .fill(.ultraThinMaterial)
             .overlay(Capsule().fill(Palette.paper.opacity(0.6)))
             .overlay(InnerTopHighlight(shape: Capsule()))
-            .overlay(Capsule().strokeBorder(Color.white.opacity(0.46), lineWidth: 1))
+            .overlay(Capsule().strokeBorder(rim ?? Color.white.opacity(0.46), lineWidth: 1))
             .shadow(color: Palette.ink.opacity(0.1), radius: 13, y: 12)
     }
 }

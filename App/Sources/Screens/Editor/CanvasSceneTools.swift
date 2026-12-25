@@ -96,6 +96,8 @@ extension CanvasScene {
                 onSystemStop: stopDictationForBackground,
                 onEscape: endTextEditing
             )
+            // It floats over the page too: the darker rim on a light one.
+            .environment(\.overPageRim, overPageRim)
             .padding(.horizontal, Metrics.chromeInset)
             .padding(.top, 8)
         }
