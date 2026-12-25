@@ -104,10 +104,10 @@ struct HomeLatestCard: View, Equatable {
             .contentShape(RoundedRectangle(cornerRadius: Self.corner))
         }
         .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
+        // On the Button itself: a new element around it left the Button
+        // under it as a second control on the same frame.
         .accessibilityLabel(HomeCopy.latestLabel(latest))
         .accessibilityHint(Text("Opens the page"))
-        .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("home.latest")
         .overlay(alignment: .topLeading) {
             HomeDateTab(today: today)
