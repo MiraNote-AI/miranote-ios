@@ -2863,17 +2863,6 @@
         }
       }
     },
-    "Default backdrop" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "默认背景"
-          }
-        }
-      }
-    },
     "Delete" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3775,6 +3764,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "开始"
+          }
+        }
+      }
+    },
+    "Gradient" : {
+      "comment" : "Background tool, Color row: VoiceOver's name for the slash dot, which puts the page back on the old dawn-to-dusk gradient. Not \"default\": a new page wears Sand (#354).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "渐变"
           }
         }
       }

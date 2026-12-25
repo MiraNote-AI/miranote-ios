@@ -40,6 +40,34 @@ final class BackgroundColorRowUITests: XCTestCase {
     /// The page wears `hex` ("" for the default backdrop).
     private func pageColorIs(_ hex: String) -> Bool { probeShows("\"pageColor\":\"\(hex)\"") }
 
+    /// The slash dot's zh-Hans name, jianbian ("gradient"), as Unicode
+    /// escapes: committed source stays ASCII.
+    private static let chineseGradient = "\u{6E10}\u{53D8}"
+    /// moren ("default"): Mira's word for sand since #354, in "Already on
+    /// the default background."
+    private static let chineseDefault = "\u{9ED8}\u{8BA4}"
+
+    // The slash dot puts the page back on the old dawn-to-dusk gradient, so
+    // VoiceOver calls it Gradient in both languages. "Default" is sand now
+    // (#354): a new page wears it, and Mira says so.
+    func testTheSlashDotIsCalledGradient() {
+        startMemory()
+        app.openBackgroundRow("color")
+        let gradient = app.buttons["background.color.default"]
+        XCTAssertTrue(gradient.waitForExistence(timeout: 5))
+        XCTAssertEqual(gradient.label, "Gradient")
+        XCTAssertFalse(gradient.isSelected, "a new page wears sand, not the gradient")
+
+        app.terminate()
+        app.launchArguments = ["-UITEST", "-AppleLanguages", "(zh-Hans)"]
+        app.launch()
+        startMemory()
+        app.openBackgroundRow("color")
+        XCTAssertTrue(gradient.waitForExistence(timeout: 5))
+        XCTAssertEqual(gradient.label, Self.chineseGradient)
+        XCTAssertFalse(gradient.label.contains(Self.chineseDefault), "not Mira's word for sand")
+    }
+
     // A swipe on the color row applies only where it comes to rest (Q5A):
     // one color, one undo step, and Undo takes the page straight back to
     // where it was, the row following without applying again (G24).
