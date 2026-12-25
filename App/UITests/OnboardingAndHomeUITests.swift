@@ -153,6 +153,29 @@ final class OnboardingAndHomeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["home.latest"].label.contains("words under the cover"), app.buttons["home.latest"].label)
     }
 
+    /// The hero keeps its two lines at the largest text size (#362 review
+    /// F2): on the narrowest phone "beautifully made." wrapped to a third
+    /// line and pushed the page down. Everything else scales by 1.25.
+    func testTheHeroKeepsTwoLinesAtTheLargestTextSize() {
+        for look in ["system", "forest"] {
+            let normal = heroFrame(look: look, scale: nil)
+            let largest = heroFrame(look: look, scale: "1.25")
+            XCTAssertGreaterThan(normal.height, 40, look)
+            XCTAssertLessThanOrEqual(largest.height, normal.height * 1.25 + 2,
+                                     "\(look): the hero wrapped, \(normal.height) to \(largest.height) pt")
+            XCTAssertLessThanOrEqual(largest.maxX, app.windows.firstMatch.frame.maxX - 15, "\(look): in the column")
+        }
+    }
+
+    private func heroFrame(look: String, scale: String?) -> CGRect {
+        var arguments = ["-miranote.settings.appearance", look]
+        if let scale { arguments += ["-miranote.settings.textScale", "<real>\(scale)</real>"] }
+        launch(arguments)
+        let hero = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "beautifully made.")).firstMatch
+        XCTAssertTrue(hero.waitForExistence(timeout: 8), "the hero reads as one element")
+        return hero.frame
+    }
+
     /// Fix round 1 (#354): the jar dressing its stars runs no page picture
     /// on Home again.
     func testTheJarRunsNoPagePictureAgain() {
