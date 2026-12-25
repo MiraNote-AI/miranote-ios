@@ -176,6 +176,17 @@ final class OnboardingAndHomeUITests: XCTestCase {
         return hero.frame
     }
 
+    /// The floating Start pill keeps clear of the screen's bottom edge: on a
+    /// phone with no home indicator (the SE) it sat on the edge with its
+    /// shadow cut off. Above a home indicator it stays where it was.
+    func testStartKeepsClearOfTheBottomEdge() {
+        launch([])
+        let start = app.buttons["Start a memory"]
+        XCTAssertTrue(start.waitForExistence(timeout: 8))
+        let gap = app.windows.firstMatch.frame.maxY - start.frame.maxY
+        XCTAssertGreaterThanOrEqual(gap, 16, "Start sits \(gap) pt above the bottom edge")
+    }
+
     /// A first Save folds the page into its star over Home (#206), and Home
     /// draws no page while the star is on its way (`HomePicture.paused`):
     /// a picture drawn on the main thread mid-fold stalls the fold. The
