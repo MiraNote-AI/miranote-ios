@@ -276,7 +276,7 @@ struct SharedAuthorChip: View {
                         .font(Sans.font(size: 11, weight: 700, scaled: false))
                         .foregroundStyle(Palette.onInk)
                         .frame(width: 18, height: 18)
-                        .background(Circle().fill(Palette.forest))
+                        .background(Circle().fill(Palette.ink))
                         .overlay(Circle().strokeBorder(Palette.onInk, lineWidth: 1))
                 }
             }

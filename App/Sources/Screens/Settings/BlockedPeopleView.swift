@@ -85,7 +85,7 @@ struct BlockedPeopleView: View {
                 .font(Sans.font(size: 15, weight: 700, scaled: false))
                 .foregroundStyle(Palette.onInk)
                 .frame(width: 34, height: 34)
-                .background(Circle().fill(Palette.forest))
+                .background(Circle().fill(Palette.ink))
                 .accessibilityHidden(true)
             Text(verbatim: name)
                 .font(Sans.font(size: 16, weight: 650))
