@@ -100,4 +100,20 @@ final class DoneWaitUITests: XCTestCase {
     func testATakeTurnedAwayDuringDoneKeepsTheWritingOpenInSimplifiedChinese() {
         turnedAway(language: "zh-Hans", reason: "\u{5171}\u{4EAB}\u{989D}\u{5EA6}")
     }
+
+    // MARK: A trip away during the wait (#379)
+
+    /// Away for longer than the cap, the first request cut off: the take is
+    /// sent again on return, its words land, then the writing ends.
+    func testATripAwayDuringDoneNeverUsesUpTheWait() {
+        startWriting(["-FAIL_FIRST_TAKE", "-TRANSCRIBE_DELAY", "3000"])
+        app.take("block.mic", seconds: 0.5)
+        done.tap()
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 13)
+        app.activate()
+        XCTAssertTrue(landed.waitForExistence(timeout: 10), "the resent take's words were dropped")
+        XCTAssertTrue(done.waitForNonExistence(timeout: 3), "the writing ends once they land")
+        XCTAssertFalse(notCaught.exists)
+    }
 }
