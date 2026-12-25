@@ -199,10 +199,12 @@ final class OnboardingAndHomeUITests: XCTestCase {
 
     /// A first Save folds the page into its star over Home (#206), and Home
     /// draws no page while the star is on its way (`HomePicture.paused`):
-    /// a picture drawn on the main thread mid-fold stalls the fold. The
-    /// page Home now leads with is drawn once the star has landed.
+    /// a picture drawn on the main thread mid-fold stalls the fold.
+    /// `-STAR_SLOW 10` makes the fold 18 s long, so 2 s in it is surely
+    /// still playing. A tap lands the star at once (#212), and Home then
+    /// draws the page it now leads with.
     func testHomeDrawsNoPageWhileTheSavedPageFolds() {
-        launch([])
+        launch(["-STAR_SLOW", "10"])
         XCTAssertTrue(app.buttons["home.latest"].waitForExistence(timeout: 8))
         app.buttons["Start a memory"].tap()
         addText("folded into the jar")
@@ -210,17 +212,17 @@ final class OnboardingAndHomeUITests: XCTestCase {
         let draws = counter("homePictureDraws", in: "canvas")
         XCTAssertGreaterThan(draws, 0, "Home drew its pictures before the editor")
         app.buttons["Save"].tap()
-        let jar = app.buttons["home.starJar"]
-        XCTAssertTrue(jar.waitForExistence(timeout: 5))
-        usleep(700_000)
-        XCTAssertEqual(jar.value as? String, "0", "the fold is still playing")
-        XCTAssertEqual(counter("homePictureDraws", in: "home"), draws, "Home drew a page under the fold")
-        let landed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"), object: jar)
-        XCTAssertEqual(XCTWaiter().wait(for: [landed], timeout: 6), .completed, "the star landed")
-        let drawn = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            self.counter("homePictureDraws", in: "home") > draws
-        }, object: nil)
-        XCTAssertEqual(XCTWaiter().wait(for: [drawn], timeout: 8), .completed, "then Home draws its new page")
+        waitUntil(8, "the fold plays") { self.state(of: "home")["starArriving"] as? Bool == true }
+        sleep(2)
+        let midFold = state(of: "home")
+        XCTAssertEqual(midFold["starArriving"] as? Bool, true, "2 s into an 18 s fold, the star is on its way")
+        XCTAssertEqual(midFold["homePictureDraws"] as? Int, draws, "Home drew a page under the fold")
+        // The headline, which no button takes.
+        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.2)).tap()
+        waitUntil(8, "the star landed and Home drew its new page") {
+            let home = self.state(of: "home")
+            return home["starArriving"] as? Bool == false && (home["homePictureDraws"] as? Int ?? 0) > draws
+        }
         let latest = app.buttons["home.latest"].label
         XCTAssertTrue(latest.contains("folded into the jar"), latest)
     }
@@ -263,13 +265,22 @@ final class OnboardingAndHomeUITests: XCTestCase {
 
     /// A count from the scene's debug probe; -1 while it does not read.
     private func counter(_ name: String, in scene: String) -> Int {
+        state(of: scene)[name] as? Int ?? -1
+    }
+
+    private func state(of scene: String) -> [String: Any] {
         let probes = app.descendants(matching: .any).matching(identifier: "debug.state").allElementsBoundByIndex
         for probe in probes {
             guard let data = probe.label.data(using: .utf8),
-                  let state = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                  state["scene"] as? String == scene else { continue }
-            return state[name] as? Int ?? -1
+                  let found = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  found["scene"] as? String == scene else { continue }
+            return found
         }
-        return -1
+        return [:]
+    }
+
+    private func waitUntil(_ timeout: TimeInterval, _ message: String, _ condition: @escaping () -> Bool) {
+        let met = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in condition() }, object: nil)
+        XCTAssertEqual(XCTWaiter().wait(for: [met], timeout: timeout), .completed, message)
     }
 }
