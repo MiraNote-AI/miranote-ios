@@ -159,9 +159,11 @@ struct TextToolBar: View {
 /// The drawn 23% warm white glass of the text chrome, over its own blur.
 private struct TextGlass<S: InsettableShape>: View {
     let shape: S
+    /// On a light page, the darker rim (`PageChromeRim`).
+    @Environment(\.overPageRim) private var pageRim
 
     var body: some View {
-        GlassSurface(shape: shape, tint: Tokens.warmWhite.opacity(0.23), rim: Tokens.barRim,
+        GlassSurface(shape: shape, tint: Tokens.warmWhite.opacity(0.23), rim: pageRim ?? Tokens.barRim,
                      highlight: false, shadowOpacity: 0.08, shadowRadius: 3, shadowY: 5.3)
     }
 }
@@ -237,6 +239,8 @@ struct WritingChatBox: View {
     var onEscape: () -> Void
 
     private static let prompt = "Ask Mira to refine..."
+    /// On a light page, the box's darker rim (`PageChromeRim`).
+    @Environment(\.overPageRim) private var pageRim
 
     private var hasWords: Bool { !ask.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
@@ -270,7 +274,7 @@ struct WritingChatBox: View {
         // The mic and Send centred in the box, clear of the keyboard's top.
         .padding(.vertical, 10)
         .frame(height: 54)
-        .background(GlassCapsule())
+        .background(GlassCapsule(rim: pageRim))
         // The mic and Send; a text field's view never reaches it.
         .accessibilityAction(.escape, onEscape)
     }
@@ -323,6 +327,8 @@ struct BlockMic: View {
     var onCancel: () -> Void
     var onFinish: () -> Void
     var onSystemStop: () -> Void
+    /// On a light page, the take capsule's darker rim (`PageChromeRim`).
+    @Environment(\.overPageRim) private var pageRim
 
     var body: some View {
         switch dictation {
@@ -349,7 +355,7 @@ struct BlockMic: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 10)
             .frame(width: Self.takeWidth, height: 54)
-            .background(GlassCapsule())
+            .background(GlassCapsule(rim: pageRim))
         case .writingDown:
             HStack(spacing: 8) {
                 Text(copy: "Writing it down...")
@@ -357,7 +363,7 @@ struct BlockMic: View {
                     .foregroundStyle(Palette.muted)
                     .padding(.horizontal, 14)
                     .frame(height: 34)
-                    .background(GlassCapsule())
+                    .background(GlassCapsule(rim: pageRim))
                     .accessibilityIdentifier("block.mic.writingDown")
                 mic
                     .disabled(true)
@@ -495,6 +501,7 @@ struct TextSizeRow: View {
 
 private struct FontChipBackground: View {
     let selected: Bool
+    @Environment(\.overPageRim) private var pageRim
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 10.715)
@@ -505,8 +512,11 @@ private struct FontChipBackground: View {
                 .overlay(shape.strokeBorder(Tokens.warmWhite, lineWidth: 1))
                 .shadow(color: Tokens.forest.opacity(0.12), radius: 5.7, y: 5)
         } else {
+            // On a light page the white body is all but gone: the rim
+            // darkens to keep the chip's edge (`PageChromeRim`).
             shape.fill(Tokens.warmWhite.opacity(0.94))
-                .overlay(shape.strokeBorder(Tokens.chipRim, lineWidth: 0.63))
+                .overlay(shape.strokeBorder(pageRim ?? Tokens.chipRim,
+                                            lineWidth: pageRim == nil ? 0.63 : PageChromeRim.width))
                 .shadow(color: Palette.ink.opacity(0.05), radius: 3.8, y: 2.5)
         }
     }
@@ -615,6 +625,8 @@ struct RewriteRow: View {
     var scoped = false
     let enabled: Bool
     let onSelect: (TextRewriteSession.Choice) -> Void
+    /// On a light page, the tray's darker rim (`PageChromeRim`).
+    @Environment(\.overPageRim) private var pageRim
 
     var body: some View {
         HStack(spacing: 6) {
@@ -656,7 +668,8 @@ struct RewriteRow: View {
         .background(
             RoundedRectangle(cornerRadius: 16)
                 .fill(Tokens.warmWhite.opacity(0.28))
-                .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Tokens.barRim, lineWidth: 0.66))
+                .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(
+                    pageRim ?? Tokens.barRim, lineWidth: pageRim == nil ? 0.66 : PageChromeRim.width))
         )
         .opacity(enabled ? 1 : 0.6)
     }

@@ -36,7 +36,14 @@ extension CanvasScene {
             onFinish: stopDictation,
             onSystemStop: stopDictationForBackground
         )
+        .environment(\.overPageRim, overPageRim)
         .position(spot)
+    }
+
+    /// The rim of the parts that float over the page, for what it wears
+    /// (`PageChromeRim`): nil keeps their own.
+    var overPageRim: Color? {
+        PageChromeRim.rim(pageColor: editor.memory.pageColorName, painted: !editor.memory.backgroundFileName.isEmpty)
     }
 
     /// Where the block mic at rest sits, in `screen`'s space: on the
