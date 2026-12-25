@@ -55,6 +55,8 @@ struct HomeView: View {
     /// Home shows them until it closes, so the editor's autosaves draw
     /// nothing on Home underneath.
     @State private var coveredShelf: Shelf?
+    /// The screen's bottom inset: the home indicator's band, none on the SE.
+    @State private var bottomInset: CGFloat = 0
 
     struct Shelf: Equatable {
         let latest: LatestPage?
@@ -150,6 +152,7 @@ struct HomeView: View {
             .safeAreaInset(edge: .bottom, spacing: 0) { startButton }
             .task(id: arrivingStar?.id) { await landArrivingStar(scroller) }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { bottomInset = $0 }
         .task(id: dressRound) { await dressTheJar() }
         .onChange(of: covered, initial: true) { coveredShelf = covered ? liveShelf : nil }
         // A tap during the fold skips to the landing, and still does what
@@ -272,7 +275,8 @@ struct HomeView: View {
     }
 
     /// The floating pill: brick red with a plus, pinned above the bottom
-    /// safe area; the page fades out under it.
+    /// safe area, and at least 16 pt above the screen's edge where there is
+    /// none (the SE); the page fades out under it.
     private var startButton: some View {
         Button(action: onStart) {
             HStack(spacing: 10) {
@@ -299,6 +303,7 @@ struct HomeView: View {
         .accessibilityIdentifier("Start a memory")
         .frame(maxWidth: .infinity)
         .padding(.top, 20)
+        .padding(.bottom, max(0, 16 - bottomInset))
         .background {
             LinearGradient(stops: [
                 .init(color: theme.background.opacity(0), location: 0),
