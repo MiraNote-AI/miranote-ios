@@ -90,7 +90,7 @@ struct ShareToSheet: View {
                 Image(systemName: systemImage)
                     .font(.system(size: 13, weight: .semibold))
                     .frame(width: 34, height: 34)
-                    .background(Circle().fill(Color(hex: 0xF6F4EF)))
+                    .background(Circle().fill(Palette.paper))
                 title
                     .font(Sans.font(size: 16, weight: 600))
                     .lineLimit(1)

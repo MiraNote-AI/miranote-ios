@@ -34,7 +34,7 @@ final class ThemeTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
 
-        XCTAssertEqual(hex(Theme(appearance: AppSettings(defaults: defaults).appearance).background), 0xF6F4E8,
+        XCTAssertEqual(hex(Theme(appearance: AppSettings(defaults: defaults).appearance).background), 0xFFF9F1,
                        "nothing stored: System")
         AppSettings(defaults: defaults).appearance = .forest
         XCTAssertEqual(hex(Theme(appearance: AppSettings(defaults: defaults).appearance).background), 0x182A24)
@@ -45,7 +45,7 @@ final class ThemeTests: XCTestCase {
     /// Ink, button and button label of each theme.
     func testEachThemeTakesTheDesignColors() {
         let expected: [AppearanceChoice: [Int]] = [
-            .system: [0x201E1C, 0x201E1C, 0xFFFAF3],
+            .system: [0x2B2925, 0xA9483F, 0xFFFFFF],
             .forest: [0xF6EEDC, 0xD1B186, 0x17241D],
             .sunlitPop: [0x3E2934, 0xE56E64, 0xFFF9F3]
         ]
@@ -80,24 +80,12 @@ final class ThemeTests: XCTestCase {
         }
     }
 
-    /// Card titles (Medium 22: large text) read at 3:1 on every card.
-    func testThemeCardTitlesReadOnEveryCard() {
-        for choice in [AppearanceChoice.forest, .sunlitPop] {
-            for index in 0..<4 {
-                let style = Theme(appearance: choice).card(index)
-                XCTAssertGreaterThanOrEqual(contrast(style.title, style.card), 3, "\(choice) card \(index)")
-            }
-        }
-    }
-
     func testSystemHomeKeepsTheOriginalCards() {
         for index in 0..<4 {
             let theme = Theme(appearance: .system).card(index)
-            let original = HomeCollectionCard.Style.cycle(index)
+            let original = HomeTile.Style.cycle(index)
             XCTAssertEqual(hex(theme.card), hex(original.card))
-            XCTAssertEqual(hex(theme.title), hex(original.title))
         }
-        XCTAssertNil(Theme(appearance: .system).cardTitleFace, "System keeps Josefin")
     }
 
     /// The bundled theme faces are registered (UIAppFonts).
@@ -106,6 +94,32 @@ final class ThemeTests: XCTestCase {
         XCTAssertEqual(ThemeFont.poppinsUIFont(size: 33, weight: 600).fontName, "Poppins-SemiBold")
         XCTAssertEqual(ThemeFont.poppinsUIFont(size: 16, weight: 500).fontName, "Poppins-Medium")
         XCTAssertEqual(ThemeFont.dmSansUIFont(size: 16, weight: 500).familyName, "DM Sans")
+    }
+
+    /// The Warm Light faces (#354): Mulish carries the UI at Josefin's
+    /// 1.0 em line box, Cormorant Garamond the hero; pages keep Josefin.
+    func testWarmLightFacesAreBundled() {
+        let sans = Sans.uiFont(size: 20, weight: 600, scaled: false)
+        XCTAssertEqual(sans.familyName, "Mulish")
+        XCTAssertEqual(sans.lineHeight, 20, accuracy: 0.5)
+        XCTAssertEqual(Display.uiFont(size: 46, weight: 500).familyName, "Cormorant Garamond")
+        XCTAssertEqual(PageSans.uiFont(size: 21, weight: 500).familyName, "Josefin Sans")
+    }
+
+    /// A Mulish.ttf cut short or emptied in a build is not a font: the
+    /// ascender patch leaves it as it is (CGFont then refuses it and the UI
+    /// falls back to SF Pro) instead of trapping on the first label drawn.
+    func testAnUnreadableMulishFileIsLeftAsItIs() throws {
+        XCTAssertEqual(Sans.withAscender(770, in: Data()), Data(), "empty")
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "Mulish", withExtension: "ttf"))
+        let font = try Data(contentsOf: url)
+        // In the header, in the table records, and partway through 'hhea'
+        // (bytes 404-440 of today's file; 'OS/2' follows at 472).
+        for cut in [6, 60, 420] {
+            let short = Data(font.prefix(cut))
+            XCTAssertEqual(Sans.withAscender(770, in: short), short, "cut at \(cut) bytes")
+        }
+        XCTAssertNotEqual(Sans.withAscender(770, in: font), font, "the whole file is patched")
     }
 
     /// DM Sans is one variable font: the weight asked for is the instance
@@ -127,24 +141,5 @@ final class ThemeTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(contrast(label, theme.smallButton), 4.5, "\(choice)")
             XCTAssertGreaterThanOrEqual(contrast(theme.smallButton, theme.background), 3, "\(choice) edge")
         }
-    }
-
-    /// At the largest text size a long word still fits the card whole
-    /// ("Scrapbook" in Sunlit Pop broke as "Scrapboo k" at 125%).
-    func testCardTitleWordFitsTheCardAtTheLargestTextSize() {
-        let scale: CGFloat = 1.25
-        let face = ThemeFont.poppinsUIFont(size: 22 * scale, weight: 500)
-        let fitted = ThemedCardTitle.fitting("Travel Scrapbook", font: face, width: 118, scale: scale)
-        let word = "Scrapbook".size(withAttributes: [.font: fitted]).width
-        XCTAssertLessThanOrEqual(word, 118.01)
-    }
-
-    /// A wrapped Chinese title gets no stray space where its lines rejoin;
-    /// Latin words, and Latin next to Chinese, keep theirs.
-    func testCardTitleLinesRejoinWithoutSpacesBetweenCJK() {
-        let travel = "\u{65C5}\u{884C}", notes = "\u{624B}\u{8D26}"  // two-character Chinese words
-        XCTAssertEqual(ThemedCardTitle.joined([travel, notes]), travel + notes)
-        XCTAssertEqual(ThemedCardTitle.joined(["Travel", "Scrapbook"]), "Travel Scrapbook")
-        XCTAssertEqual(ThemedCardTitle.joined(["Tokyo", travel]), "Tokyo " + travel)
     }
 }

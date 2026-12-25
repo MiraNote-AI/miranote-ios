@@ -116,8 +116,9 @@ extension MiraCanvasCoordinator {
         let hasVisibleContent = editor.items.contains {
             if case .sound = $0.content { return false } else { return true }
         }
+        // The gradient, or the sand a new page starts on.
         let onDefaultBackdrop = editor.memory.backgroundFileName.isEmpty
-            && editor.memory.pageColorName.isEmpty
+            && ["", Memory.newPageColor].contains(editor.memory.pageColorName)
         if hasVisibleContent, onDefaultBackdrop {
             chips.append(Self.changeBackgroundChip)
         }

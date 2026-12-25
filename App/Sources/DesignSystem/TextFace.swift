@@ -60,7 +60,7 @@ enum TextFace {
                 ? Serif.uiFont(size: size, weight: weight ?? 560, optical: 72, scaled: false)
                 : UIFont.systemFont(ofSize: size, weight: (weight ?? 400) >= 600 ? .bold : .regular)
         case "Josefin Sans":
-            return Sans.uiFont(size: size, weight: weight ?? 500, scaled: false)
+            return PageSans.uiFont(size: size, weight: weight ?? 500)
         case "Raleway":
             return variable("Raleway", size: size, weight: weight ?? 500)
         default:

@@ -106,11 +106,11 @@ struct SettingsView: View {
         Button(action: action) {
             HStack(spacing: 8) {
                 Text(label)
-                    .font(Sans.font(size: 16, weight: 600))
+                    .font(Sans.font(size: 16, weight: 650))
                     .foregroundStyle(Palette.ink)
                 Spacer(minLength: 8)
                 Text(value)
-                    .font(Sans.font(size: 14, weight: 500))
+                    .font(Sans.font(size: 14, weight: 600))
                     .foregroundStyle(SettingsStyle.value)
                 Image("row.chevron")
                     .renderingMode(.template)
@@ -140,24 +140,24 @@ private struct AccountCard: View {
         VStack(alignment: .leading, spacing: 6) {
             if account.isSignedIn {
                 Text("Signed in with Apple")
-                    .font(Sans.font(size: 16, weight: 600))
+                    .font(Sans.font(size: 16, weight: 650))
                     .foregroundStyle(Palette.ink)
                     .frame(minHeight: 44)
                     .accessibilityIdentifier("settings.signedIn")
                 Button("Sign out") { Task { await account.signOut() } }
-                    .font(Sans.font(size: 16, weight: 600))
+                    .font(Sans.font(size: 16, weight: 650))
                     .foregroundStyle(Palette.ink)
                     .frame(minHeight: 44)
                     .accessibilityIdentifier("settings.signOut")
                 note("Your pages stay on this phone. Mira's AI asks you to sign in again.")
                 Button("Delete account") { deleting = true }
-                    .font(Sans.font(size: 16, weight: 600))
+                    .font(Sans.font(size: 16, weight: 650))
                     .foregroundStyle(Palette.ink)
                     .frame(minHeight: 44)
                     .accessibilityIdentifier("settings.deleteAccount")
             } else {
                 Button("Sign in with Apple") { Task { _ = await account.permit() } }
-                    .font(Sans.font(size: 16, weight: 600))
+                    .font(Sans.font(size: 16, weight: 650))
                     .foregroundStyle(Palette.ink)
                     .frame(minHeight: 44)
                     .accessibilityIdentifier("settings.signIn")
@@ -177,7 +177,7 @@ private struct AccountCard: View {
 
     private func note(_ text: LocalizedStringKey) -> some View {
         Text(text)
-            .font(Sans.font(size: 13, weight: 500))
+            .font(Sans.font(size: 13, weight: 600))
             .lineSpacing(AIDataLines.spacing(for: 13))
             .foregroundStyle(SettingsStyle.value)
             .fixedSize(horizontal: false, vertical: true)
@@ -195,26 +195,26 @@ private struct PlusCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(planName)
-                .font(Sans.font(size: 16, weight: 600))
+                .font(Sans.font(size: 16, weight: 650))
                 .foregroundStyle(Palette.ink)
                 .frame(minHeight: 44)
                 .accessibilityIdentifier("settings.plan")
             if !plus.isPlus {
                 Button("See Plus plans") { PaywallPresenter.show(plus, limitReached: false) }
-                    .font(Sans.font(size: 16, weight: 600))
+                    .font(Sans.font(size: 16, weight: 650))
                     .foregroundStyle(Palette.ink)
                     .frame(minHeight: 44)
                     .accessibilityIdentifier("settings.seePlans")
             }
             Button("Restore Purchases", action: restore)
-                .font(Sans.font(size: 16, weight: 600))
+                .font(Sans.font(size: 16, weight: 650))
                 .foregroundStyle(Palette.ink)
                 .frame(minHeight: 44)
                 .disabled(busy)
                 .accessibilityIdentifier("settings.restore")
             if let message {
                 Text(message)
-                    .font(Sans.font(size: 13, weight: 500))
+                    .font(Sans.font(size: 13, weight: 600))
                     .foregroundStyle(SettingsStyle.value)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("settings.restoreMessage")
@@ -263,14 +263,14 @@ private struct AIPrivacyCard: View {
             VStack(alignment: .leading, spacing: 6) {
                 if consent.isGranted {
                     Button("Stop sending to AI") { consent.withdraw() }
-                        .font(Sans.font(size: 16, weight: 600))
+                        .font(Sans.font(size: 16, weight: 650))
                         .foregroundStyle(Palette.ink)
                         .frame(minHeight: 44)
                         .accessibilityIdentifier("settings.aiWithdraw")
                     note("Mira will ask again before the next AI action.")
                 } else {
                     Button("Turn on AI features") { Task { _ = await consent.permit() } }
-                        .font(Sans.font(size: 16, weight: 600))
+                        .font(Sans.font(size: 16, weight: 650))
                         .foregroundStyle(Palette.ink)
                         .frame(minHeight: 44)
                         .accessibilityIdentifier("settings.aiAllow")
@@ -288,7 +288,7 @@ private struct AIPrivacyCard: View {
 
     private func note(_ text: LocalizedStringKey) -> some View {
         Text(text)
-            .font(Sans.font(size: 13, weight: 500))
+            .font(Sans.font(size: 13, weight: 600))
             .lineSpacing(AIDataLines.spacing(for: 13))
             .foregroundStyle(SettingsStyle.value)
             .fixedSize(horizontal: false, vertical: true)
@@ -305,7 +305,7 @@ private struct PhotoTriggerOptInCard: View {
         VStack(alignment: .leading, spacing: 6) {
             Toggle(isOn: Binding(get: { isOn }, set: { if $0 { confirming = true } else { isOn = false } })) {
                 Text("Photo memories (beta)")
-                    .font(Sans.font(size: 16, weight: 600))
+                    .font(Sans.font(size: 16, weight: 650))
                     .foregroundStyle(Palette.ink)
             }
             .tint(Palette.forest)
@@ -315,7 +315,7 @@ private struct PhotoTriggerOptInCard: View {
             When on, MiraNote looks through your photos and sends some of them to an AI service \
             to write memory reminders.
             """)
-                .font(Sans.font(size: 13, weight: 500))
+                .font(Sans.font(size: 13, weight: 600))
                 .foregroundStyle(SettingsStyle.value)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -339,7 +339,7 @@ private struct TextSizeControl: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Text size")
-                .font(Sans.font(size: 16, weight: 600))
+                .font(Sans.font(size: 16, weight: 650))
                 .foregroundStyle(Palette.ink)
                 .frame(minHeight: 20)
             // The two "A"s are the rail's end marks, not copy: unscaled, so

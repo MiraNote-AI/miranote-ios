@@ -210,7 +210,7 @@ struct StickerPanelScene: View {
     // MARK: Sheet
 
     private var sheet: some View {
-        GlassSheet(title: "Sticker", border: Color(hex: 0xEEEEE9)) {
+        GlassSheet(title: "Sticker", border: Color(hex: 0xEEEBE9)) {
             VStack(alignment: .leading, spacing: 0) {
                 tabRow
                 Group {
@@ -457,7 +457,7 @@ struct StickerPanelScene: View {
             .foregroundStyle(Palette.onInk)
             .frame(maxWidth: .infinity)
             .frame(height: 46)
-            .background(Capsule().fill(Palette.ink))
+            .background(Capsule().fill(Palette.action))
             .shadow(color: Palette.ink.opacity(0.16), radius: 10, y: 6)
             .contentShape(Capsule())
         }

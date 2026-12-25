@@ -39,6 +39,9 @@ public struct Memory: Identifiable, Equatable, Sendable {
     /// A solid page color as a palette name or "#RRGGBB"; "" is the default
     /// gradient. A painted backdrop (`backgroundFileName`) draws over it.
     public var pageColorName: String
+    /// What a page started by the user wears: Warm Light sand (#354). The
+    /// init's default stays "" (the gradient) for decoded and seeded pages.
+    public static let newPageColor = "#F5EBE1"
     /// Left without Save (#137): Home and the background autosave keep a
     /// page as a draft; only Save makes it saved. A draft never starts what
     /// follows a Save -- but a page that is not one may not have been

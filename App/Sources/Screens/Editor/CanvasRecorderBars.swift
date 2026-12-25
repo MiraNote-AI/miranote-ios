@@ -189,15 +189,15 @@ struct PendingSoundMarker: View {
         ZStack {
             // The pulse leaves the drawn ring outward and fades.
             Circle()
-                .stroke(Palette.forest.opacity(0.5), lineWidth: 2)
+                .stroke(PageColor.forest.opacity(0.5), lineWidth: 2)
                 .frame(width: 42, height: 42)
                 .scaleEffect(pulsing ? 1.4 : 1)
                 .opacity(pulsing ? 0 : 1)
             Circle()
-                .fill(Palette.forest.opacity(0.4))
-                .overlay(Circle().strokeBorder(Palette.forest.opacity(0.2), lineWidth: 1))
+                .fill(PageColor.forest.opacity(0.4))
+                .overlay(Circle().strokeBorder(PageColor.forest.opacity(0.2), lineWidth: 1))
                 .frame(width: 42, height: 42)
-            SoundMarkerGlyph(fill: Palette.forest.opacity(0.4))
+            SoundMarkerGlyph(fill: PageColor.forest.opacity(0.4))
         }
         .frame(width: 42, height: 42)
         .allowsHitTesting(false)
@@ -213,7 +213,7 @@ struct PendingSoundMarker: View {
 /// The marker's 30 pt tap circle: the handoff's speaker glyph (18 pt) on
 /// `fill`, with its soft drop shadow.
 struct SoundMarkerGlyph: View {
-    var fill: Color = Palette.forest
+    var fill: Color = PageColor.forest
     var playing = false
 
     var body: some View {
@@ -228,12 +228,12 @@ struct SoundMarkerGlyph: View {
                     .frame(width: 18, height: 18)
             }
         }
-        .foregroundStyle(Palette.onInk)
+        .foregroundStyle(PageColor.onInk)
         .frame(width: 30, height: 30)
         .background(
             Circle()
                 .fill(fill)
-                .shadow(color: Palette.ink.opacity(0.16), radius: 3.5, y: 6)
+                .shadow(color: PageColor.ink.opacity(0.16), radius: 3.5, y: 6)
         )
     }
 }

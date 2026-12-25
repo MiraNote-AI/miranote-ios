@@ -46,16 +46,18 @@ final class BackgroundColorRowUITests: XCTestCase {
     func testASwipeAppliesOnceWhereTheColorRowSettles() {
         startMemory()
         app.openBackgroundRow("color")
-        let byDefault = app.buttons["background.color.default"]
-        XCTAssertTrue(byDefault.waitForExistence(timeout: 5))
-        XCTAssertTrue(byDefault.isSelected)
+        let sand = app.buttons["background.color.#F5EBE1"]
+        XCTAssertTrue(sand.waitForExistence(timeout: 5))
+        XCTAssertTrue(sand.isSelected, "a new page wears sand (#354)")
         let depth = app.undoDepth
         XCTAssertGreaterThanOrEqual(depth, 0, "the probe reads the undo depth: \(probe.label)")
 
         app.descendants(matching: .any)["background.row.color"].swipeLeft(velocity: .slow)
         let swatches = ["#F6F4E8", "#F4E0D1", "#D6E3D4", "#D1E0F0", "#E6D9F0"]
         let settled = XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "label MATCHES %@", ##".*"pageColor":"#[0-9A-F]{6}".*"##), object: probe)
+            predicate: NSPredicate(format: "label MATCHES %@ AND NOT (label CONTAINS %@)",
+                                   ##".*"pageColor":"#[0-9A-F]{6}".*"##, ##""pageColor":"#F5EBE1""##),
+            object: probe)
         XCTAssertEqual(XCTWaiter().wait(for: [settled], timeout: 5), .completed, "a color landed: \(probe.label)")
         sleep(1)
         let worn = swatches.filter { pageColorIs($0) }
@@ -66,11 +68,11 @@ final class BackgroundColorRowUITests: XCTestCase {
         XCTAssertEqual(app.undoDepth, depth + 1, "one undo step for the whole swipe")
 
         app.buttons["Undo"].tap()
-        XCTAssertTrue(pageColorIs(""), "one undo, back on the default backdrop: \(probe.label)")
-        XCTAssertTrue(byDefault.waitForSelection(), "Default is chosen again")
+        XCTAssertTrue(pageColorIs("#F5EBE1"), "one undo, back on sand: \(probe.label)")
+        XCTAssertTrue(sand.waitForSelection(), "Sand is chosen again")
         sleep(1)
-        XCTAssertEqual(byDefault.frame.midX, markerX, accuracy: 4, "the row scrolled back to it")
-        XCTAssertTrue(pageColorIs(""), "and applied nothing on the way: \(probe.label)")
+        XCTAssertEqual(sand.frame.midX, markerX, accuracy: 4, "the row scrolled back to it")
+        XCTAssertTrue(pageColorIs("#F5EBE1"), "and applied nothing on the way: \(probe.label)")
         XCTAssertEqual(app.undoDepth, depth)
     }
 

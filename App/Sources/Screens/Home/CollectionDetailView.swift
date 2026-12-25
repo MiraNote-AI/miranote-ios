@@ -69,7 +69,7 @@ struct CollectionDetailView: View {
                         .foregroundStyle(Palette.onInk)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
-                        .background(Capsule().fill(Palette.ink))
+                        .background(Capsule().fill(Palette.action))
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("date.done")

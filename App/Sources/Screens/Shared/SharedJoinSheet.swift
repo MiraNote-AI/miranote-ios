@@ -130,7 +130,7 @@ struct SharedJoinSheet: View {
     /// The cover snapshot, from its 1 h URL once; the placeholder without one.
     private func cover(_ title: String) -> some View {
         ZStack {
-            LinearGradient(colors: [Color(hex: 0xE9E4D8), Color(hex: 0xD8D5C9)], startPoint: .topLeading,
+            LinearGradient(colors: [Color(hex: 0xE9E0D8), Color(hex: 0xD9CBBE)], startPoint: .topLeading,
                            endPoint: .bottomTrailing)
             if let data = join.cover, let image = UIImage(data: data) {
                 Image(uiImage: image)

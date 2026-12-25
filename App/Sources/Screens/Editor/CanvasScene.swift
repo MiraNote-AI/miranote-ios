@@ -489,7 +489,7 @@ struct CanvasScene: View {
             leadingEnabled: header.leadingEnabled,
             trailingEnabled: header.trailingEnabled,
             // Screen 07: Save turns forest while a Mira change waits.
-            trailingFill: receipt == nil || writing ? Palette.ink : Palette.forest,
+            trailingFill: receipt == nil || writing ? Palette.action : Palette.forest,
             pageInert: editingImageItem != nil,
             onPageTap: photoPageTapped
         ) {

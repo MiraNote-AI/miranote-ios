@@ -91,7 +91,7 @@ public final class HomeViewModel {
     public var showsEmptyStateHint: Bool { collections.isEmpty }
 
     /// "Start a memory" -> a fresh canvas-ready Memory.
-    public func startMemory() -> Memory { Memory(createdAt: .now) }
+    public func startMemory() -> Memory { Memory(createdAt: .now, pageColorName: Memory.newPageColor) }
 
     /// The current version of a collection by id (so a pushed detail view can
     /// re-read after an edit).

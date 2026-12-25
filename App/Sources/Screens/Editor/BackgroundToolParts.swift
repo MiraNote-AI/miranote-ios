@@ -3,9 +3,9 @@ import SwiftUI
 
 /// Colors the Background tool draws (handoff screen 05).
 enum BackgroundToolColors {
-    static let tileSelected = Color(hex: 0xFFFEFA)
-    static let tile = Color(hex: 0xFBF8EE)
-    static let rule = Color(hex: 0xD1C9B8)
+    static let tileSelected = Color.white
+    static let tile = Palette.paper
+    static let rule = Color(hex: 0xD1C3B8)
 }
 
 extension PaperKind {

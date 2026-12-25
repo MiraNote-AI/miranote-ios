@@ -96,7 +96,6 @@ extension CanvasScene {
         if startingMic == .text {
             startingMic = nil
             recorder = nil
-            endDeferredWriting()
             return
         }
         guard dictating else { return }
@@ -104,7 +103,6 @@ extension CanvasScene {
         recorder = nil
         dictating = false
         Task { _ = try? await abandoned?.stop() }
-        endDeferredWriting()
     }
 
     /// The system ends the take -- the app leaves the foreground (#148) or
@@ -141,14 +139,6 @@ extension CanvasScene {
         }
     }
 
-    /// The writing's end waited for a live take that then ended without
-    /// words (cancelled, or its mic never came up): once the earlier words
-    /// have landed, the writing ends now -- still on their way, they end it.
-    private func endDeferredWriting() {
-        guard doneWaiting != nil, pendingTakes.isEmpty else { return }
-        finishWaitingDone(caught: true)
-    }
-
     /// Whether `candidate` still holds the recorder slot (a cancel while it
     /// came up let go of it).
     func holdsMic(_ candidate: AudioRecording) -> Bool {
@@ -183,7 +173,6 @@ extension CanvasScene {
                 startingMic = nil
                 recorder = nil
                 showHint(error.localizedDescription, about: into)
-                endDeferredWriting()
             }
         }
     }
@@ -218,12 +207,6 @@ extension CanvasScene {
         // Where the writer is as the box's take is let go of: its words
         // take the caret only if the writer is still there (#292).
         let place = into == .ask ? writerPlace : nil
-        // The writing's end waited for this take to be let go of: its words
-        // get the whole wait from here.
-        if doneWaiting != nil {
-            doneWaiting = nil
-            waitForWordsThenEnd()
-        }
         let earlier = lastTake
         lastTake = Task {
             let words = await transcribe(audio, for: id, into: into)
@@ -351,24 +334,11 @@ extension CanvasScene {
     /// Ends the writing, then does what the tap that asked for it does
     /// (deselect, select another element), if a tap did.
     private func finishWaitingDone(caught: Bool) {
-        // A take still live keeps recording: the writing ends once it is
-        // finished and its words land. No cap runs while it listens.
-        if dictating || startingMic == .text {
-            doneWaiting = UUID()
-            if !caught { flashHint("Couldn't catch those words.") }
-            return
-        }
         doneWaiting = nil
         let then = afterWritingDown
         afterWritingDown = nil
         endTextEditing()
-        // A take started meanwhile is waited for too: the tap's own action
-        // follows once its words land.
-        if doneWaiting != nil {
-            afterWritingDown = then
-        } else {
-            then?()
-        }
+        then?()
         if !caught { flashHint(String(appCopy: "Couldn't catch those words.")) }
     }
 

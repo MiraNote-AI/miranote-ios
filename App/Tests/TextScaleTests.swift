@@ -22,19 +22,20 @@ final class TextScaleTests: XCTestCase {
 
     func testChromeFontsFollowTheScale() {
         AppSettings.shared.setTextScale(1)
-        XCTAssertEqual(Sans.uiFont(size: 16, weight: 600).pointSize, 16, "100% is the size asked for")
+        XCTAssertEqual(Sans.uiFont(size: 16, weight: 600).pointSize, 16 * Sans.fit, accuracy: 0.001,
+                       "100% is the size asked for (Mulish draws at its fit)")
 
         AppSettings.shared.setTextScale(1.25)
         XCTAssertEqual(TextScale.current, 1.25)
         XCTAssertEqual(TextScale.scaled(16), 20)
-        XCTAssertEqual(Sans.uiFont(size: 16, weight: 600).pointSize, 20, accuracy: 0.001)
+        XCTAssertEqual(Sans.uiFont(size: 16, weight: 600).pointSize, 20 * Sans.fit, accuracy: 0.001)
         XCTAssertEqual(Serif.uiFont(size: 39, weight: 410, optical: 144).pointSize, 48.75, accuracy: 0.001)
         XCTAssertEqual(ThemeFont.dmSansUIFont(size: 22, weight: 700).pointSize, 27.5, accuracy: 0.001)
         XCTAssertEqual(ThemeFont.poppinsUIFont(size: 20, weight: 600).pointSize, 25, accuracy: 0.001)
         XCTAssertEqual(ThemeFont.playfairUIFont(size: 40).pointSize, 50, accuracy: 0.001)
 
         AppSettings.shared.setTextScale(0.8)
-        XCTAssertEqual(Sans.uiFont(size: 15, weight: 500).pointSize, 12, accuracy: 0.001)
+        XCTAssertEqual(Sans.uiFont(size: 15, weight: 500).pointSize, 12 * Sans.fit, accuracy: 0.001)
     }
 
     func testTheScaleStaysInItsRange() {
@@ -54,7 +55,11 @@ final class TextScaleTests: XCTestCase {
             XCTAssertEqual(TextFace.uiFont(name: face.name, size: 21).pointSize, 21, accuracy: 0.001, face.label)
             XCTAssertEqual(TextFace.uiFont(name: face.name, size: 48).pointSize, 48, accuracy: 0.001, face.label)
         }
-        XCTAssertEqual(Sans.uiFont(size: 13, weight: 500, scaled: false).pointSize, 13)
+        // The voice and author markers draw in Josefin (`PageSans`), as
+        // before Warm Light: 13 pt, not Mulish's 0.98 of it.
+        let marker = PageSans.uiFont(size: 13, weight: 500)
+        XCTAssertEqual(marker.familyName, "Josefin Sans")
+        XCTAssertEqual(marker.pointSize, 13, accuracy: 0.001)
         XCTAssertEqual(Serif.uiFont(size: 30, weight: 560, optical: 72, scaled: false).pointSize, 30, accuracy: 0.001)
     }
 }
