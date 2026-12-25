@@ -806,6 +806,7 @@ extension HomeFlow {
         chatSwap = nil
         // A toast over the chat goes with it, not into the next chat.
         if toastOverChat { toast = nil }
+        toastOverChat = false
     }
 
     /// Reading's Back, and its edge swipe, to the chat that opened the
@@ -838,12 +839,14 @@ extension HomeFlow {
         if chatReturns {
             chatReturns = false
             #if DEBUG
-            ChatVisitHooks.coverInTheGap(homeIsBare: route == nil) { route = .editor }
+            openInTheGap()
             #endif
             if route == nil, path.isEmpty, chatVisit != nil {
                 route = .chat
                 return
             }
+            // As for a skipped swap, below.
+            endChatVisit()
         } else if let chatSwap {
             self.chatSwap = nil
             #if DEBUG
@@ -893,6 +896,14 @@ extension HomeFlow {
                   let page = shelf.memories.first else { return }
             path.append(NoteRef(collectionID: shelf.id, noteID: page.id, fromChat: true))
         })
+    }
+
+    /// `coverInTheGap`'s stand-in: a blank page as a cover, or a shelf page pushed.
+    private func openInTheGap() {
+        guard let shelf = viewModel.collections.first(where: { $0.title == "Food Diary" }),
+              let page = shelf.memories.first else { return }
+        ChatVisitHooks.coverInTheGap(homeIsBare: route == nil, openCover: { route = .editor },
+                                     pushPage: { path.append(NoteRef(collectionID: shelf.id, noteID: page.id)) })
     }
 
     /// `coverInTheSwapGap`'s stand-in, a shelf page: as a cover, or pushed (#299).

@@ -196,8 +196,9 @@ struct CanvasScene: View {
     /// Where the live take's words go: the block, from the mic on its
     /// edge, or the chat box, from the box's own mic.
     @State var dictationInto: DictationInto = .block
-    /// The takes on their way that are for the chat box.
-    @State var askTakes: Set<UUID> = []
+    /// The takes on their way that are for the chat box, each with where
+    /// the writer was as it was let go of.
+    @State var askTakes: [UUID: WriterPlace] = [:]
     /// The block being written, on the screen: its mic sits on its edge.
     @State var writtenBlockFrame: CGRect?
     /// Times the app left the foreground: a take's request cut off by a
@@ -710,7 +711,7 @@ struct CanvasScene: View {
             // Takes chain only within a session: a slow take of the one
             // that ended never holds back the next session's.
             pendingTakes = []
-            askTakes = []
+            askTakes = [:]
             lastTake = nil
             doneWaiting = nil
             afterWritingDown = nil
