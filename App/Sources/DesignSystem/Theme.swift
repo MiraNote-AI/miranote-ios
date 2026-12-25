@@ -7,7 +7,7 @@ import UIKit
 /// the original Home; Forest (screen 01) and Sunlit Pop (02) redraw Home in
 /// their own colors and type. The screens the handoff draws no theme for take
 /// only the background, ink, muted text and primary button colors, in
-/// Josefin (Reading: around the page, never on it); the editor, its tool
+/// the UI face, Mulish (Reading: around the page, never on it); the editor, its tool
 /// bar, the composer and Mira chat stay on System. Values are the handoff's
 /// `layout.json`.
 struct Theme: Equatable {
@@ -44,7 +44,7 @@ struct Theme: Equatable {
     /// Fill of a primary button (the Start button's color).
     var button: Color {
         switch appearance {
-        case .system: return Palette.ink
+        case .system: return Palette.forest
         case .forest: return Color(hex: 0xD1B186)
         case .sunlitPop: return Color(hex: 0xE56E64)
         }
@@ -66,7 +66,7 @@ struct Theme: Equatable {
     /// large Start label, as designed. A button on a light card keeps
     /// System's ink in every theme: a theme fill has almost no edge there.
     var smallButton: Color {
-        appearance == .forest ? button : Palette.ink
+        appearance == .forest ? button : Palette.action
     }
 
     /// Label of `smallButton`: System keeps each button's own.
@@ -83,7 +83,7 @@ struct Theme: Equatable {
 
     var circleFill: Color {
         switch appearance {
-        case .system: return Color.white.opacity(0.58)
+        case .system: return Color.white.opacity(0.95)
         case .forest: return Color(hex: 0x40584B).opacity(0.82)
         case .sunlitPop: return Color.white.opacity(0.86)
         }
@@ -144,7 +144,7 @@ struct Theme: Equatable {
 
     var wordmark: HomeText {
         switch appearance {
-        case .system: return HomeText(font: .miraLogo, color: Color(hex: 0x25231F))
+        case .system: return HomeText(font: .miraLogo, color: Palette.ink)
         case .forest: return HomeText(font: ThemeFont.dmSans(size: 17, weight: 700), color: ink)
         case .sunlitPop: return HomeText(font: ThemeFont.poppins(size: 17, weight: 600), color: ink)
         }
@@ -169,8 +169,15 @@ struct Theme: Equatable {
     var hero: HomeText {
         switch appearance {
         case .system:
-            // Fraunces' own line box is ~7 pt taller than 1769_W05's.
-            return HomeText(font: .miraHero, color: Color(hex: 0x24221E), lineSpacing: -7)
+            // Cormorant has no CJK glyphs: Chinese keeps Fraunces, whose own
+            // line box is ~7 pt taller than 1769_W05's.
+            if Self.heroIsCJK {
+                return HomeText(font: Serif.font(size: 39, weight: 410, optical: 144),
+                                color: Palette.ink, lineSpacing: -7)
+            }
+            // Cormorant Garamond 46 on a 1.0 em line (#354): its "y" and
+            // "b" need the full em; `heroGaps` keeps the block's footprint.
+            return HomeText(Display.uiFont(size: 46, weight: 500), Palette.ink, lineHeight: 1.0)
         case .forest:
             return HomeText(ThemeFont.playfairUIFont(size: 38), Color(hex: 0xF8ECD8), lineHeight: 1.02)
         case .sunlitPop:
@@ -178,12 +185,17 @@ struct Theme: Equatable {
         }
     }
 
+    /// Whether the hero's copy is Chinese, which Cormorant can't set.
+    private static var heroIsCJK: Bool { AppSettings.shared.language == .simplifiedChinese }
+
     /// Added to System's gaps above and below the hero, so its glyphs and
     /// the Start button land where the design draws them (measured against
     /// screen.png).
     var heroGaps: (above: CGFloat, below: CGFloat) {
         switch appearance {
-        case .system: return (0, 0)
+        // Cormorant's block is 12.5 pt taller than Fraunces' was: its caps
+        // start where Fraunces' did, and the Start button stays put.
+        case .system: return Self.heroIsCJK ? (0, 0) : (-3, -9.5)
         case .forest: return (-1, 0)
         case .sunlitPop: return (-2, 8)
         }
@@ -197,7 +209,7 @@ struct Theme: Equatable {
         }
     }
 
-    var startLabel: Color { onButton(Color(hex: 0xFFFAF3)) }
+    var startLabel: Color { onButton(.white) }
 
     var promptFont: Font {
         switch appearance {
@@ -209,7 +221,7 @@ struct Theme: Equatable {
 
     var promptFill: Color {
         switch appearance {
-        case .system: return Color(hex: 0xF6F5F1)
+        case .system: return .white
         case .forest: return Color(hex: 0x2E4539)
         case .sunlitPop: return Color(hex: 0xFFF9F4)
         }
@@ -231,7 +243,7 @@ struct Theme: Equatable {
         }
     }
 
-    /// The theme's card title face; System keeps Josefin Bold 22.
+    /// The theme's card title face; System keeps the UI face, Bold 22.
     var cardTitleFace: UIFont? {
         switch appearance {
         case .system: return nil

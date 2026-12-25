@@ -708,7 +708,7 @@ private struct PhotoEditSheet: View {
     }
 
     var body: some View {
-        GlassSheet(title: "Photo Editing", subtitle: position, border: Color(hex: 0xEEEEE9)) {
+        GlassSheet(title: "Photo Editing", subtitle: position, border: Color(hex: 0xEEEBE9)) {
             VStack(alignment: .leading, spacing: 8) {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 14) {

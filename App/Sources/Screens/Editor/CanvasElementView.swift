@@ -49,7 +49,7 @@ struct CanvasElementView: View {
                 .clipped()
                 .photoFrame(ref.frameName)
         } else {
-            GradientPlaceholder(tint: Self.tint(for: ref))
+            GradientPlaceholder(tint: Self.tint(for: ref), onPage: true)
         }
     }
 
@@ -103,7 +103,7 @@ struct CanvasElementView: View {
                 .lineSpacing(TextFace.lineSpacing(for: block))
                 .foregroundStyle(
                     block.text.isEmpty
-                        ? Palette.textSecondary
+                        ? PageColor.textSecondary
                         : Palette.color(named: block.colorName)
                 )
                 .multilineTextAlignment(block.alignment.textAlignment)
@@ -124,7 +124,7 @@ struct CanvasElementView: View {
             Button(action: onTogglePlay) {
                 SoundMarkerGlyph(playing: isPlaying)
                     .frame(width: Self.soundRing, height: Self.soundRing)
-                    .background(Circle().strokeBorder(Palette.forest.opacity(0.2), lineWidth: 1))
+                    .background(Circle().strokeBorder(PageColor.forest.opacity(0.2), lineWidth: 1))
             }
             .buttonStyle(.plain)
             .allowsHitTesting(isSelected)
@@ -135,27 +135,27 @@ struct CanvasElementView: View {
                 Button(action: onEditNote) {
                     HStack(spacing: 6) {
                         Text(clip.note.isEmpty ? String(appCopy: "Add a note") : clip.note)
-                            .font(Sans.font(size: 13, weight: 500, scaled: false))
-                            .foregroundStyle(clip.note.isEmpty ? Palette.textSecondary : Palette.ink)
+                            .font(PageSans.font(size: 13, weight: 500))
+                            .foregroundStyle(clip.note.isEmpty ? PageColor.textSecondary : PageColor.ink)
                             .lineLimit(1)
                         Text(Self.timestamp(clip.duration))
-                            .font(Sans.font(size: 13, weight: 400, scaled: false))
-                            .foregroundStyle(Palette.textSecondary)
+                            .font(PageSans.font(size: 13, weight: 400))
+                            .foregroundStyle(PageColor.textSecondary)
                     }
                     .padding(.horizontal, 10)
                     .frame(height: 24)
                     .background(
                         Capsule()
-                            .fill(Palette.onInk.opacity(0.9))
-                            .overlay(Capsule().strokeBorder(Palette.hairline, lineWidth: Metrics.hairline))
+                            .fill(PageColor.onInk.opacity(0.9))
+                            .overlay(Capsule().strokeBorder(PageColor.hairline, lineWidth: Metrics.hairline))
                     )
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("sound.note")
             } else {
                 Text("tap to play")
-                    .font(Sans.font(size: 12, weight: 700, scaled: false))
-                    .foregroundStyle(Palette.forest)
+                    .font(PageSans.font(size: 12, weight: 700))
+                    .foregroundStyle(PageColor.forest)
                     .frame(width: 74, height: 24)
                     .background(
                         Capsule()

@@ -13,7 +13,7 @@ struct SettingsSharingSection: View {
             NavigationLink(value: HomeFlow.AccountRoute.blocked) {
                 HStack(spacing: 8) {
                     Text("Blocked people")
-                        .font(Sans.font(size: 16, weight: 600))
+                        .font(Sans.font(size: 16, weight: 650))
                         .foregroundStyle(Palette.ink)
                     Spacer(minLength: 8)
                     Image("row.chevron")
@@ -52,19 +52,19 @@ struct SafetyContactCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Safety contact")
-                .font(Sans.font(size: 16, weight: 600))
+                .font(Sans.font(size: 16, weight: 650))
                 .foregroundStyle(Palette.ink)
                 .frame(minHeight: 32, alignment: .bottom)
             Link(destination: MiraNoteConfig.Legal.safetyContact) {
                 Text(verbatim: MiraNoteConfig.Legal.safetyEmail)
                     .underline()
             }
-            .font(Sans.font(size: 16, weight: 600))
+            .font(Sans.font(size: 16, weight: 650))
             .foregroundStyle(Palette.ink)
             .frame(minHeight: 44)
             .accessibilityIdentifier("settings.safety")
             Text("Write to us about shared pages or people that break the community rules.")
-                .font(Sans.font(size: 13, weight: 500))
+                .font(Sans.font(size: 13, weight: 600))
                 .lineSpacing(AIDataLines.spacing(for: 13))
                 .foregroundStyle(SettingsStyle.value)
                 .fixedSize(horizontal: false, vertical: true)

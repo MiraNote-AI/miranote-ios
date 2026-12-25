@@ -34,9 +34,11 @@ enum TextSizeChoice: CaseIterable {
 }
 
 private enum Tokens {
-    static let forest = Color(hex: 0x293322)
-    static let deepForest = Color(hex: 0x24382D)
-    static let warmWhite = Color(hex: 0xFFFDF8)
+    /// Glyphs and labels: ink (Warm Light, #354).
+    static let forest = Palette.ink
+    /// Selection fills and rings: the accent.
+    static let deepForest = Palette.selectedTool
+    static let warmWhite = Color.white
     static let linen = Color(hex: 0xF1EBDD)
     static let barRim = Color(hex: 0xDBCEBD)
     static let chipRim = Color(hex: 0xD6C8B5)
@@ -497,7 +499,10 @@ private struct FontChipBackground: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 10.715)
         if selected {
-            shape.fill(Tokens.forest)
+            // The rim keeps the accent chip apart from the page under it:
+            // on the default backdrop's plum the fill alone reads 1.1:1.
+            shape.fill(Palette.selectedTool)
+                .overlay(shape.strokeBorder(Tokens.warmWhite, lineWidth: 1))
                 .shadow(color: Tokens.forest.opacity(0.12), radius: 5.7, y: 5)
         } else {
             shape.fill(Tokens.warmWhite.opacity(0.94))
@@ -600,8 +605,8 @@ enum RowColor {
 // MARK: - AI row
 
 /// The AI rewrite selector (screen 15): Original / Clean up / Expand as a
-/// segmented glass control. The chip of the version on the canvas is
-/// forest; one being fetched spins.
+/// segmented glass control. The chip of the version on the canvas is the
+/// accent, rimmed in white; one being fetched spins.
 struct RewriteRow: View {
     /// nil while the rewrite asked for in the chat box is shown (H3A).
     let selected: TextRewriteSession.Choice?
@@ -624,7 +629,7 @@ struct RewriteRow: View {
                         } else {
                             Text(title(choice))
                                 .font(Sans.font(size: 14, weight: 500))
-                                .foregroundStyle(on ? Tokens.linen : Tokens.deepForest)
+                                .foregroundStyle(on ? Tokens.linen : Tokens.forest)
                         }
                     }
                     .frame(maxWidth: .infinity)
@@ -632,7 +637,8 @@ struct RewriteRow: View {
                     .background(
                         Capsule()
                             .fill(on ? Tokens.deepForest : Color(hex: 0xDCCFC0))
-                            .overlay(Capsule().strokeBorder(on ? Tokens.deepForest : Tokens.rosewood, lineWidth: 1))
+                            // White rim on the accent: it reads 2:1 on the glass row.
+                            .overlay(Capsule().strokeBorder(on ? Tokens.warmWhite : Tokens.rosewood, lineWidth: 1))
                     )
                     .padding(.vertical, 7)
                     .contentShape(Rectangle())

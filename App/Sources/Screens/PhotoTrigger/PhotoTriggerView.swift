@@ -157,7 +157,7 @@ struct PhotoTriggerView: View {
             .fill(Color.white)
             .overlay(
                 RoundedRectangle(cornerRadius: TriggerStage.cardCorner, style: .continuous)
-                    .strokeBorder(Color(hex: 0xE4DFD3), lineWidth: 1)
+                    .strokeBorder(Color(hex: 0xE4DBD3), lineWidth: 1)
             )
             .shadow(color: Color(hex: 0x544738).opacity(0.08), radius: 18, y: 12)
             .frame(width: rect.width, height: rect.height)

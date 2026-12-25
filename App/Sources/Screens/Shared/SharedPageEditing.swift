@@ -214,7 +214,7 @@ struct SharedToast: View {
             .foregroundStyle(Color.white)
             .background(
                 RoundedRectangle(cornerRadius: 19)
-                    .fill(Color(hex: 0x211F1A))
+                    .fill(Color(hex: 0x211D1A))
                     .shadow(color: Color(hex: 0x1F1A14).opacity(0.16), radius: 11, y: 8)
             )
             .padding(.horizontal, Metrics.screenPadding)

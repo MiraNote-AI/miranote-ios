@@ -125,7 +125,7 @@ struct MiraChatComposer: View {
         .frame(minHeight: 54)
         .background(
             RoundedRectangle(cornerRadius: 27)
-                .fill(Color(hex: 0xF8F5EC).opacity(0.92))
+                .fill(Palette.paper.opacity(0.92))
                 .overlay(RoundedRectangle(cornerRadius: 27).strokeBorder(Color.white.opacity(0.72), lineWidth: 1))
         )
     }

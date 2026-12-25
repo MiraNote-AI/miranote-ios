@@ -45,7 +45,7 @@ struct EditProfileSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Capsule()
-                .fill(Color(hex: 0xC7C0B4))
+                .fill(Color(hex: 0xC7BDB4))
                 .frame(width: 42, height: 5)
                 .frame(maxWidth: .infinity)
                 .padding(.top, 12)
@@ -63,7 +63,7 @@ struct EditProfileSheet: View {
                         .renderingMode(.template)
                         .foregroundStyle(SettingsStyle.intro)
                         .frame(width: 30, height: 30)
-                        .background(Circle().fill(Color(hex: 0xF1EEE6)))
+                        .background(Circle().fill(Palette.paper))
                 }
                 .buttonStyle(.plain)
                 .padding(7)
@@ -79,7 +79,7 @@ struct EditProfileSheet: View {
                 .padding(.top, 23)
 
             Rectangle()
-                .fill(Color(hex: 0xD8D5C9))
+                .fill(Color(hex: 0xD9CBBE))
                 .frame(height: 1)
                 .padding(.top, 16)
 
@@ -102,9 +102,9 @@ struct EditProfileSheet: View {
             Button(action: save) {
                 Text("Save changes")
                     .font(Sans.font(size: 17, weight: 600))
-                    .foregroundStyle(Color(hex: 0xFFFAF3))
+                    .foregroundStyle(Palette.onInk)
                     .frame(maxWidth: .infinity, minHeight: 52)
-                    .background(Capsule().fill(Palette.ink))
+                    .background(Capsule().fill(Palette.action))
             }
             .buttonStyle(SaveStyle())
             .disabled(!canSave)
@@ -116,7 +116,7 @@ struct EditProfileSheet: View {
         .padding(.bottom, 16)
         .background(
             UnevenRoundedRectangle(topLeadingRadius: 26, topTrailingRadius: 26)
-                .fill(Color(hex: 0xFFFCF5))
+                .fill(Color.white)
                 .ignoresSafeArea(.container, edges: .bottom)
         )
         .offset(y: drag)
@@ -201,8 +201,8 @@ struct EditProfileSheet: View {
         .frame(minHeight: 54)
         .background(
             RoundedRectangle(cornerRadius: 14)
-                .fill(Color(hex: 0xF6F4EF))
-                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color(hex: 0xD8D5C9), lineWidth: 1))
+                .fill(Palette.paper)
+                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color(hex: 0xD9CBBE), lineWidth: 1))
         )
         .contentShape(RoundedRectangle(cornerRadius: 14))
         .onTapGesture { nameFocused = true }

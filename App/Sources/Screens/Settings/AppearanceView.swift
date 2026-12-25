@@ -15,7 +15,7 @@ struct AppearanceView: View {
             VStack(alignment: .leading, spacing: 0) {
                 SettingsEyebrow(text: "CHOOSE YOUR LOOK")
                 Text("Make MiraNote feel like yours.")
-                    .font(Sans.font(size: 15, weight: 500))
+                    .font(Sans.font(size: 15, weight: 600))
                     .foregroundStyle(theme.muted(SettingsStyle.intro))
                     .padding(.top, 9)
                 VStack(spacing: 15) {
@@ -25,7 +25,7 @@ struct AppearanceView: View {
                 }
                 .padding(.top, 26.5)
                 Text("Your choice sets the app\u{2019}s colors and typography.")
-                    .font(Sans.font(size: 13, weight: 500))
+                    .font(Sans.font(size: 13, weight: 600))
                     .foregroundStyle(theme.muted(SettingsStyle.note))
                     .padding(.top, 35.5)
             }
@@ -52,19 +52,19 @@ struct AppearanceView: View {
                     .resizable()
                     .frame(width: 82, height: 122)
                     .clipShape(RoundedRectangle(cornerRadius: 11))
-                    .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(Color(hex: 0xD8D5C9), lineWidth: 0.5))
+                    .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(Color(hex: 0xD9CBBE), lineWidth: 0.5))
                 VStack(alignment: .leading, spacing: 0) {
                     Text(choice.title)
                         .font(Sans.font(size: 18, weight: 600))
                         .foregroundStyle(Palette.ink)
                         .frame(minHeight: 26)
                     Text(choice.blurb)
-                        .font(Sans.font(size: 13, weight: 500))
+                        .font(Sans.font(size: 13, weight: 600))
                         .foregroundStyle(SettingsStyle.note)
                         .frame(minHeight: 20)
                         .padding(.top, 8)
                     Text(isOn ? "Selected" as LocalizedStringKey : "Tap to select")
-                        .font(Sans.font(size: 12, weight: 500))
+                        .font(Sans.font(size: 12, weight: 600))
                         .foregroundStyle(isOn ? SettingsStyle.intro : SettingsStyle.hint)
                         .frame(minHeight: 18)
                         .padding(.top, 23)

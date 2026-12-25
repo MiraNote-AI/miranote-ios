@@ -33,7 +33,7 @@ struct ProfileView: View {
             ZStack(alignment: .bottom) {
                 if editing {
                     // The handoff's modal scrim: #201E1C at 38%.
-                    Color(hex: 0x201E1C).opacity(0.38)
+                    Palette.ink.opacity(0.38)
                         .ignoresSafeArea()
                         .onTapGesture(perform: closeSheet)
                         .accessibilityHidden(true)
@@ -73,8 +73,8 @@ struct ProfileView: View {
                             .frame(width: 28, height: 28)
                             .background(
                                 Circle()
-                                    .fill(Color(hex: 0xFFFCF5))
-                                    .overlay(Circle().strokeBorder(Color(hex: 0xD8D5C9), lineWidth: 1))
+                                    .fill(Color.white)
+                                    .overlay(Circle().strokeBorder(Color(hex: 0xD9CBBE), lineWidth: 1))
                             )
                             .offset(x: 59, y: 58)
                     }
@@ -99,7 +99,7 @@ struct ProfileView: View {
             .padding(.horizontal, 28)
 
             Text("Tap your avatar or name to edit")
-                .font(Sans.font(size: 13, weight: 500))
+                .font(Sans.font(size: 13, weight: 600))
                 .foregroundStyle(SettingsStyle.note)
                 .multilineTextAlignment(.center)
                 .frame(minHeight: 20)
@@ -110,11 +110,11 @@ struct ProfileView: View {
             Button { editing = true } label: {
                 Text("Edit Profile")
                     .font(Sans.font(size: 17, weight: 600))
-                    .foregroundStyle(Color(hex: 0xFFFAF3))
+                    .foregroundStyle(Palette.onInk)
                     .frame(maxWidth: .infinity, minHeight: 46)
                     // On the light card: System's ink in every theme
                     // (`Theme.smallButton`).
-                    .background(Capsule().fill(Palette.ink))
+                    .background(Capsule().fill(Palette.action))
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("profile.edit")

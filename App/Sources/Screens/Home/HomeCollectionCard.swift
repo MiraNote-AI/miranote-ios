@@ -24,10 +24,10 @@ struct HomeCollectionCard: View {
         /// 3.4:1), the tan card takes an ink title (7:1).
         static func cycle(_ index: Int) -> Style {
             let warmAccent = Color(hex: 0x8F7E76).opacity(0.5)
-            let coolAccent = Color(hex: 0xEEF1EB).opacity(0.32)
+            let coolAccent = Color(hex: 0xF1EEEB).opacity(0.32)
             switch index % 4 {
-            case 1: return Style(card: Palette.forest, art: Color(hex: 0xB6C2BA), accent: coolAccent)
-            case 2: return Style(card: Color(hex: 0x878476), art: Palette.forest, accent: warmAccent,
+            case 1: return Style(card: Color(hex: 0x414A32), art: Color(hex: 0xC2BBB6), accent: coolAccent)
+            case 2: return Style(card: Color(hex: 0x877E76), art: Color(hex: 0x414A32), accent: warmAccent,
                                  title: Palette.onInk)
             case 3: return Style(card: Color(hex: 0xC1A47E), art: Color(hex: 0xC1A47E), accent: coolAccent,
                                  title: Palette.ink)

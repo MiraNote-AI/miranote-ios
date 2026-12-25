@@ -97,8 +97,8 @@ struct SharedInviteSheet: View {
         }
         .labelStyle(.iconOnly)
         .padding(14)
-        .background(RoundedRectangle(cornerRadius: 16).fill(Color(hex: 0xF6F4EF)))
-        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Color(hex: 0xD8D5C9), lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: 16).fill(Palette.paper))
+        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Color(hex: 0xD9CBBE), lineWidth: 1))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("shared.invite.\(role.rawValue)")
     }

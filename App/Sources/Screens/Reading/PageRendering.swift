@@ -63,12 +63,12 @@ struct StaticPageView: View {
             if !memory.title.isEmpty {
                 Text(memory.title)
                     .font(Serif.font(size: 30, weight: 560, optical: 72, scaled: false))
-                    .foregroundStyle(Palette.ink)
+                    .foregroundStyle(PageColor.ink)
             }
             if !memory.body.isEmpty {
                 Text(memory.body)
                     .font(.system(size: 15))
-                    .foregroundStyle(Palette.ink)
+                    .foregroundStyle(PageColor.ink)
             }
         }
         .padding(22)
@@ -87,12 +87,12 @@ struct StaticPageView: View {
     /// A small ink tag at the element's top left, over everything.
     private func authorTag(_ name: String, on item: CanvasItem) -> some View {
         Text(verbatim: name)
-            .font(Sans.font(size: 11, weight: 700, scaled: false))
-            .foregroundStyle(Palette.onInk)
+            .font(PageSans.font(size: 11, weight: 700))
+            .foregroundStyle(PageColor.onInk)
             .lineLimit(1)
             .padding(.horizontal, 7)
             .padding(.vertical, 3)
-            .background(Capsule().fill(Palette.ink.opacity(0.82)))
+            .background(Capsule().fill(PageColor.ink.opacity(0.82)))
             .fixedSize()
             .frame(width: item.size.width, height: item.size.height, alignment: .topLeading)
             .position(item.position)
@@ -139,7 +139,7 @@ struct StaticElementView: View {
                     // The photo's pixels, not the placeholder (UI tests).
                     .accessibilityIdentifier("reading.photo")
             } else {
-                GradientPlaceholder(tint: Palette.tan)
+                GradientPlaceholder(tint: Palette.tan, onPage: true)
             }
         case .sticker(let sticker):
             if let image = CanvasImageCache.image(
@@ -165,9 +165,9 @@ struct StaticElementView: View {
             } label: {
                 Image(systemName: player?.playingID == clip.id ? "stop.fill" : "speaker.wave.2.fill")
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Palette.onInk)
+                    .foregroundStyle(PageColor.onInk)
                     .frame(width: 30, height: 30)
-                    .background(Circle().fill(Palette.forest))
+                    .background(Circle().fill(PageColor.forest))
                     .symbolEffect(.variableColor.iterative, isActive: player?.playingID == clip.id)
             }
             .buttonStyle(.plain)
@@ -175,15 +175,15 @@ struct StaticElementView: View {
             .accessibilityIdentifier("reading.sound.play")
 
             Text(clip.note.isEmpty ? CanvasElementView.timestamp(clip.duration) : clip.note)
-                .font(Sans.font(size: 13, weight: 500, scaled: false))
-                .foregroundStyle(Palette.ink)
+                .font(PageSans.font(size: 13, weight: 500))
+                .foregroundStyle(PageColor.ink)
                 .lineLimit(1)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
                 .background(
                     Capsule()
-                        .fill(Palette.onInk.opacity(0.9))
-                        .overlay(Capsule().strokeBorder(Palette.hairline, lineWidth: Metrics.hairline))
+                        .fill(PageColor.onInk.opacity(0.9))
+                        .overlay(Capsule().strokeBorder(PageColor.hairline, lineWidth: Metrics.hairline))
                 )
         }
         .frame(maxWidth: .infinity, alignment: .leading)

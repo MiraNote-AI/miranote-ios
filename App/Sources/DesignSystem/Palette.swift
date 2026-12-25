@@ -1,40 +1,44 @@
 import MiraNoteKit
 import SwiftUI
 
-/// Warm earthen palette. UI values follow DESIGN_TOKENS.md of the 2026-10-07
-/// design handoff; `taupe`, `tan` and `sage` are older Flow 7 values kept
-/// because canvas text blocks persist them by name.
+/// Warm earthen palette. UI values are Warm Light's (#354; before it,
+/// DESIGN_TOKENS.md of the 2026-10-07 design handoff); `taupe`, `tan` and
+/// `sage` are older Flow 7 values kept because canvas text blocks persist
+/// them by name. What a page draws in chrome colors is held in `PageColor`.
 enum Palette {
-    static let ink = Color(hex: 0x201E1C)
-    static let onInk = Color(hex: 0xF6F4E8)
-    static let forest = Color(hex: 0x293322)
+    static let ink = Color(hex: 0x2B2925)
+    /// Labels on ink and on the action fill.
+    static let onInk = Color(hex: 0xFFF9F1)
+    /// The accent (Warm Light's brick red): the selected tool, selected
+    /// chips and toggles, links, Mira's mark and the way-forward labels.
+    static let forest = Color(hex: 0xA9483F)
     /// Fill of the active tool in the bottom tool bar.
-    static let selectedTool = Color(hex: 0x24382D)
+    static let selectedTool = forest
+    /// Fill of the action buttons (Save, Go, Generate, Save to Photos).
+    static let action = ink
     /// Fill of an inactive tool in the bottom tool bar.
-    static let toolSurface = Color(hex: 0xF7F5ED)
+    static let toolSurface = Color(hex: 0xFFF9F1)
     /// Glyph color of an inactive tool (the handoff's tool-bar SVG stroke).
-    static let toolIcon = Color(hex: 0x58665B)
-    static let warmWhite = Color(hex: 0xFFFDF8)
+    static let toolIcon = Color(hex: 0x695C53)
+    static let warmWhite = Color.white
     static let taupe = Color(hex: 0x8C8073)
     static let tan = Color(hex: 0xC9B295)
     static let sage = Color(hex: 0x8E8D77)
-    static let paper = Color(hex: 0xF6F4E8)
+    static let paper = Color(hex: 0xFFF9F1)
     /// Default page backdrop (mockup, 2026-07-11): dawn peach into dusk plum.
     static let backdropDawn = Color(hex: 0xF0B78E)
     static let backdropDusk = Color(hex: 0x702E4E)
-    static let cardFill = Color(hex: 0xECE7D8)
-    static let hairline = Color(hex: 0xD8D5CA)
-    /// The design's muted #878476, darkened along the same hue until it
-    /// reads at 4.5:1 or better on every surface it sits on, the panel
-    /// sheet included (4.6:1 there, 6.1:1 on paper). The original is
-    /// 3.4:1 on paper.
-    static let textSecondary = Color(hex: 0x5E5C52)
-    /// The handoff's muted #878476 as drawn: the leading nav label on editor
+    static let cardFill = Color(hex: 0xF5EBE1)
+    static let hairline = Color(hex: 0xD9CBBE)
+    /// Warm Light's muted: 6.2:1 on paper, 5.5:1 on `cardFill`.
+    static let textSecondary = Color(hex: 0x695C53)
+    /// The handoff's muted #878476 as drawn, moved to Warm Light's hue
+    /// (3.8:1 on paper; 3.4:1 before): the leading nav label on editor
     /// scenes and the composer placeholder (design fidelity pass, 2026-10-15).
-    static let muted = Color(hex: 0x878476)
+    static let muted = Color(hex: 0x877E76)
     /// A selected Photo Editing tile (screen 27); the sticker style tiles
     /// keep `cardFill` when selected (screen 33).
-    static let tileSelected = Color(hex: 0xE3DAC8)
+    static let tileSelected = Color(hex: 0xE3D4C8)
 
     /// Resolves the palette names persisted on canvas text blocks
     /// (`TextBlock.colorName`). Unknown names fall back to ink.
@@ -77,6 +81,20 @@ enum Palette {
     static let textBackgroundSwatches: [(hex: String, name: String)] = [
         ("#171914", "Ink"), ("#B4826D", "Highlight"),
     ]
+}
+
+/// The chrome colors a page draws itself in (the voice and author markers,
+/// the paper ruling, photo frame shadows, an export's flattened corners),
+/// held at their values before Warm Light (#354): a restyle of the app's
+/// chrome never repaints a saved page or makes it differ from its exports.
+enum PageColor {
+    static let ink = Color(hex: 0x201E1C)
+    static let onInk = Color(hex: 0xF6F4E8)
+    static let forest = Color(hex: 0x293322)
+    static let paper = Color(hex: 0xF6F4E8)
+    static let cardFill = Color(hex: 0xECE7D8)
+    static let hairline = Color(hex: 0xD8D5CA)
+    static let textSecondary = Color(hex: 0x5E5C52)
 }
 
 extension Color {

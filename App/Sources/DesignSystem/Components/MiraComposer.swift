@@ -191,7 +191,7 @@ struct MiraComposer<Leading: View, Field: View>: View {
                 }
             }
             .frame(width: 34, height: 34)
-            .background(Circle().fill(Palette.ink))
+            .background(Circle().fill(Palette.action))
             .minimumHitTarget()
         }
         .buttonStyle(.plain)
@@ -228,7 +228,7 @@ struct MiraComposer<Leading: View, Field: View>: View {
                 .font(.system(size: 15, weight: .bold))
                 .foregroundStyle(Palette.onInk)
                 .frame(width: 34, height: 34)
-                .background(Circle().fill(Palette.ink))
+                .background(Circle().fill(Palette.action))
                 .minimumHitTarget()
         }
         .buttonStyle(.plain)

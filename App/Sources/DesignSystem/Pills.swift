@@ -14,7 +14,7 @@ struct PrimaryPill: ButtonStyle {
             .foregroundStyle(Palette.onInk)
             .padding(.horizontal, horizontalPadding)
             .padding(.vertical, verticalPadding)
-            .background(Palette.ink, in: Capsule())
+            .background(Palette.action, in: Capsule())
             .opacity(isEnabled ? (configuration.isPressed ? 0.82 : 1) : 0.45)
             .minimumHitTarget()
     }
