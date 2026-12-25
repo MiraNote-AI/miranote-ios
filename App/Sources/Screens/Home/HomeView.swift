@@ -250,12 +250,19 @@ struct HomeView: View {
         .accessibilityIdentifier(icon)
     }
 
-    /// Two lines, left aligned, at the design's line height.
+    /// Two lines, left aligned, at the design's line height. Each stays
+    /// one line: at the largest text size "beautifully made." is wider than
+    /// the narrowest phone's column, so it is set a little smaller rather
+    /// than wrapping to a third line, as Start's label is.
     private var hero: some View {
         let style = theme.hero
         return VStack(alignment: .leading, spacing: style.lineSpacing) {
             Text("Your memory,")
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
             Text("beautifully made.")
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
         }
         .font(style.font)
         .tracking(-0.43)
