@@ -206,8 +206,8 @@ private enum SystemWeight {
 /// Sizes follow the iOS-standard scale the owner chose on 2026-10-19 over the
 /// handoff's (it read small beside the system keyboard): inputs 17, controls
 /// 15-16, body 16, secondary 13, nothing under 12, titles 20-22. The roles
-/// below follow it; a few sizes off it remain (14 at call sites, and the
-/// home's 24.6 and 26). Each role is read anew so it follows the text-size
+/// below follow it; a few sizes off it remain (14 at call sites, and
+/// Home's own). Each role is read anew so it follows the text-size
 /// setting.
 extension Font {
     /// Nav pills: SemiBold 15.
@@ -217,11 +217,8 @@ extension Font {
     /// The composer's action pill (Go, Apply): Bold 16.
     static var miraComposerAction: Font { Sans.font(size: 16, weight: 700) }
 
-    /// Home dateline (screen 01): Bold 26.
-    static var miraDate: Font { Sans.font(size: 26, weight: 700) }
     static var miraPageTitle: Font { Sans.font(size: 22, weight: 700) }
     static var miraScreenTitle: Font { Sans.font(size: 20, weight: 600) }
-    static var miraLogo: Font { Sans.font(size: 17, weight: 700) }
 
     static var miraCardTitle: Font { Sans.font(size: 17, weight: 600) }
     static var miraPill: Font { Sans.font(size: 16, weight: 600) }

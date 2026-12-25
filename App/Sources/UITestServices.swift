@@ -261,6 +261,10 @@ enum RenderCounters {
     nonisolated(unsafe) static var displayImageDecodes = 0
     /// The last lifted copy's width on screen: it must match the element's.
     nonisolated(unsafe) static var liftedCopyWidth = 0.0
+    /// Home's page pictures (#354): bodies of `HomePicture`, and pictures
+    /// drawn or decoded by `HomePictures`.
+    nonisolated(unsafe) static var homePictureBodies = 0
+    nonisolated(unsafe) static var homePictureDraws = 0
 }
 
 /// -UITEST only: a scene's state as JSON on an invisible element, for the
@@ -297,6 +301,8 @@ struct DebugStateProbe: View {
         state["plusSyncs"] = UITestSubscriptions.synced
         state["sceneBodies"] = RenderCounters.canvasSceneBodies
         state["imageDecodes"] = RenderCounters.displayImageDecodes
+        state["homePictureBodies"] = RenderCounters.homePictureBodies
+        state["homePictureDraws"] = RenderCounters.homePictureDraws
         state["liftedWidth"] = (RenderCounters.liftedCopyWidth * 10).rounded() / 10
         // Every line announced to VoiceOver so far (`UITestAnnouncement`).
         state["announcements"] = UITestAnnouncement.all
