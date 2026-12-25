@@ -216,7 +216,8 @@ final class UserTokenTests: XCTestCase {
         let body = #"{"reason": "quota", "feature": "image_generate", "plan": "free", "limit": 5,"#
             + #" "resets_at": "2026-12-01T00:00:00+00:00"}"#
         let error = await failure(status: 429, body: body)
-        XCTAssertEqual(error as? BackendError, .limitReached(AILimit(feature: "image_generate", plan: "free")))
+        let limit = AILimit(feature: "image_generate", plan: "free", resetsAt: Date(timeIntervalSince1970: 1_796_083_200))
+        XCTAssertEqual(error as? BackendError, .limitReached(limit))
         XCTAssertEqual(error?.localizedDescription,
                        "You've reached the free limit for this. MiraNote Plus gives you more.")
     }

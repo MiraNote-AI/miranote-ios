@@ -55,7 +55,11 @@ final class TextScaleTests: XCTestCase {
             XCTAssertEqual(TextFace.uiFont(name: face.name, size: 21).pointSize, 21, accuracy: 0.001, face.label)
             XCTAssertEqual(TextFace.uiFont(name: face.name, size: 48).pointSize, 48, accuracy: 0.001, face.label)
         }
-        XCTAssertEqual(Sans.uiFont(size: 13, weight: 500, scaled: false).pointSize, 13 * Sans.fit, accuracy: 0.001)
+        // The voice and author markers draw in Josefin (`PageSans`), as
+        // before Warm Light: 13 pt, not Mulish's 0.98 of it.
+        let marker = PageSans.uiFont(size: 13, weight: 500)
+        XCTAssertEqual(marker.familyName, "Josefin Sans")
+        XCTAssertEqual(marker.pointSize, 13, accuracy: 0.001)
         XCTAssertEqual(Serif.uiFont(size: 30, weight: 560, optical: 72, scaled: false).pointSize, 30, accuracy: 0.001)
     }
 }

@@ -8,18 +8,22 @@ import XCTest
 /// screen's controls, bars, images and containers, so a diff can tell a
 /// recolor from a control that moved.
 ///
-/// Run with `-only-testing`; nothing here asserts behavior, a missing step
-/// is skipped and noted. Environment (TEST_RUNNER_ prefix for xcodebuild):
+/// Nothing here asserts behavior, a missing step is skipped and noted, and
+/// the walk takes minutes: a normal test pass skips it. Environment
+/// (TEST_RUNNER_ prefix for xcodebuild):
+/// - WL_WALK: 1 to run the walk (as MONKEY=1 runs the monkey)
 /// - SHOTS_DIR: where `NN-surface.png` and `NN-surface.json` go
 /// - WL_ARGS: extra launch arguments, space separated (a look variant)
 /// - WL_LANG: a language for `-AppleLanguages` (zh-Hans)
 /// - WL_APPEARANCE: forest or sunlitPop, picked in Settings first
-/// - WL_TEXT_SCALE: max, set in Settings first
+/// - WL_TEXT_SCALE: max for the largest text size (125%), given at launch
+///   as the layout tests give it: Settings' text size control is no slider
 final class WarmLightShotsUITests: XCTestCase { // swiftlint:disable:this type_body_length
     private var app: XCUIApplication!
     private let env = ProcessInfo.processInfo.environment
 
     override func setUpWithError() throws {
+        try XCTSkipUnless(env["WL_WALK"] == "1", "Set TEST_RUNNER_WL_WALK=1 to run the Warm Light walk.")
         continueAfterFailure = true
         app = XCUIApplication()
     }
@@ -35,6 +39,7 @@ final class WarmLightShotsUITests: XCTestCase { // swiftlint:disable:this type_b
         all += arguments
         if let extra = env["WL_ARGS"], !extra.isEmpty { all += extra.split(separator: " ").map(String.init) }
         if let language = env["WL_LANG"], !language.isEmpty { all += ["-AppleLanguages", "(\(language))"] }
+        if env["WL_TEXT_SCALE"] == "max" { all += ["-miranote.settings.textScale", "<real>1.25</real>"] }
         app.launchArguments = all
         app.launch()
         XCTAssertTrue(app.buttons["home.root"].firstMatch.waitForExistence(timeout: 10)
@@ -42,23 +47,16 @@ final class WarmLightShotsUITests: XCTestCase { // swiftlint:disable:this type_b
         applySettings()
     }
 
-    /// The appearance and text size a run asks for, set the way a person
-    /// sets them, then back to Home.
+    /// The appearance a run asks for, set the way a person sets it, then
+    /// back to Home.
     private func applySettings() {
         let appearance = env["WL_APPEARANCE"] ?? ""
-        let scale = env["WL_TEXT_SCALE"] ?? ""
-        guard !appearance.isEmpty || !scale.isEmpty else { return }
+        guard !appearance.isEmpty else { return }
         openSettings()
-        if !scale.isEmpty {
-            let slider = app.sliders.firstMatch
-            if slider.waitForExistence(timeout: 3) { slider.adjust(toNormalizedSliderPosition: 1.0) }
-        }
-        if !appearance.isEmpty {
-            app.buttons["settings.appearance"].tap()
-            tapIf(app.buttons["appearance.\(appearance)"])
-            settle(0.6)
-            backFromSettingsPage()
-        }
+        app.buttons["settings.appearance"].tap()
+        tapIf(app.buttons["appearance.\(appearance)"])
+        settle(0.6)
+        backFromSettingsPage()
         tapIf(app.buttons["settings.back"])
         _ = app.buttons["home.settings"].waitForExistence(timeout: 5)
     }

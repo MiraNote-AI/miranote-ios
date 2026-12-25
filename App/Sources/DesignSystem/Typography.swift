@@ -108,7 +108,9 @@ enum Sans {
     }
 
     /// The font file with the hhea and OS/2 typographic ascenders set to
-    /// `ascender` (font units), table checksums kept true.
+    /// `ascender` (font units), table checksums kept true. A file too short
+    /// for its own table directory (cut off or emptied in a build) comes
+    /// back as it is: CGFont refuses it and the UI falls back to SF Pro.
     static func withAscender(_ ascender: Int16, in data: Data) -> Data {
         var bytes = [UInt8](data)
         func u16(_ at: Int) -> Int { Int(bytes[at]) << 8 | Int(bytes[at + 1]) }
@@ -117,12 +119,15 @@ enum Sans {
             bytes[at] = UInt8(truncatingIfNeeded: value >> 8)
             bytes[at + 1] = UInt8(truncatingIfNeeded: value)
         }
+        guard bytes.count >= 12, bytes.count >= 12 + u16(4) * 16 else { return data }
         for record in (0..<u16(4)).map({ 12 + $0 * 16 }) {
             let tag = String(bytes: bytes[record..<record + 4], encoding: .ascii)
             let offset = Int(u32(record + 8)), length = Int(u32(record + 12))
+            guard offset + length <= bytes.count else { return data }
             switch tag {
-            case "hhea": put16(ascender, at: offset + 4)
-            case "OS/2": put16(ascender, at: offset + 68)
+            case "hhea" where length >= 6: put16(ascender, at: offset + 4)
+            case "OS/2" where length >= 70: put16(ascender, at: offset + 68)
+            case "hhea", "OS/2": return data
             default: continue
             }
             let sum = stride(from: offset, to: offset + length, by: 4).reduce(UInt32(0)) { total, at in
