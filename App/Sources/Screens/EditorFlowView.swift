@@ -73,7 +73,7 @@ struct EditorFlowView: View {
         // Mira-generated draft is the recorded D3 backend gap and takes
         // over here when it lands.
         _editor = State(initialValue: CanvasViewModel(
-            memory: memory?.materializedForEditing() ?? Memory(isDraft: true),
+            memory: memory?.materializedForEditing() ?? Memory(pageColorName: Memory.newPageColor, isDraft: true),
             prompts: prompts
         ))
         _mira = State(initialValue: MiraCanvasCoordinator(
@@ -618,7 +618,8 @@ struct HomeFlow: View {
                             // Back in the chat, a card opened before opens
                             // the page it made, as kept.
                             let kept = chatVisit.draftPages[message].flatMap(viewModel.memory)
-                            let page = kept ?? Memory(title: draft.title, body: draft.body, isDraft: true)
+                            let page = kept ?? Memory(title: draft.title, body: draft.body,
+                                                     pageColorName: Memory.newPageColor, isDraft: true)
                             chatVisit.draftPages[message] = page.id
                             // A kept page is edited as one from the shelf:
                             // emptied after an autosave, it goes back as

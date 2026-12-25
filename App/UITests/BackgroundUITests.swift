@@ -41,8 +41,9 @@ final class BackgroundUITests: XCTestCase {
 
     func testClearBackgroundReceipts() {
         startMemory()
-        // On a default page there is nothing to clear, and the receipt says
-        // so rather than claiming a change it cannot revert (#87).
+        // On a default page (a new page's sand, #354) there is nothing to
+        // clear, and the receipt says so rather than claiming a change it
+        // cannot revert (#87).
         ask("remove the background")
         XCTAssertTrue(
             app.staticTexts["Already on the default background."].waitForExistence(timeout: 8))
@@ -262,21 +263,22 @@ extension BackgroundUITests {
         let grid = app.buttons["background.paper.grid"]
         XCTAssertTrue(grid.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["background.paper.blank"].isSelected, "new pages start blank")
-        XCTAssertTrue(pageColorIs(""), "on the default backdrop: \(probe.label)")
+        XCTAssertTrue(pageColorIs("#F5EBE1"), "new pages start on sand (#354): \(probe.label)")
         grid.tap()
         XCTAssertTrue(grid.isSelected)
 
         app.openBackgroundRow("color")
         let lilac = app.buttons["background.color.#E6D9F0"]
+        let sand = app.buttons["background.color.#F5EBE1"]
         let byDefault = app.buttons["background.color.default"]
-        XCTAssertTrue(byDefault.isSelected, "the row opens on Default")
+        XCTAssertTrue(sand.isSelected, "the row opens on Sand")
         lilac.tap()
         XCTAssertTrue(lilac.isSelected)
         XCTAssertTrue(pageColorIs("#E6D9F0"), "the page wears the color: \(probe.label)")
 
         app.buttons["Undo"].tap()
         XCTAssertFalse(lilac.isSelected, "one undo takes the color off")
-        XCTAssertTrue(byDefault.waitForSelection(), "and the row is back on Default")
+        XCTAssertTrue(sand.waitForSelection(), "and the row is back on Sand")
         XCTAssertTrue(probeShows("\"paper\":\"grid\""), "and leaves the paper: \(probe.label)")
 
         lilac.tap()
@@ -327,7 +329,7 @@ extension BackgroundUITests {
         let hex = app.textFields["background.colorSheet.hex"]
         let apply = app.buttons["background.colorSheet.apply"]
         XCTAssertTrue(hex.waitForExistence(timeout: 5), "the custom color sheet is up")
-        XCTAssertEqual(hex.value as? String, "#F6F4E8", "a default page starts the sheet on paper")
+        XCTAssertEqual(hex.value as? String, "#F5EBE1", "a new page starts the sheet on sand")
         replace(hex, with: "8B5962")
         hex.typeText("\n")
         XCTAssertTrue(pageColorIs("#8B5962"), "the page previews the typed color: \(probe.label)")
@@ -335,7 +337,7 @@ extension BackgroundUITests {
         XCTAssertTrue(apply.waitForNonExistence(timeout: 5), "Apply closes the sheet")
         XCTAssertTrue(pageColorIs("#8B5962"), "and keeps the color: \(probe.label)")
         app.buttons["Undo"].tap()
-        XCTAssertTrue(pageColorIs(""), "one undo step takes it off: \(probe.label)")
+        XCTAssertTrue(pageColorIs("#F5EBE1"), "one undo step takes it off: \(probe.label)")
 
         app.buttons["background.color.custom"].tap()
         XCTAssertTrue(hex.waitForExistence(timeout: 5))
@@ -344,7 +346,7 @@ extension BackgroundUITests {
         XCTAssertTrue(pageColorIs("#112233"), "\(probe.label)")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
         XCTAssertTrue(apply.waitForNonExistence(timeout: 5), "a tap outside closes the sheet")
-        XCTAssertTrue(pageColorIs(""), "and drops the change: \(probe.label)")
+        XCTAssertTrue(pageColorIs("#F5EBE1"), "and drops the change: \(probe.label)")
         XCTAssertTrue(app.descendants(matching: .any)["background.row.color"].exists, "the color row stays")
     }
 
@@ -358,7 +360,7 @@ extension BackgroundUITests {
         XCTAssertTrue(page.waitForExistence(timeout: 5), "the page to sample from")
         app.buttons["background.colorSheet.pick.cancel"].tap()
         XCTAssertTrue(app.buttons["background.colorSheet.apply"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.textFields["background.colorSheet.hex"].value as? String, "#F6F4E8")
+        XCTAssertEqual(app.textFields["background.colorSheet.hex"].value as? String, "#F5EBE1")
     }
 
     private func replace(_ textField: XCUIElement, with text: String) {

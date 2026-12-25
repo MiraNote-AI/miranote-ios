@@ -147,6 +147,16 @@ final class TriggerDraftBuilderTests: XCTestCase {
         XCTAssertFalse(canvas.filedMemory(saving: false).hasBeenSaved, "left via Home it is no star")
     }
 
+    /// A push draft starts on the sand a page the user starts wears (#354),
+    /// and the sand alone does not keep it from counting as untouched.
+    @MainActor
+    func testDraftStartsOnSand() {
+        let draft = TriggerDraftBuilder.draft(memory: memory(count: 3, detail: "Light on the arch"),
+                                              imageFiles: files(3), detailFont: "Lora")
+        XCTAssertEqual(draft.page.pageColorName, Memory.newPageColor)
+        XCTAssertTrue(CanvasViewModel(memory: draft.page, prompts: draft.prompts).isAsArrived)
+    }
+
     func testQuestionIsThePagesOnlyPrompt() throws {
         let draft = TriggerDraftBuilder.draft(memory: memory(count: 3, detail: "Light on the arch"),
                                               imageFiles: files(3), detailFont: "Lora")
