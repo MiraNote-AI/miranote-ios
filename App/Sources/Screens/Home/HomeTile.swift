@@ -147,9 +147,13 @@ enum HomePictures {
     private final class Kept {
         let memory: Memory
         let picture: Picture
-        init(memory: Memory, picture: Picture) {
+        /// The page's files that were not on the phone when it was drawn:
+        /// a shared page's photos come down after the page.
+        let missing: [String]
+        init(memory: Memory, picture: Picture, missing: [String]) {
             self.memory = memory
             self.picture = picture
+            self.missing = missing
         }
     }
 
@@ -179,8 +183,15 @@ enum HomePictures {
 
     /// What a picture holds after its task: the kept one, else a new
     /// drawing; a task cancelled first (a cover opened) keeps what it held.
+    /// A kept picture drawn without some of its page's files is drawn again
+    /// once one of them is on the phone.
     static func refresh(_ memory: Memory, photo: Bool, drawn: Picture?) async -> Picture? {
-        if let kept = cached(memory, photo: photo) { return kept }
+        let name = key(memory.id, photo: photo)
+        if let entry = kept.object(forKey: name), entry.memory == memory {
+            let store = ImageFileStore()
+            guard entry.missing.contains(where: { store.exists(fileName: $0) }) else { return entry.picture }
+            kept.removeObject(forKey: name)
+        }
         return await draw(memory, photo: photo) ?? drawn
     }
 
@@ -197,7 +208,8 @@ enum HomePictures {
     /// Draws and keeps the page's picture, one at a time. `photo`: the
     /// tile's photo, decoded off the main thread; a missing or undecodable
     /// one gives the page's top instead, kept the same way, so it is not
-    /// looked for again until the page changes.
+    /// looked for again until the page changes or a missing file comes
+    /// down (`refresh`).
     static func draw(_ memory: Memory, photo: Bool) async -> Picture? {
         while drawing {
             do { try await Task.sleep(for: .milliseconds(17)) } catch { return nil }
@@ -221,9 +233,25 @@ enum HomePictures {
             picture = render(memory).map { Picture(image: $0, isPhoto: false) }
         }
         if let picture {
-            kept.setObject(Kept(memory: memory, picture: picture), forKey: key(memory.id, photo: photo))
+            // The photo shown needs nothing else; the page's top, all it draws.
+            let store = ImageFileStore()
+            let missing = picture.isPhoto ? [] : files(memory).filter { !store.exists(fileName: $0) }
+            kept.setObject(Kept(memory: memory, picture: picture, missing: missing),
+                           forKey: key(memory.id, photo: photo))
         }
         return picture
+    }
+
+    /// The files a page's top draws: its photos, stickers and backdrop.
+    private static func files(_ memory: Memory) -> [String] {
+        let placed = memory.items.compactMap { item -> String? in
+            switch item.content {
+            case .image(let ref): return ref.fileName
+            case .sticker(let sticker): return sticker.fileName
+            case .text, .sound: return nil
+            }
+        }
+        return (placed + [memory.backgroundFileName]).filter { !$0.isEmpty }
     }
 
     private static func render(_ memory: Memory) -> UIImage? {
