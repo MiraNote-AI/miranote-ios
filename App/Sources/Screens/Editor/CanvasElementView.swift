@@ -248,6 +248,18 @@ enum WrittenSelection {
         input.selectedTextRange = textRange
         return selection(of: input)?.range == range
     }
+
+    /// Selects `range` once the field shows `text`, while it has the caret:
+    /// SwiftUI gives words written through the page model to the field on a
+    /// later update, which leaves the caret at the block's end (as for a
+    /// rewrite, `selectWrittenWords`). About half a second at most.
+    static func select(_ range: NSRange, onceItShows text: String) async {
+        for _ in 0..<30 where field?.isFirstResponder == true {
+            await Task.yield()
+            if select(range, in: text) { return }
+            try? await Task.sleep(for: .milliseconds(16))
+        }
+    }
 }
 
 /// The writing keyboard stays dark while words are typed (screens 11-20).

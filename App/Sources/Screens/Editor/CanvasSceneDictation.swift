@@ -390,10 +390,8 @@ extension CanvasScene {
             // Grow the box to the new text like typing does, or the dictated
             // words land clipped below the fold and read as "nothing happened."
             remeasureEditedText(id)
-            // Once the field shows the new words.
-            await Task { @MainActor in
-                WrittenSelection.select(NSRange(location: landed.caret, length: 0), in: landed.text)
-            }.value
+            // Once the field shows the new words, which SwiftUI gives it later.
+            await WrittenSelection.select(NSRange(location: landed.caret, length: 0), onceItShows: landed.text)
         }
         for take in takes where askTakes[take] != nil { askTakes[take] = writerPlace }
     }
