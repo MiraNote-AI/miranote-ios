@@ -129,7 +129,8 @@ struct HomeTitle: View {
 /// was drawn. Home shows only these bitmaps: no page is laid out in its
 /// body and none of a page's words are in its tree, a change of Home's own
 /// (the jar's dresses, a fold) draws no page again, and nothing is drawn
-/// or decoded while a cover is over Home (`HomePicture.paused`).
+/// or decoded while a cover is over Home or a saved page's star is on its
+/// way into the jar (`HomePicture.paused`).
 @MainActor
 enum HomePictures {
     struct Picture {

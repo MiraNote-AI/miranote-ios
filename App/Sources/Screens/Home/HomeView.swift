@@ -52,8 +52,9 @@ struct HomeView: View {
     /// until the cover closes (`headerJar`).
     @State var coveredPile: JarPile?
     /// The latest page and the collections as a cover opened over Home:
-    /// Home shows them until it closes, so the editor's autosaves draw
-    /// nothing on Home underneath.
+    /// Home shows them until it closes, and while a saved page's star is
+    /// still on its way into the jar, so the editor's autosaves and the
+    /// saved page draw nothing on Home underneath (`held`).
     @State private var coveredShelf: Shelf?
     /// The screen's bottom inset: the home indicator's band, none on the SE.
     @State private var bottomInset: CGFloat = 0
@@ -66,6 +67,11 @@ struct HomeView: View {
     private var liveShelf: Shelf {
         Shelf(latest: viewModel.library.latestPage, collections: viewModel.collections)
     }
+
+    /// A cover is over Home, or a Save's star is folding into the jar over
+    /// it: Home keeps its pages as they were and draws no page picture
+    /// (`HomePicture.paused`); one drawn mid-fold stalls the fold.
+    private var held: Bool { covered || arrivingStar != nil }
 
     /// A warm grey (#8F8477), the old dateline's; Settings' chrome uses it.
     static let dateColor = Color(hex: 0x8F8477)
@@ -88,7 +94,7 @@ struct HomeView: View {
                     hero
                         .padding(.bottom, 14)
                     if let latest = shelf.latest {
-                        HomeLatestCard(latest: latest, today: today, paused: covered) { onOpenPage(latest) }
+                        HomeLatestCard(latest: latest, today: today, paused: held) { onOpenPage(latest) }
                             .equatable()
                             .padding(.bottom, 16)
                     } else {
@@ -154,7 +160,7 @@ struct HomeView: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { bottomInset = $0 }
         .task(id: dressRound) { await dressTheJar() }
-        .onChange(of: covered, initial: true) { coveredShelf = covered ? liveShelf : nil }
+        .onChange(of: held, initial: true) { coveredShelf = held ? liveShelf : nil }
         // A tap during the fold skips to the landing, and still does what
         // it tapped (the jar opens, a page starts).
         .simultaneousGesture(TapGesture().onEnded { finishFold() })
@@ -399,7 +405,7 @@ struct HomeView: View {
                     onOpenCollection(collection)
                 } label: {
                     HomeTile(title: collection.title, pageCount: collection.memories.count,
-                             newest: collection.tilePage, style: theme.card(index), paused: covered)
+                             newest: collection.tilePage, style: theme.card(index), paused: held)
                         .equatable()
                 }
                 .buttonStyle(.plain)
@@ -408,7 +414,7 @@ struct HomeView: View {
                 .accessibilityIdentifier("collection.\(collection.title)")
             }
             // Shared collections, after the journal's (ios #319).
-            SharedHomeCards(after: collections.count, paused: covered)
+            SharedHomeCards(after: collections.count, paused: held)
         }
     }
 }
