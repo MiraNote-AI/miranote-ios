@@ -21,6 +21,8 @@ final class DoneWaitUITests: XCTestCase {
     private var landed: XCUIElement { app.staticTexts["Lunch Transcribed voice note (mock)"] }
     private var notCaught: XCUIElement { app.staticTexts["Couldn't catch those words."] }
 
+    private let boxWordsGone = "What you said to Mira wasn't kept."
+
     private func caption(_ words: String) -> XCUIElement {
         app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
     }
@@ -165,6 +167,23 @@ final class DoneWaitUITests: XCTestCase {
         XCTAssertTrue(caption("What you said to Mira wasn't kept.").exists,
                       "nothing says the box's words are gone: \(caption("shared allowance").label)")
         XCTAssertGreaterThan(caption("shared allowance").frame.height, 3.5 * 13 * 1.25, "the caption is cut")
+        sendAgain()
+    }
+
+    /// The box's take was turned away before Done and kept: the block's,
+    /// turned away during Done's wait, takes its place, so the caption says
+    /// the box's words are gone.
+    func testTheWritingKeptOpenSaysTheBoxsKeptTakeIsGone() {
+        startWriting(["-CAP_FIRST_TAKE", "-CAP_SECOND_TAKE", "-TRANSCRIBE_DELAY", "4000"])
+        app.take("style.mic", seconds: 0.5)
+        app.buttons["block.mic"].tap()
+        XCTAssertTrue(caption("shared allowance").waitForExistence(timeout: 10), "the box's take was not turned away")
+        XCTAssertFalse(caption(boxWordsGone).exists, "the box's take is still kept")
+        done.tap()
+        XCTAssertTrue(caption(boxWordsGone).waitForExistence(timeout: 10),
+                      "nothing says the box's words are gone: \(caption("shared allowance").label)")
+        XCTAssertTrue(done.exists, "the writing ended")
+        XCTAssertEqual(announced, caption(boxWordsGone).label, "VoiceOver hears the caption")
         sendAgain()
     }
 
