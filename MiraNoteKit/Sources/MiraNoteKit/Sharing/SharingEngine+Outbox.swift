@@ -173,12 +173,12 @@ extension SharingEngine {
     }
 
     /// The page as the store holds it now, on the version it was based on.
-    /// A page made together the server has merges on a 409
-    /// (`sendTogether`).
+    /// A page made together merges on a 409 (`sendTogether`), a new one
+    /// too: the reply to its first save may have been lost.
     private func sendPage(_ pageID: UUID, in collectionID: UUID) async throws {
         // Deleted here since: nothing to send.
         guard let page = library.collection(collectionID)?.pages.first(where: { $0.id == pageID }) else { return }
-        if page.mode == .together, page.version > 0 { return try await sendTogether(pageID, in: collectionID) }
+        if page.mode == .together { return try await sendTogether(pageID, in: collectionID) }
         let save = PageSave(baseVersion: page.version, mode: page.mode, doc: page.doc,
                             snapshotAssetID: page.snapshotAssetID, snapshotStale: page.snapshotStale)
         let saved = try await api.putPage(pageID, in: collectionID, save: save)
