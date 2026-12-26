@@ -80,6 +80,37 @@ final class MiraChatVisitGuardUITests: XCTestCase {
         assertHomeUsable("Home is up after the pop")
     }
 
+    // #381: the draft the chat's editor kept has its toast due while another
+    // cover is up: it is held, not spent on Home under that cover, and
+    // shows, and VoiceOver hears it, once the cover is left.
+    func testKeptAsDraftWaitsForTheCoverOpenedAsTheEditorWent() {
+        launch("-COVER_IN_CHAT_GAP")
+        app.askFromHome("draft me a noodle page")
+        let card = app.buttons["chat.draft.open"]
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        card.tap()
+        XCTAssertTrue(app.staticTexts["Drafted by Mira"].waitForExistence(timeout: 5))
+        app.buttons["nav.leading"].tap()
+
+        XCTAssertTrue(app.buttons["mode.text"].waitForExistence(timeout: 5), "the other cover opens: a blank page")
+        XCTAssertFalse(app.staticTexts["Drafted by Mira"].exists, "not the chat's page")
+        // Longer than the toast's two seconds.
+        Thread.sleep(forTimeInterval: 3)
+        XCTAssertFalse(app.announced.contains("Kept as draft"), "VoiceOver hears no toast that is not shown")
+
+        app.buttons["nav.leading"].tap()
+        // The toast lives two seconds: looked for without a pause.
+        let toast = app.descendants(matching: .any).matching(identifier: "draft.toast").firstMatch
+        var overHome = false
+        let deadline = Date().addingTimeInterval(5)
+        while !overHome, Date() < deadline {
+            overHome = toast.exists && toast.isHittable && startAMemory.exists
+        }
+        XCTAssertTrue(overHome, "the toast shows on Home once the other cover is left")
+        XCTAssertTrue(toast.waitForNonExistence(timeout: 5), "for its two seconds")
+        XCTAssertEqual(app.announced.filter { $0 == "Kept as draft" }, ["Kept as draft"], "VoiceOver hears it once")
+    }
+
     // The same with a page pushed on Home in the gap: its Back goes to
     // Home, not to the old chat (#307).
     func testAPagePushedAsTheChatsEditorGoesEndsTheVisit() {
