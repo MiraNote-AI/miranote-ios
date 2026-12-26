@@ -31,8 +31,8 @@ final class SharedTogetherResendTests: SharedTogetherCase {
         XCTAssertEqual(try page(id, engine).version, 0, "this phone does not know it is up")
     }
 
-    private func retry(_ engine: SharingEngine) async {
-        clock.addTimeInterval(SharingEngine.backoff(attempts: 1) + 1)
+    private func retry(_ engine: SharingEngine, after attempts: Int = 1) async {
+        clock.addTimeInterval(SharingEngine.backoff(attempts: attempts) + 1)
         await engine.drain()
     }
 
@@ -138,6 +138,93 @@ final class SharedTogetherResendTests: SharedTogetherCase {
         let doc = api.serverPage(porto, in: lisbon)?.doc
         XCTAssertEqual(doc?.memory.pageColorName, sage)
         XCTAssertEqual(wordSet(doc), ["Porto at dusk", "Port wine"])
+        XCTAssertTrue(engine.library.outbox.isEmpty)
+    }
+
+    /// The app updated: the store as the older build left it, with no
+    /// note of what was first sent, read by this one.
+    private func updated(from old: SharingEngine, _ change: (inout SharedLibrary) -> Void = { _ in }) -> SharingEngine {
+        let store = SharedStore(directory: folder)
+        var library = old.library
+        for index in library.collections.indices {
+            for page in library.collections[index].pages.indices {
+                library.collections[index].pages[page].firstSent = nil
+            }
+        }
+        change(&library)
+        store.save(library)
+        return engine()
+    }
+
+    /// The older build's first save lost its reply, and the writer edited
+    /// the page before the update.
+    func testAnEditMadeBeforeAnUpdateIsKept() async throws {
+        let old = engine()
+        await lisbonWithSintra(old)
+        let porto = try addPorto(old)
+        try await sendLosingTheReply(porto, old)
+        try api.serverEdit(page: porto, in: lisbon, by: sam) { $0.pageColorName = sage }
+        try change(porto, old) { setWords("Porto at dusk", at: 0, in: &$0) }
+
+        let engine = updated(from: old)
+        await retry(engine)
+
+        let doc = api.serverPage(porto, in: lisbon)?.doc
+        XCTAssertEqual(wordSet(doc), ["Porto at dusk", "Port wine"], "the writer's words")
+        XCTAssertEqual(doc?.memory.pageColorName, sage, "beside Sam's color")
+        XCTAssertEqual(try page(porto, engine).doc, doc)
+        XCTAssertTrue(engine.library.outbox.isEmpty)
+    }
+
+    /// The same, with this build's first try offline.
+    func testAnEditMadeBeforeAnUpdateIsKeptAfterATryOffline() async throws {
+        let old = engine()
+        await lisbonWithSintra(old)
+        let porto = try addPorto(old)
+        try await sendLosingTheReply(porto, old)
+        try change(porto, old) { setWords("Porto at dusk", at: 0, in: &$0) }
+
+        let engine = updated(from: old)
+        api.failures["PUT page"] = [.network(.offline)]
+        await retry(engine)
+        await retry(engine, after: 2)
+
+        XCTAssertEqual(wordSet(api.serverPage(porto, in: lisbon)?.doc), ["Porto at dusk", "Port wine"])
+        XCTAssertTrue(engine.library.outbox.isEmpty)
+    }
+
+    /// The same, with the older build stopped before it counted its try.
+    func testAnEditMadeBeforeAnUpdateIsKeptWhenTheTryWasNotCounted() async throws {
+        let old = engine()
+        await lisbonWithSintra(old)
+        let porto = try addPorto(old)
+        try await sendLosingTheReply(porto, old)
+        try change(porto, old) { setWords("Porto at dusk", at: 0, in: &$0) }
+
+        let engine = updated(from: old) {
+            for index in $0.outbox.indices { $0.outbox[index].attempts = 0 }
+        }
+        await retry(engine)
+
+        XCTAssertEqual(wordSet(api.serverPage(porto, in: lisbon)?.doc), ["Porto at dusk", "Port wine"])
+        XCTAssertTrue(engine.library.outbox.isEmpty)
+    }
+
+    /// The doc first sent outlives a relaunch. The page was edited before
+    /// it went, so no other doc kept here is what the server first had.
+    func testAResendAfterARelaunchMergesFromTheDocFirstSent() async throws {
+        let before = engine()
+        await lisbonWithSintra(before)
+        let porto = try addPorto(before)
+        try change(porto, before) { setWords("Porto at dusk", at: 0, in: &$0) }
+        try await sendLosingTheReply(porto, before)
+        try api.serverEdit(page: porto, in: lisbon, by: sam) { setWords("Porto at dawn", at: 0, in: &$0) }
+
+        let engine = engine()
+        await retry(engine)
+
+        XCTAssertEqual(wordSet(api.serverPage(porto, in: lisbon)?.doc), ["Porto at dawn", "Port wine"],
+                       "Sam's words stay: the writer has not changed them since")
         XCTAssertTrue(engine.library.outbox.isEmpty)
     }
 
