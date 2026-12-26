@@ -207,7 +207,7 @@ extension CanvasScene {
         pendingTakes.append(take)
         let earlier = lastTake
         lastTake = Task {
-            let words = await transcribe(audio, for: id, into: into)
+            let words = await transcribe(audio, for: id, into: into, take: take)
             await earlier?.value
             let queued = pendingTakes.contains(take)
             // A block's words move its caret, not a writer who had not moved.
@@ -227,20 +227,26 @@ extension CanvasScene {
         if into == .ask { askTask = lastTake }
     }
 
+    /// The take is still awaited by the writing it was spoken in.
+    private func isOnItsWay(_ take: UUID, for id: CanvasItem.ID?) -> Bool {
+        pendingTakes.contains(take) && editor.editingTextItemID == id
+    }
+
     /// The take's words, or nil with the caption saying why -- a silent
     /// return looked like a dead feature -- by the take's own mic.
     private func transcribe(
-        _ audio: () async -> Data?, for id: CanvasItem.ID?, into: DictationInto
+        _ audio: () async -> Data?, for id: CanvasItem.ID?, into: DictationInto, take: UUID
     ) async -> String? {
         let recorded = await audio()
-        // A box's take dropped with the writing (`dropAskTakes`) is not
-        // sent, and what went wrong with it is no longer said.
-        guard !Task.isCancelled else { return nil }
+        // A take whose writing ended, or a box's dropped by Done
+        // (`dropAskTakes`), is not sent, and what went wrong with it is no
+        // longer said: the caption would show in the next writing.
+        guard isOnItsWay(take, for: id) else { return nil }
         guard let data = recorded, !data.isEmpty else {
             showHint(String(appCopy: "I couldn't catch any words -- try again?"), about: into)
             return nil
         }
-        guard id != nil else {
+        guard let id else {
             showHint(String(appCopy: "Tap a text block first, then dictate."), about: into)
             return nil
         }
@@ -248,27 +254,21 @@ extension CanvasScene {
         // unless the build turns it on (MIRANOTE_DICTATION_CONTEXT_UPLOAD):
         // off, the page is not read for them.
         let history = into == .block && MiraNoteConfig.Dictation.uploadsContext
-            ? id.flatMap { editor.dictationHistory(itemID: $0, caret: blockCaret($0)) } : nil
+            ? editor.dictationHistory(itemID: id, caret: blockCaret(id)) : nil
         let transcript: String
         do {
             transcript = try await transcribeAcrossATripAway(data, history: history)
         } catch {
-            guard !Task.isCancelled else { return nil }
+            guard isOnItsWay(take, for: id) else { return nil }
             if let backend = error as? BackendError, backend.keepsTheTake {
-                // Kept only if the writer is still in the block it was for:
-                // the hint shows wherever the caret is now.
-                if let id, id == editor.editingTextItemID {
-                    heldTake = HeldTake(audio: data, id: id, into: into, caption: backend.keptTakeCaption)
-                    showHint(backend.keptTakeCaption, about: into)
-                } else {
-                    showHint(backend.localizedDescription, about: into)
-                }
+                heldTake = HeldTake(audio: data, id: id, into: into, caption: backend.keptTakeCaption)
+                showHint(backend.keptTakeCaption, about: into)
             } else {
                 showHint(String(appCopy: "Couldn't reach the transcriber -- try again?"), about: into)
             }
             return nil
         }
-        guard !Task.isCancelled else { return nil }
+        guard isOnItsWay(take, for: id) else { return nil }
         let words = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !words.isEmpty else {
             showHint(String(appCopy: "I couldn't catch any words -- try again?"), about: into)
