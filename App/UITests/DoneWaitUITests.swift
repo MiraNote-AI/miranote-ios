@@ -164,9 +164,13 @@ final class DoneWaitUITests: XCTestCase {
         done.tap()
         XCTAssertTrue(caption("shared allowance").waitForExistence(timeout: 10), "the reason never showed")
         XCTAssertTrue(done.exists, "the writing ended")
-        XCTAssertTrue(caption("What you said to Mira wasn't kept.").exists,
-                      "nothing says the box's words are gone: \(caption("shared allowance").label)")
-        XCTAssertGreaterThan(caption("shared allowance").frame.height, 3.5 * 13 * 1.25, "the caption is cut")
+        let whole = " Tap the mic to send this recording again. \(boxWordsGone)"
+        XCTAssertTrue(caption("shared allowance").label.hasSuffix(whole),
+                      "not the whole caption: \(caption("shared allowance").label)")
+        // The label holds the words a cut caption hides. One line short of
+        // the five it may take, nothing is cut.
+        let lines = caption("shared allowance").frame.height / (13 * 1.25)
+        XCTAssertEqual(lines, 4, accuracy: 0.5, "the caption is cut, or takes all the lines it may")
         sendAgain()
     }
 
