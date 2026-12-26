@@ -261,6 +261,9 @@ extension CanvasScene {
         } catch {
             guard isOnItsWay(take, for: id) else { return nil }
             if let backend = error as? BackendError, backend.keepsTheTake {
+                // The block's take, turned away as Done waits for it, takes the
+                // place of the box's kept one: gone, like one Done drops.
+                if doneWaiting != nil, keptTake?.into == .ask { boxWordsDropped = true }
                 heldTake = HeldTake(audio: data, id: id, into: into, caption: backend.keptTakeCaption)
                 showHint(backend.keptTakeCaption, about: into)
             } else {
