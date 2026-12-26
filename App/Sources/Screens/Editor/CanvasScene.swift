@@ -210,6 +210,9 @@ struct CanvasScene: View {
     /// Done is waiting for those words (the wait's token: its cap timer
     /// acts only on its own wait).
     @State var doneWaiting: UUID?
+    /// Done dropped the chat box's spoken words: said if the writing then
+    /// stays open.
+    @State var boxWordsDropped = false
     /// What a page tap or an element tap/drag that ended the writing while
     /// the words were on their way does once the wait is over.
     @State var afterWritingDown: (() -> Void)?
@@ -721,6 +724,7 @@ struct CanvasScene: View {
             askTakes = [:]
             lastTake = nil
             doneWaiting = nil
+            boxWordsDropped = false
             afterWritingDown = nil
             if editing == nil {
                 WritingEscape.stop()

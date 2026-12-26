@@ -309,13 +309,17 @@ extension CanvasScene {
     /// nowhere to land, and only the block's take holds the end (Done
     /// waits for the block's words, never the box's). Its request is
     /// cancelled, so a block's take chained behind it lands without it.
-    func dropAskTakes() {
+    /// Whether there were such words.
+    @discardableResult
+    func dropAskTakes() -> Bool {
+        let dropped = !askTakes.isEmpty || (dictating && dictationInto == .ask)
         if dictationInto == .ask, dictating || startingMic == .text { cancelDictationIfNeeded() }
         pendingTakes.removeAll { askTakes[$0] != nil }
         askTakes = [:]
         askTask?.cancel()
         askTask = nil
         if pendingTakes.isEmpty { dictationTarget = nil }
+        return dropped
     }
 
     /// Words are on their way to `into`.
