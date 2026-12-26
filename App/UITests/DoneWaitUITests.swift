@@ -142,6 +142,23 @@ final class DoneWaitUITests: XCTestCase {
         sendAgain()
     }
 
+    /// Done dropped the box's take, then the block's is turned away and the
+    /// writing stays open: the caption says the box's words are gone too,
+    /// in full at the largest text size (13 pt x 1.25, four lines).
+    func testTheWritingKeptOpenSaysTheBoxsWordsAreGone() {
+        startWriting(["-CAP_SECOND_TAKE", "-TRANSCRIBE_DELAY", "4000", "-TRANSCRIBE_FIRST_DELAY", "15000",
+                      "-miranote.settings.textScale", "<real>1.25</real>"])
+        app.take("style.mic", seconds: 0.5)
+        app.take("block.mic", seconds: 0.5)
+        done.tap()
+        XCTAssertTrue(caption("shared allowance").waitForExistence(timeout: 10), "the reason never showed")
+        XCTAssertTrue(done.exists, "the writing ended")
+        XCTAssertTrue(caption("What you said to Mira wasn't kept.").exists,
+                      "nothing says the box's words are gone: \(caption("shared allowance").label)")
+        XCTAssertGreaterThan(caption("shared allowance").frame.height, 3.5 * 13 * 1.25, "the caption is cut")
+        sendAgain()
+    }
+
     // MARK: A trip away during the wait (#379)
 
     /// Away for longer than the cap, the first request cut off: the take is
