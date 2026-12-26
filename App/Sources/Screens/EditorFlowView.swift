@@ -242,8 +242,9 @@ struct HomeFlow: View {
     /// into (#259). One at a time: a new one takes the old one's place.
     @State private var toast: SaveToast.Message?
     @State private var toastDismiss: Task<Void, Never>?
-    /// A toast due while the app was not active (a fold cut short by
-    /// leaving): it shows, and VoiceOver hears it, once the app is back.
+    /// A toast due while no one could see it: it shows, and VoiceOver hears
+    /// it, once the app is back (a fold cut short by leaving), or once the
+    /// cover over Home is gone (#381).
     @State private var toastOnReturn: SaveToast.Message?
     @Environment(\.scenePhase) private var scenePhase
     /// The Mira chat the ask bar opened, kept while the user looks at a
@@ -491,7 +492,6 @@ struct HomeFlow: View {
         .overlay(alignment: .bottom) { homeToast }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active, let message = toastOnReturn else { return }
-            toastOnReturn = nil
             show(message)
         }
         // A page the chat opened that goes some other way than its Back or
@@ -942,6 +942,8 @@ extension HomeFlow {
         } else if draftToastPending {
             draftToastPending = false
             show(.keptAsDraft)
+        } else if let toastOnReturn {
+            show(toastOnReturn)
         }
     }
 
@@ -972,13 +974,15 @@ extension HomeFlow {
     }
 
     /// Shows `message` for two seconds, in place of any toast showing --
-    /// over the chat when the chat is up (#293); with the app away, once it
-    /// is back.
+    /// over the chat when the chat is up (#293). With the app away, or
+    /// another cover up (or about to be: `keeper.switching`), it is held in
+    /// `toastOnReturn` (#381).
     private func show(_ message: SaveToast.Message) {
-        guard scenePhase == .active else {
+        guard scenePhase == .active, !keeper.switching, route == nil || chatIsUp else {
             toastOnReturn = message
             return
         }
+        toastOnReturn = nil
         toastDismiss?.cancel()
         toastOverChat = chatIsUp
         withAnimation(.spring(duration: 0.3)) { toast = message }
