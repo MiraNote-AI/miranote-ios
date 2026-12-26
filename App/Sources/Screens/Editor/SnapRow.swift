@@ -26,8 +26,9 @@ struct SnapRow<ID: Hashable, Cell: View>: View {
 
     /// The cell under the marker.
     @State private var centered: ID?
-    /// The cell the row was put on by code (opening, Undo), until a finger
-    /// moves it: coming to rest there applies nothing.
+    /// The cell the row was put on by code (opening, Undo) or by a tap,
+    /// which has applied it, until a finger moves it: coming to rest there
+    /// applies nothing.
     @State private var resting: ID?
     /// Bumped per apply, for its light haptic.
     @State private var applied = 0
@@ -100,6 +101,7 @@ struct SnapRow<ID: Hashable, Cell: View>: View {
             onAction(id)
             return
         }
+        resting = id
         withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) { centered = id }
         apply(id)
     }

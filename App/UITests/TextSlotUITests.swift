@@ -129,11 +129,7 @@ final class TextSlotUITests: TextToolUITestCase {
     /// opened on applies it, one step each way (it used to stay on the
     /// other face: the opening chip never applied again).
     func testOnTheIOS17SettleASwipeBackToTheOpeningFaceApplies() {
-        app.terminate()
-        app.launchArguments = ["-UITEST", "-SNAP_SETTLE_IOS17"]
-        app.launch()
-        XCTAssertTrue(app.buttons["Start a memory"].waitForExistence(timeout: 8))
-        app.buttons["Start a memory"].tap()
+        relaunchOnTheIOS17Settle()
         startWriting("back again")
         let before = undoDepth()
         app.openTextRow("style.font")
@@ -152,6 +148,90 @@ final class TextSlotUITests: TextToolUITestCase {
                    withVelocity: 80, thenHoldForDuration: 0.3)
         waitForBlock("font", "Josefin Sans", "the face the row opened on applies again")
         XCTAssertEqual(undoDepth(), before + 2, "one undo step each way")
+    }
+
+    private func relaunchOnTheIOS17Settle() {
+        app.terminate()
+        app.launchArguments = ["-UITEST", "-SNAP_SETTLE_IOS17"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Start a memory"].waitForExistence(timeout: 8))
+        app.buttons["Start a memory"].tap()
+    }
+
+    /// The iOS 17 settle comes after a tap's scroll too: the tapped cell is
+    /// one undo step, not a second one when the row rests on it (#380).
+    private func assertATapIsOneStepOnTheIOS17Settle(_ tool: String, cell: String, key: String, applies: String,
+                                                     file: StaticString = #filePath, line: UInt = #line) {
+        relaunchOnTheIOS17Settle()
+        startWriting("one tap")
+        app.openTextRow(tool)
+        let tapped = app.buttons[cell]
+        XCTAssertTrue(tapped.waitForExistence(timeout: 3), file: file, line: line)
+        // The row's own opening settles first.
+        sleep(1)
+        let before = undoDepth()
+        let opened = block()[key] as? String ?? "-"
+        XCTAssertTrue(tapped.isHittable, "\(cell) is on screen: the tap needs no drag", file: file, line: line)
+        tapped.tap()
+        waitForBlock(key, applies, "the tapped cell applies", file: file, line: line)
+        // Past the settle, 350 ms after the tap.
+        sleep(1)
+        XCTAssertEqual(undoDepth(), before + 1, "one undo step for the tap", file: file, line: line)
+
+        app.buttons["editor.undo"].tap()
+        waitForBlock(key, opened, "one Undo takes it back", file: file, line: line)
+        sleep(1)
+        XCTAssertEqual(block()[key] as? String, opened, "scrolling back applied nothing", file: file, line: line)
+        XCTAssertEqual(undoDepth(), before, "and recorded nothing", file: file, line: line)
+    }
+
+    func testOnTheIOS17SettleATappedColorIsOneStep() {
+        assertATapIsOneStepOnTheIOS17Settle("style.colors", cell: "style.color.#9B7A70", key: "color",
+                                            applies: "#9B7A70")
+    }
+
+    func testOnTheIOS17SettleATappedFontIsOneStep() {
+        assertATapIsOneStepOnTheIOS17Settle("style.font", cell: "style.font.Optima", key: "font", applies: "Optima")
+    }
+
+    func testOnTheIOS17SettleATappedHighlightIsOneStep() {
+        assertATapIsOneStepOnTheIOS17Settle("style.highlight", cell: "style.highlight.#B4826D", key: "fill",
+                                            applies: "#B4826D")
+    }
+
+    /// The tapped color applies again after another one, swiped to: only
+    /// the settle right after the tap is skipped.
+    func testOnTheIOS17SettleASwipeBackToATappedColorApplies() {
+        relaunchOnTheIOS17Settle()
+        startWriting("and back")
+        app.openTextRow("style.colors")
+        let rosewood = app.buttons["style.color.#9B7A70"]
+        XCTAssertTrue(rosewood.waitForExistence(timeout: 3))
+        rosewood.tap()
+        waitForBlock("color", "#9B7A70", "the tapped color applies")
+        sleep(1)
+        let before = undoDepth()
+        let step = swatchStep()
+        swipeRow(from: rosewood, by: -step)
+        sleep(1)
+        XCTAssertNotEqual(block()["color"] as? String, "#9B7A70", "the next color applies")
+        swipeRow(from: rosewood, by: step)
+        waitForBlock("color", "#9B7A70", "the tapped color applies again")
+        sleep(1)
+        XCTAssertEqual(undoDepth(), before + 2, "one undo step each way")
+    }
+
+    /// From one color dot to the next.
+    private func swatchStep() -> CGFloat {
+        let dots = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'style.color.#'"))
+        return dots.element(boundBy: 1).frame.midX - dots.element(boundBy: 0).frame.midX
+    }
+
+    /// Drags the row slowly by `distance`, so it settles on the cell it reaches.
+    private func swipeRow(from cell: XCUIElement, by distance: CGFloat) {
+        let start = cell.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: distance, dy: 0)),
+                    withVelocity: 80, thenHoldForDuration: 0.3)
     }
 
     /// The color row is a snap row too (P7A): a tapped dot applies.
