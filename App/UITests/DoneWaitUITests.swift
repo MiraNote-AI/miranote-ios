@@ -25,6 +25,14 @@ final class DoneWaitUITests: XCTestCase {
         app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
     }
 
+    /// The last line announced to VoiceOver, from the app's state probe.
+    private var announced: String {
+        let probe = app.descendants(matching: .any).matching(identifier: "debug.state")
+            .matching(NSPredicate(format: "label CONTAINS '\"scene\":\"canvas\"'")).firstMatch
+        let state = try? JSONSerialization.jsonObject(with: Data(probe.label.utf8)) as? [String: Any]
+        return state?["lastAnnouncement"] as? String ?? ""
+    }
+
     /// A new block reading "Lunch", still being written.
     private func startWriting(_ arguments: [String]) {
         app.launchArguments = ["-UITEST"] + arguments
@@ -71,8 +79,8 @@ final class DoneWaitUITests: XCTestCase {
     // MARK: A take turned away during the wait (#378)
 
     /// The take Done waits for is turned away: the writing stays open with
-    /// the reason, no paywall, and the mic's next tap sends the take again.
-    /// A second Done then ends the writing.
+    /// the reason, no paywall, and VoiceOver hears it. The mic's next tap
+    /// sends the take again. A second Done then ends the writing.
     private func turnedAway(by answer: String = "-CAP_FIRST_TAKE", language: String? = nil, reason: String) {
         startWriting([answer, "-TRANSCRIBE_DELAY", "6000"]
             + (language.map { ["-AppleLanguages", "(\($0))"] } ?? []))
@@ -82,6 +90,7 @@ final class DoneWaitUITests: XCTestCase {
         XCTAssertTrue(done.exists, "the writing ended")
         XCTAssertFalse(app.staticTexts["paywall.title"].waitForExistence(timeout: 2), "no paywall")
         XCTAssertTrue(app.keyboards.firstMatch.exists, "the keyboard went")
+        XCTAssertEqual(announced, caption(reason).label, "VoiceOver hears the caption")
         sendAgain()
         XCTAssertTrue(done.exists, "the first Done is over: the resent take does not end the writing")
         done.tap()
