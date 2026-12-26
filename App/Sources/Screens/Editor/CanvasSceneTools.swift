@@ -111,9 +111,10 @@ extension CanvasScene {
                     .foregroundStyle(Palette.textSecondary)
                     // A kept take's caption -- why, then how to send it
                     // again (#311) -- takes three lines at the largest
-                    // text size, or for the rate limit's reason at any;
-                    // four leaves one to spare (as MiraChatOverlay).
-                    .lineLimit(4)
+                    // text size, or for the rate limit's reason at any,
+                    // and one more after Done dropped the box's words;
+                    // five leaves one to spare.
+                    .lineLimit(5)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, Metrics.chromeInset)
                     .padding(.bottom, 6)
@@ -151,7 +152,7 @@ extension CanvasScene {
     /// `doneWaitCap`), so they land inside the session -- a take still
     /// listening (the tap toggle) stops and is waited for too.
     func endTextEditing() {
-        dropAskTakes()
+        if dropAskTakes() { boxWordsDropped = true }
         if dictating, editor.editingTextItemID != nil { stopDictation() }
         if writingDown {
             waitForWordsThenEnd()

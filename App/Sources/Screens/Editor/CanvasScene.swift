@@ -199,6 +199,9 @@ struct CanvasScene: View {
     /// The takes on their way that are for the chat box, each with where
     /// the writer was as it was let go of.
     @State var askTakes: [UUID: WriterPlace] = [:]
+    /// The newest such take's task, cancelled when the take is dropped (one
+    /// at a time: the box's mic waits for its own words).
+    @State var askTask: Task<Void, Never>?
     /// The block being written, on the screen: its mic sits on its edge.
     @State var writtenBlockFrame: CGRect?
     /// Times the app left the foreground: a take's request cut off by a
@@ -207,6 +210,9 @@ struct CanvasScene: View {
     /// Done is waiting for those words (the wait's token: its cap timer
     /// acts only on its own wait).
     @State var doneWaiting: UUID?
+    /// Done dropped the chat box's spoken words: said if the writing then
+    /// stays open.
+    @State var boxWordsDropped = false
     /// What a page tap or an element tap/drag that ended the writing while
     /// the words were on their way does once the wait is over.
     @State var afterWritingDown: (() -> Void)?
@@ -603,6 +609,9 @@ struct CanvasScene: View {
                 stopDictationForBackground()
                 stopMiraDictationForBackground()
                 stopRecording()
+                holdDoneCap(inBackground: phase == .background)
+            } else {
+                restartDoneCap()
             }
         }
         .onReceive(
@@ -715,6 +724,7 @@ struct CanvasScene: View {
             askTakes = [:]
             lastTake = nil
             doneWaiting = nil
+            boxWordsDropped = false
             afterWritingDown = nil
             if editing == nil {
                 WritingEscape.stop()

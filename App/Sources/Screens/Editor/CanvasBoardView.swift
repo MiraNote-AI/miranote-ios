@@ -84,6 +84,8 @@ struct CanvasBoardView: View {
     // no stale origin can teleport an element or skip an undo snapshot. The
     // model commits once, on gesture end.
     @GestureState private var activeMove: ActiveMove?
+    /// The element the drag on now has asked the writing to end for.
+    @State private var movedItem: CanvasItem.ID?
     @GestureState private var activeResize: ActiveResize?
     @GestureState private var activeRotation: ActiveRotation?
     @State private var noteDraft = ""
@@ -257,7 +259,10 @@ struct CanvasBoardView: View {
         // zone too.
         .onChange(of: dropPhase) { _, phase in
             dropToDelete = phase
-            if phase == nil { lift.lifted = nil }
+            if phase == nil {
+                lift.lifted = nil
+                movedItem = nil
+            }
         }
         .onChange(of: landing, initial: true) { _, landing in
             if landing != nil { show(toast: .added(changeCount: editor.changeCount)) }
@@ -737,6 +742,10 @@ extension CanvasBoardView {
             .onChanged { _ in
                 // Once per drag: selecting again on every frame re-renders
                 // everything that reads the selection, frame after frame.
+                // A writing kept open while the drag went on (Done's take
+                // was turned away) is not ended by the finger moving on.
+                guard movedItem != item.id else { return }
+                movedItem = item.id
                 guard editor.selectedItemID != item.id || editor.editingTextItemID != nil else { return }
                 if let onEndWritingThen {
                     onEndWritingThen { editor.select(item.id) }
@@ -748,6 +757,7 @@ extension CanvasBoardView {
                 state = ActiveMove(itemID: item.id, translation: value.translation, location: value.location)
             }
             .onEnded { value in
+                movedItem = nil
                 if isOverDeleteZone(value.location) {
                     deleteWithToast(item.id)
                     return
