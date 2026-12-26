@@ -70,35 +70,45 @@ final class DoneWaitUITests: XCTestCase {
 
     // MARK: A take turned away during the wait (#378)
 
-    /// The take Done waits for gets the beta plan's 429: the writing stays
-    /// open with the reason, no paywall, and the mic's next tap sends the
-    /// take again. A second Done then ends the writing.
-    private func turnedAway(language: String?, reason: String) {
-        startWriting(["-CAP_FIRST_TAKE", "-TRANSCRIBE_DELAY", "3000"]
+    /// The take Done waits for is turned away: the writing stays open with
+    /// the reason, no paywall, and the mic's next tap sends the take again.
+    /// A second Done then ends the writing.
+    private func turnedAway(by answer: String = "-CAP_FIRST_TAKE", language: String? = nil, reason: String) {
+        startWriting([answer, "-TRANSCRIBE_DELAY", "6000"]
             + (language.map { ["-AppleLanguages", "(\($0))"] } ?? []))
         app.take("block.mic", seconds: 0.5)
         done.tap()
-        XCTAssertTrue(caption(reason).waitForExistence(timeout: 8), "the reason never showed")
+        XCTAssertTrue(caption(reason).waitForExistence(timeout: 12), "the reason never showed")
         XCTAssertTrue(done.exists, "the writing ended")
         XCTAssertFalse(app.staticTexts["paywall.title"].waitForExistence(timeout: 2), "no paywall")
         XCTAssertTrue(app.keyboards.firstMatch.exists, "the keyboard went")
-        app.buttons["block.mic"].tap()
-        let sent = NSPredicate(format: "value == %@", "Lunch Transcribed voice note (mock)")
-        let inField = XCTNSPredicateExpectation(predicate: sent, object: field)
-        XCTAssertEqual(XCTWaiter().wait(for: [inField], timeout: 8), .completed,
-                       "the kept take was not sent again: \(field.value ?? "")")
+        sendAgain()
         XCTAssertTrue(done.exists, "the first Done is over: the resent take does not end the writing")
         done.tap()
-        XCTAssertTrue(done.waitForNonExistence(timeout: 3), "a second Done ends the writing")
+        XCTAssertTrue(done.waitForNonExistence(timeout: 5), "a second Done ends the writing")
         XCTAssertTrue(landed.exists)
     }
 
+    /// The mic's tap sends the kept take: its words land in the block.
+    private func sendAgain() {
+        app.buttons["block.mic"].tap()
+        let sent = NSPredicate(format: "value == %@", "Lunch Transcribed voice note (mock)")
+        let inField = XCTNSPredicateExpectation(predicate: sent, object: field)
+        XCTAssertEqual(XCTWaiter().wait(for: [inField], timeout: 14), .completed,
+                       "the kept take was not sent again: \(field.value ?? "")")
+    }
+
     func testATakeTurnedAwayDuringDoneKeepsTheWritingOpen() {
-        turnedAway(language: nil, reason: "shared allowance")
+        turnedAway(reason: "shared allowance")
     }
 
     func testATakeTurnedAwayDuringDoneKeepsTheWritingOpenInSimplifiedChinese() {
         turnedAway(language: "zh-Hans", reason: "\u{5171}\u{4EAB}\u{989D}\u{5EA6}")
+    }
+
+    /// The same for a 503.
+    func testATakeRefusedByABusyServerDuringDoneKeepsTheWritingOpen() {
+        turnedAway(by: "-BUSY_FIRST_TAKE", reason: "The AI server could not do that right now.")
     }
 
     // MARK: A trip away during the wait (#379)
@@ -106,13 +116,13 @@ final class DoneWaitUITests: XCTestCase {
     /// Away for longer than the cap, the first request cut off: the take is
     /// sent again on return, its words land, then the writing ends.
     func testATripAwayDuringDoneNeverUsesUpTheWait() {
-        startWriting(["-FAIL_FIRST_TAKE", "-TRANSCRIBE_DELAY", "3000"])
+        startWriting(["-FAIL_FIRST_TAKE", "-TRANSCRIBE_DELAY", "6000"])
         app.take("block.mic", seconds: 0.5)
         done.tap()
         XCUIDevice.shared.press(.home)
         Thread.sleep(forTimeInterval: 13)
         app.activate()
-        XCTAssertTrue(landed.waitForExistence(timeout: 10), "the resent take's words were dropped")
+        XCTAssertTrue(landed.waitForExistence(timeout: 14), "the resent take's words were dropped")
         XCTAssertTrue(done.waitForNonExistence(timeout: 3), "the writing ends once they land")
         XCTAssertFalse(notCaught.exists)
     }

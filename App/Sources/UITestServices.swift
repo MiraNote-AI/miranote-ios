@@ -117,7 +117,9 @@ struct UITestScriptedStudio: ImageStudioService {
 /// act while the words are on their way ("Writing it down..."), or with
 /// only the process's first take held (`-TRANSCRIBE_FIRST_DELAY <ms>`).
 /// `-TIME_TAKES` ends each take's words with how long it recorded
-/// (`UITestTimedRecorder`); `-FAIL_FIRST_TAKE` fails the first take.
+/// (`UITestTimedRecorder`); `-FAIL_FIRST_TAKE` fails the first take,
+/// `-CAP_FIRST_TAKE` answers it with the beta plan's 429,
+/// `-BUSY_FIRST_TAKE` with a 503.
 struct UITestScriptedTranscription: VoiceTranscriptionService {
     private let mock = MockVoiceTranscriptionService()
     @MainActor private static var takes = 0
@@ -130,6 +132,7 @@ struct UITestScriptedTranscription: VoiceTranscriptionService {
         if first > 0, take == 1 { try await Task.sleep(for: .milliseconds(first)) }
         let arguments = ProcessInfo.processInfo.arguments
         if take == 1, arguments.contains("-FAIL_FIRST_TAKE") { throw URLError(.notConnectedToInternet) }
+        if take == 1, arguments.contains("-BUSY_FIRST_TAKE") { throw BackendError.server(status: 503, detail: nil) }
         if take == 1, arguments.contains("-CAP_FIRST_TAKE") {
             throw BackendError.limitReached(AILimit(feature: "voice", plan: "beta"))
         }
