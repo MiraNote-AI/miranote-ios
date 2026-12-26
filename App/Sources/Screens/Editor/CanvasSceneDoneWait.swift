@@ -1,5 +1,6 @@
 import Foundation
 import MiraNoteKit
+import SwiftUI
 import UIKit
 
 // MARK: - Done's wait for a take's words
@@ -49,6 +50,7 @@ extension CanvasScene {
     /// with a 429 or 503 keeps the writing open instead: its caption says
     /// why, and the mic's next tap sends it again. The chat box's words
     /// that Done dropped are gone all the same: the caption says that too.
+    /// VoiceOver hears it at once: its cursor need not be on that mic.
     func finishWaitingDone(caught: Bool) {
         doneWaiting = nil
         let then = afterWritingDown
@@ -59,6 +61,12 @@ extension CanvasScene {
                 let caption = String(appCopy: "\(held.caption) What you said to Mira wasn't kept.")
                 heldTake = HeldTake(audio: held.audio, id: held.id, into: held.into, caption: caption)
                 showHint(caption, about: held.into)
+            }
+            if let hint = dictationHint {
+                AccessibilityNotification.Announcement(hint).post()
+                #if DEBUG
+                UITestAnnouncement.said(hint)
+                #endif
             }
             // The keyboard was swiped down to end the writing: it comes back.
             if textFocus == nil, !writingAskFocus, colorRequest == nil { refocusEditedText() }
