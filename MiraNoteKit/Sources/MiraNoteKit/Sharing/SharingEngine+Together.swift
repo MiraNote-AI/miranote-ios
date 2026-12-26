@@ -20,20 +20,27 @@ import Foundation
 extension SharingEngine {
     static let mergeRounds = 3
 
-    /// A new page's first save keeps the doc it sends before it goes. A
-    /// save an older build left in conflict was sent before anything was
-    /// kept: that is the doc an edit made since started from.
-    private func keepFirstSent(_ pageID: UUID, in collectionID: UUID) {
+    /// A new page's first save keeps the doc it sends before it goes, and
+    /// says whether it was kept just now. An older build kept none: a save
+    /// it tried may be up, and what it sent is the doc an edit made since
+    /// started from.
+    private func keepFirstSent(_ pageID: UUID, in collectionID: UUID) -> Bool {
         guard let page = library.collection(collectionID)?.pages.first(where: { $0.id == pageID }),
-              page.version == 0, page.lastSeenVersion == 0, page.firstSent == nil else { return }
-        let sentBefore = library.outbox.contains { $0.id == inFlight && $0.conflicted == true }
+              page.version == 0, page.lastSeenVersion == 0, page.firstSent == nil else { return false }
+        let tried = library.outbox.contains { $0.id == inFlight && ($0.attempts > 0 || $0.conflicted == true) }
         updatePage(pageID, in: collectionID) {
-            $0.firstSent = sentBefore ? page.pendingBase?.doc ?? page.doc : page.doc
+            $0.firstSent = tried ? Self.oldestDoc(page) : page.doc
         }
+        return true
+    }
+
+    /// The page as it was before the edits waiting here, if any.
+    private static func oldestDoc(_ page: SharedPage) -> SharedPageDoc {
+        page.pendingBase?.doc ?? page.doc
     }
 
     func sendTogether(_ pageID: UUID, in collectionID: UUID) async throws {
-        keepFirstSent(pageID, in: collectionID)
+        let firstSend = keepFirstSent(pageID, in: collectionID)
         for round in 0...Self.mergeRounds {
             guard let page = library.collection(collectionID)?.pages.first(where: { $0.id == pageID }) else { return }
             let save = PageSave(baseVersion: page.version, mode: .together, doc: page.doc,
@@ -45,6 +52,11 @@ extension SharingEngine {
             } catch {
                 guard case .refused(_, .versionConflict, _) = SharingError(error), round < Self.mergeRounds else {
                     throw error
+                }
+                // Up before this build ever sent it: an older one did, and
+                // was stopped before it counted the try.
+                if firstSend, round == 0 {
+                    updatePage(pageID, in: collectionID) { $0.firstSent = Self.oldestDoc(page) }
                 }
             }
             try await mergeWithServer(pageID, in: collectionID)
