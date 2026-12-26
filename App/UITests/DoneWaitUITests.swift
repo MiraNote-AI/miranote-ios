@@ -168,6 +168,25 @@ final class DoneWaitUITests: XCTestCase {
         sendAgain()
     }
 
+    // MARK: A take that fails after the wait
+
+    /// Done's wait ran out and ended the writing; the take fails later,
+    /// while another block is being written: that writing says nothing.
+    func testATakeFailingAfterTheWaitSaysNothingInTheNextWriting() {
+        startWriting(["-FAIL_FIRST_TAKE", "-TRANSCRIBE_FIRST_DELAY", "18000"])
+        app.take("block.mic", seconds: 0.5)
+        let sent = Date()
+        done.tap()
+        XCTAssertTrue(done.waitForNonExistence(timeout: 14), "the wait ends at its cap")
+        app.buttons["mode.text"].tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertLessThan(Date().timeIntervalSince(sent), 17, "the next writing opened after the take failed")
+        let late = caption("Couldn't reach the transcriber")
+        XCTAssertFalse(late.waitForExistence(timeout: 22 - Date().timeIntervalSince(sent)),
+                       "the old take's caption shows in the next writing")
+        XCTAssertTrue(done.exists, "still writing")
+    }
+
     // MARK: A trip away during the wait (#379)
 
     /// Away for longer than the cap, the first request cut off: the take is
