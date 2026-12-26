@@ -111,6 +111,37 @@ final class DoneWaitUITests: XCTestCase {
         turnedAway(by: "-BUSY_FIRST_TAKE", reason: "The AI server could not do that right now.")
     }
 
+    /// The 429 arrives while another element is being dragged, a drag that
+    /// asked for the writing to end: the finger moving on does not end it,
+    /// so the take and its caption are still there.
+    func testATakeTurnedAwayDuringADragIsStillKept() {
+        startWriting(["-CAP_FIRST_TAKE", "-TRANSCRIBE_DELAY", "3000"])
+        done.tap()
+        XCTAssertTrue(done.waitForNonExistence(timeout: 5))
+        app.buttons["mode.text"].tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.typeText("Tea")
+        done.tap()
+        XCTAssertTrue(done.waitForNonExistence(timeout: 5))
+        // The upper block is the one written (a tap selects it, the next
+        // opens it): the lower stays on screen on the smallest phone too.
+        app.staticTexts["Lunch"].tap()
+        app.staticTexts["Lunch"].tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        app.take("block.mic", seconds: 0.5)
+        let other = app.staticTexts["Tea"]
+        let before = other.frame
+        let start = other.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5))
+        // About 6 s of dragging, the answer in the middle of it. Any slower
+        // and the press opens the element's menu instead.
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 230, dy: 0)),
+                    withVelocity: XCUIGestureVelocity(40), thenHoldForDuration: 0.1)
+        XCTAssertTrue(caption("shared allowance").exists, "the drag took the kept take and its caption away")
+        XCTAssertTrue(done.exists, "the writing ended")
+        XCTAssertGreaterThan(other.frame.midX, before.midX + 150, "the drag did not move the element")
+        sendAgain()
+    }
+
     // MARK: A trip away during the wait (#379)
 
     /// Away for longer than the cap, the first request cut off: the take is
