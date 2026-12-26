@@ -121,10 +121,15 @@ public struct SharedPage: Codable, Equatable, Sendable, Identifiable {
     /// version and doc that save started from, the merge's base on a 409
     /// (design.md 2.2). Nil for an own page, and once the save is up.
     public var pendingBase: SharedPageBase?
+    /// A page made together whose first save has not been answered: the doc
+    /// it sent. The server may have it with the reply lost, so it is the
+    /// merge's base on that save's 409 (ios #372).
+    public var firstSent: SharedPageDoc?
 
     public init(id: UUID, mode: SharedPageMode = .own, author: String, version: Int = 0, doc: SharedPageDoc,
                 status: SharedPageStatus = .synced, lastSeenVersion: Int = 0, snapshotAssetID: UUID? = nil,
-                snapshotStale: Bool = false, updatedBy: String? = nil, pendingBase: SharedPageBase? = nil) {
+                snapshotStale: Bool = false, updatedBy: String? = nil, pendingBase: SharedPageBase? = nil,
+                firstSent: SharedPageDoc? = nil) {
         self.id = id
         self.mode = mode
         self.author = author
@@ -136,6 +141,7 @@ public struct SharedPage: Codable, Equatable, Sendable, Identifiable {
         self.snapshotStale = snapshotStale
         self.updatedBy = updatedBy
         self.pendingBase = pendingBase
+        self.firstSent = firstSent
     }
 
     /// A page written before ios #340 reads with a fresh snapshot.
@@ -151,7 +157,8 @@ public struct SharedPage: Codable, Equatable, Sendable, Identifiable {
                   snapshotAssetID: try box.decodeIfPresent(UUID.self, forKey: .snapshotAssetID),
                   snapshotStale: try box.decodeIfPresent(Bool.self, forKey: .snapshotStale) ?? false,
                   updatedBy: try box.decodeIfPresent(String.self, forKey: .updatedBy),
-                  pendingBase: try box.decodeIfPresent(SharedPageBase.self, forKey: .pendingBase))
+                  pendingBase: try box.decodeIfPresent(SharedPageBase.self, forKey: .pendingBase),
+                  firstSent: try box.decodeIfPresent(SharedPageDoc.self, forKey: .firstSent))
     }
 
     /// The snapshot's file in `Shared/media`. Snapshots are JPEG.
